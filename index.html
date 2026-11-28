@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AHVAZ LIFE | Open City</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#142332;color:#fff;font-family:Tahoma,Arial}#game{position:fixed;inset:0}#hud{position:fixed;top:12px;right:12px;left:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}.panel{background:#101b2bd9;border:1px solid #ffffff25;border-radius:14px;padding:12px;backdrop-filter:blur(12px)}#info{position:fixed;right:12px;top:85px;width:190px}#actions{position:fixed;left:12px;top:85px;display:grid;gap:7px;width:150px}button{background:#263c50;color:white;border:1px solid #ffffff35;border-radius:10px;padding:10px;font:inherit;cursor:pointer}#hint{position:fixed;bottom:12px;right:12px;left:12px;text-align:center;font-size:12px}#msg{color:#f3cb82;margin-top:8px;font-size:12px}
+</style></head>
+<body><div id="game"></div>
+<div id="hud"><div class="panel"><b style="color:#e7bd72">AHVAZ LIFE</b><div style="font-size:10px">OPEN CITY · WEB v0.8</div></div><div class="panel">پول: <b id="money">۵۰۰٬۰۰۰</b> | انرژی: <b id="energy">۹۰٪</b> | ساعت: <b id="clock">08:00</b></div></div>
+<div id="info" class="panel"><b>موقعیت</b><div id="zone">کیانپارس</div><div id="msg">به اهواز خوش آمدی!</div></div>
+<div id="actions"><button onclick="work()">💼 کار روزانه</button><button onclick="shop()">🛒 فروشگاه</button><button onclick="home()">🏠 خانه</button><button onclick="save()">💾 ذخیره</button></div>
+<div id="hint" class="panel">حرکت: WASD یا کلیدهای جهت‌دار | چرخش دوربین: کشیدن ماوس یا لمس صفحه</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.min.js"></script>
+<script>
+(()=>{const root=document.querySelector('#game');if(!window.THREE){root.textContent='برای اجرای بازی اتصال اینترنت لازم است.';return}
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bb7c4);scene.fog=new THREE.Fog(0x9bb7c4,90,280);
+const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,500);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.shadowMap.enabled=true;renderer.toneMapping=THREE.ACESFilmicToneMapping;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdceeff,0x59604b,2));const sun=new THREE.DirectionalLight(0xffe2b9,2.7);sun.position.set(-50,90,40);sun.castShadow=true;scene.add(sun);
+const material=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.85});
+function block(w,h,d,x,z,m){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,h/2,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),material(0xb7a27f));ground.rotation.x=-Math.PI/2;ground.position.y=-.1;scene.add(ground);
+const road=material(0x303a40),building=[0xc9bca8,0xb5b0a5,0x9eaaa9,0xd3c6b0].map(material);
+for(let z=-100;z<=100;z+=40)block(250,.12,10,0,z,road);
+for(let x=-100;x<=100;x+=40)block(10,.12,250,x,0,road);
+for(let x=-90;x<=90;x+=40)for(let z=-90;z<=90;z+=40){if(Math.abs(x)<20&&Math.abs(z)<20)continue;for(let n=0;n<4;n++){let bx=x+(Math.random()-.5)*18,bz=z+(Math.random()-.5)*18,h=7+Math.random()*22;block(5+Math.random()*5,h,5+Math.random()*5,bx,bz,building[n%4])}}
+const river=new THREE.Mesh(new THREE.PlaneGeometry(48,280),new THREE.MeshStandardMaterial({color:0x267d91,roughness:.25}));river.rotation.x=-Math.PI/2;river.position.set(140,.02,0);scene.add(river);
+for(let z=-60;z<=60;z+=60)block(68,.7,9,140,z,material(0x777e7c));
+const player=new THREE.Group(),body=new THREE.Mesh(new THREE.CapsuleGeometry(.55,1.1,4,8),material(0x263e58)),head=new THREE.Mesh(new THREE.SphereGeometry(.34,12,10),material(0xd5a47f));body.position.y=1;head.position.y=2;player.add(body,head);scene.add(player);
+const npcs=[];for(let i=0;i<16;i++){let p=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.8,4,8),material([0x8c4f3d,0x385d70,0x65744c][i%3]));p.position.set((Math.random()-.5)*180,.8,(Math.random()-.5)*180);scene.add(p);npcs.push({p,a:Math.random()*6,s:.3+Math.random()*.5})}
+const keys={};addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let yaw=0,drag=false,last=0;renderer.domElement.addEventListener('pointerdown',e=>{drag=true;last=e.clientX});addEventListener('pointerup',()=>drag=false);addEventListener('pointermove',e=>{if(drag){yaw-=(e.clientX-last)*.004;last=e.clientX}});
+let money=500000,energy=90,hour=8,minute=0,homeOwned=false;
+function hud(){document.querySelector('#money').textContent=Math.round(money).toLocaleString('fa-IR');document.querySelector('#energy').textContent=Math.round(energy)+'٪';document.querySelector('#clock').textContent=String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0');document.querySelector('#zone').textContent=Math.abs(player.position.x)>65?'کنار کارون':Math.abs(player.position.z)>65?'محله مسکونی':'کیانپارس'}
+function message(t){document.querySelector('#msg').textContent=t}
+window.work=()=>{money+=150000;energy=Math.max(0,energy-10);message('شیفت کاری انجام شد؛ ۱۵۰ هزار تومان درآمد گرفتی.');hud()};
+window.shop=()=>{if(money>=30000){money-=30000;energy=Math.min(100,energy+12);message('خرید خوراکی انجام شد.')}else message('پول کافی نداری!');hud()};
+window.home=()=>{if(homeOwned)message('خانه‌ات در کیانپارس است.');else if(money>=85000000){money-=85000000;homeOwned=true;message('خانه خریدی!')}else message('برای خرید خانه به سرمایه بیشتری نیاز داری.');hud()};
+window.save=()=>{localStorage.setItem('ahvaz-life-save',JSON.stringify({x:player.position.x,z:player.position.z,money,energy,hour,minute,homeOwned}));message('بازی در این مرورگر ذخیره شد.')};
+try{const s=JSON.parse(localStorage.getItem('ahvaz-life-save'));if(s){player.position.set(s.x||0,0,s.z||0);money=s.money??money;energy=s.energy??energy;hour=s.hour??hour;minute=s.minute??minute;homeOwned=!!s.homeOwned}}catch(e){}
+const clock=new THREE.Clock();let elapsed=0;function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);elapsed+=dt;let f=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0),s=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0);let dx=(Math.sin(yaw)*f+Math.cos(yaw)*s)*8*dt,dz=(Math.cos(yaw)*f-Math.sin(yaw)*s)*8*dt;player.position.x=THREE.MathUtils.clamp(player.position.x+dx,-120,120);player.position.z=THREE.MathUtils.clamp(player.position.z+dz,-130,130);if(f||s){player.rotation.y=Math.atan2(dx,dz);energy=Math.max(0,energy-dt*.05)}npcs.forEach(n=>{n.p.position.x+=Math.sin(elapsed*n.s+n.a)*dt;n.p.position.z+=Math.cos(elapsed*n.s+n.a)*dt*.7});let target=new THREE.Vector3(player.position.x,1.5,player.position.z);camera.position.lerp(new THREE.Vector3(player.position.x-Math.sin(yaw)*12,9,player.position.z-Math.cos(yaw)*12),.09);camera.lookAt(target);minute+=dt*3;if(minute>=60){minute=0;hour=(hour+1)%24}const night=hour<6||hour>18;sun.intensity=night?.3:2.7;scene.background.set(night?0x111d35:0x9bb7c4);scene.fog.color.copy(scene.background);hud();renderer.render(scene,camera)}animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+})();</script></body></html>
