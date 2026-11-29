@@ -26,17 +26,20 @@ function buildRoadGraphIndex(network) {
   const nodes = Array.isArray(network.nodes) ? network.nodes : [];
   const byId = new Map();
   const grid = new Map();
+  let minGX = Infinity, maxGX = -Infinity, minGZ = Infinity, maxGZ = -Infinity;
   for (const node of nodes) {
     if (!node || !Number.isFinite(node.x) || !Number.isFinite(node.z) || node.id == null) continue;
     const id = String(node.id);
     byId.set(id, node);
     const gx = Math.floor(node.x / ROAD_GRID_CELL_METERS);
     const gz = Math.floor(node.z / ROAD_GRID_CELL_METERS);
+    minGX = Math.min(minGX, gx); maxGX = Math.max(maxGX, gx);
+    minGZ = Math.min(minGZ, gz); maxGZ = Math.max(maxGZ, gz);
     const key = gx + ':' + gz;
     if (!grid.has(key)) grid.set(key, []);
     grid.get(key).push(node);
   }
-  const index = { nodes, byId, grid };
+  const index = { nodes, byId, grid, minGX, maxGX, minGZ, maxGZ };
   ROAD_GRAPH_CACHE.set(network, index);
   return index;
 }
@@ -55,7 +58,7 @@ function nearestNode(point, nodes, index = null) {
   const cell = ROAD_GRID_CELL_METERS;
   const cx = Math.floor(point.x / cell), cz = Math.floor(point.z / cell);
   let best = null, bestDistance = Infinity;
-  const maxRing = Math.max(1, Math.ceil(Math.sqrt(index.nodes.length) * 2));
+  const maxRing = Math.max(0, cx-index.minGX, index.maxGX-cx, cz-index.minGZ, index.maxGZ-cz);
   for (let ring = 0; ring <= maxRing; ring++) {
     for (let gx = cx-ring; gx <= cx+ring; gx++) {
       for (let gz = cz-ring; gz <= cz+ring; gz++) {
