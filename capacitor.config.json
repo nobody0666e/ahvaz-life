@@ -1,0 +1,6 @@
+{
+  "appId": "com.ahvazlife.game",
+  "appName": "AHVAZ LIFE",
+  "webDir": "www",
+  "server": { "androidScheme": "https" }
+}
