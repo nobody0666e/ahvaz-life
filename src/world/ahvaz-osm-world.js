@@ -76,6 +76,22 @@ export function pointInOsmPolygon(point, polygon) {
   return inside;
 }
 
+export function isBlockedByFootprints(point, footprints, clearance = 0.65) {
+  for (const footprint of footprints || []) {
+    const polygon = footprint.points || footprint;
+    if (!Array.isArray(polygon) || polygon.length < 3) continue;
+    if (pointInOsmPolygon(point, polygon)) return true;
+    for (let i = 0; i < polygon.length; i++) {
+      const a = polygon[i], b = polygon[(i + 1) % polygon.length];
+      const dx = b.x-a.x, dz = b.z-a.z, length2 = dx*dx+dz*dz;
+      if (length2 < 0.0001) continue;
+      const t = Math.max(0, Math.min(1, ((point.x-a.x)*dx+(point.z-a.z)*dz)/length2));
+      if (Math.hypot(point.x-(a.x+t*dx), point.z-(a.z+t*dz)) < clearance) return true;
+    }
+  }
+  return false;
+}
+
 export function polygonCentroid(points) {
   if (!points.length) return {x:0,z:0};
   let area2=0,cx=0,cz=0;
@@ -522,7 +538,8 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],onProg
   const result={ok:roadSegments>0||buildingCount>0||parkCount>0||waterSegments>0||waterAreaCount>0,
     roads:roads.length,roadSegments,roadMarkings,sidewalkSegments,buildings:buildingCount,houses:houseCount,
     shops:shopCount,shopPois:pois.length,crossings:crosswalks,windows:windowCount,parks:parkCount,waterways:waterSegments,
-    waterAreas:waterAreaCount,snappedVehicles,nodes:nodes.size,elements:elements.length,bounds,roadNetwork};
+    waterAreas:waterAreaCount,snappedVehicles,nodes:nodes.size,elements:elements.length,bounds,roadNetwork,
+    buildingFootprints:buildingRecords.map(record=>({id:String(record.id),points:record.points}))};
   onProgress({status:'ready',...result});
   return result;
 }
