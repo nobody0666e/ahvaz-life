@@ -25,6 +25,14 @@ export function roadWidthForClass(highway) {
   return widths[highway] || 3.5;
 }
 
+export function roadWidthForWay(way) {
+  const tagged=Number.parseFloat(String(way?.tags?.width||'').replace(/[^0-9.]/g,''));
+  if(Number.isFinite(tagged)&&tagged>=2&&tagged<=35)return tagged;
+  const lanes=Number.parseInt(way?.tags?.lanes||'',10);
+  if(Number.isFinite(lanes)&&lanes>=1&&lanes<=10)return Math.max(3,lanes*3.15);
+  return roadWidthForClass(way?.tags?.highway);
+}
+
 export function buildOverpassQuery(bounds) {
   const box = `(${bounds.south},${bounds.west},${bounds.north},${bounds.east})`;
   return `[out:json][timeout:35];
@@ -147,7 +155,7 @@ function makeRoadMarkings(THREE,scene,roads,nodes,material) {
   const vertices=[],indices=[];
   for(const way of roads){
     const kind=way.tags?.highway||'';
-    const width=roadWidthForClass(kind);
+    const width=roadWidthForWay(way);
     if(width<5.5 || ['footway','path','cycleway','pedestrian','service'].includes(kind))continue;
     const pts=wayCoordinates(way,nodes);
     for(let i=0;i<pts.length-1;i++){
@@ -197,7 +205,7 @@ function makeCrossingMarkings(THREE,scene,crossings,roads,nodes,material) {
     }
     if(!best||best.distance>7)continue;
     const len=Math.hypot(best.dx,best.dz),tx=best.dx/len,tz=best.dz/len;
-    const nx=-tz,nz=tx,width=Math.min(roadWidthForClass(best.way.tags.highway)*.72,7.5);
+    const nx=-tz,nz=tx,width=Math.min(roadWidthForWay(best.way)*.72,7.5);
     for(let stripe=-3;stripe<=3;stripe++){
       const along=stripe*.78;
       const a={x:best.q.x+tx*along-nx*width/2,z:best.q.z+tz*along-nz*width/2};
@@ -401,9 +409,9 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],onProg
     materials.roof||new THREE.MeshStandardMaterial({color:0xa9b8b8,roughness:.9})
   ];
   const windowMaterial=materials.window||new THREE.MeshStandardMaterial({color:0x263f4c,roughness:.2,metalness:.15,side:THREE.DoubleSide});
-  const roadSegments=makeRibbon(THREE,scene,roads,nodes,asphalt,way=>roadWidthForClass(way.tags.highway),'AHVAZ_OSM_ROADS',.035);
-  const sidewalkSegments=makeRibbon(THREE,scene,roads.filter(way=>roadWidthForClass(way.tags.highway)>=4.5),nodes,sidewalk,
-    way=>1.35,'AHVAZ_OSM_SIDEWALKS',.018,way=>roadWidthForClass(way.tags.highway)/2+.78);
+  const roadSegments=makeRibbon(THREE,scene,roads,nodes,asphalt,way=>roadWidthForWay(way),'AHVAZ_OSM_ROADS',.035);
+  const sidewalkSegments=makeRibbon(THREE,scene,roads.filter(way=>roadWidthForWay(way)>=4.5),nodes,sidewalk,
+    way=>1.35,'AHVAZ_OSM_SIDEWALKS',.018,way=>roadWidthForWay(way)/2+.78);
   const roadLineMaterial=materials.roadLine||new THREE.MeshStandardMaterial({color:0xe6dfc9,roughness:.8});
   const roadMarkings=makeRoadMarkings(THREE,scene,roads,nodes,roadLineMaterial);
   const crosswalks=makeCrossingMarkings(THREE,scene,crossings,roads,nodes,roadLineMaterial);
