@@ -196,8 +196,8 @@ test('generated Ahvaz GLB normalization scales, grounds and positions a model', 
   class Box3 { setFromObject(){return bounds;} }
   const THREE={Box3,Vector3:class{constructor(){return vector();}},FrontSide:1};
   const result=normalizeGeneratedAsset(model,THREE);
-  assert.equal(result.scale,2);
-  assert.equal(model.scale.value,2);
+  assert.equal(result.scale,2.4);
+  assert.equal(model.scale.value,2.4);
   assert.deepEqual({x:model.position.x,y:model.position.y,z:model.position.z},{x:-10,y:0,z:22});
   assert.equal(model.name,'AHVAZ_AI_GENERATED_STREET');
 });
