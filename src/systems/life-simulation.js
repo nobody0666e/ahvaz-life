@@ -20,6 +20,18 @@ export const CITY_EVENTS = Object.freeze([
   { id: 'community-cleanup', title: 'پویش پاکیزگی محله', description: 'شهروندان برای پاکیزگی محله دور هم جمع شده‌اند.', duration: 180 }
 ]);
 
+export const PROPERTY_CATALOG = Object.freeze({
+  rentalApartment: { title: 'آپارتمان اجاره‌ای', price: 120000000, dailyRent: 250000 },
+  retailShop: { title: 'واحد تجاری', price: 180000000, dailyRent: 420000 },
+  officeUnit: { title: 'دفتر اداری', price: 220000000, dailyRent: 520000 }
+});
+
+export const BUSINESS_CATALOG = Object.freeze({
+  cafe: { title: 'کافه محلی', investment: 65000000, dailyProfit: 600000 },
+  market: { title: 'فروشگاه مواد غذایی', investment: 90000000, dailyProfit: 850000 },
+  repairShop: { title: 'تعمیرگاه خودرو', investment: 70000000, dailyProfit: 650000 }
+});
+
 export const SHOP_CATALOG = Object.freeze({
   food: { title: 'خوراکی', price: 25000 },
   water: { title: 'آب آشامیدنی', price: 10000 },
@@ -56,6 +68,9 @@ export function createLifeState(input = {}, now = Date.now()) {
   state.cityDay = Math.max(1, Math.floor(Number(state.cityDay) || 1));
   state.activeEvent = state.activeEvent && typeof state.activeEvent === 'object' ? { ...state.activeEvent } : null;
   state.investedCapital = Math.max(0, Number(state.investedCapital) || 0);
+  state.properties = Array.isArray(state.properties) ? state.properties : [];
+  state.businesses = Array.isArray(state.businesses) ? state.businesses : [];
+  state.economyIncome = Math.max(0, Number(state.economyIncome) || 0);
   state.cityFine = Math.max(0, Number(state.cityFine) || 0);
   state.lastSimulatedAt = Math.max(0, Number(state.lastSimulatedAt) || now);
   if (typeof state.home !== 'boolean') state.home = false;
@@ -84,6 +99,13 @@ export function advanceCityMinutes(state, minutes, random = Math.random) {
   state.minute = clock % 60;
   if (daysPassed > 0 && state.bankBalance > 0) {
     state.bankBalance = Math.round(state.bankBalance * Math.pow(1.002, daysPassed));
+  }
+  if (daysPassed > 0) {
+    const propertyIncome = state.properties.reduce((sum, item) => sum + Math.max(0, Number(item.dailyRent) || 0), 0);
+    const businessIncome = state.businesses.reduce((sum, item) => sum + Math.max(0, Number(item.dailyProfit) || 0), 0);
+    const income = (propertyIncome + businessIncome) * daysPassed;
+    state.money += income;
+    state.economyIncome += income;
   }
   let newEvent = null;
   const crossedHours = Math.floor(end / 60) - Math.floor(start / 60);
@@ -197,6 +219,43 @@ export function getSocialFeed(state) {
   ];
   const own = (state.socialPosts || []).map(post => ({ ...post }));
   return [...sample.map(post => ({ ...post, at: 0 })), ...own].sort((a, b) => b.at - a.at).slice(0, 8);
+}
+
+export function purchaseProperty(state, propertyId) {
+  Object.assign(state, createLifeState(state));
+  const property = PROPERTY_CATALOG[propertyId];
+  if (!property) return { ok: false, message: 'این ملک در فهرست املاک نیست.' };
+  if (state.properties.some(item => item.id === propertyId)) return { ok: false, message: 'این ملک را قبلاً خریده‌ای.' };
+  if (state.money < property.price) return { ok: false, message: 'موجودی نقدی برای خرید این ملک کافی نیست.' };
+  state.money -= property.price;
+  state.properties.push({ id: propertyId, ...property, purchasedDay: state.cityDay });
+  state.investedCapital += property.price;
+  return { ok: true, property, message: property.title + ' خریداری شد؛ اجاره روزانه فعال شد.' };
+}
+
+export function investInBusiness(state, businessId) {
+  Object.assign(state, createLifeState(state));
+  const business = BUSINESS_CATALOG[businessId];
+  if (!business) return { ok: false, message: 'این کسب‌وکار در فهرست سرمایه‌گذاری نیست.' };
+  if (state.businesses.some(item => item.id === businessId)) return { ok: false, message: 'از قبل در این کسب‌وکار سرمایه‌گذاری کرده‌ای.' };
+  if (state.money < business.investment) return { ok: false, message: 'سرمایه نقدی کافی نیست.' };
+  state.money -= business.investment;
+  state.businesses.push({ id: businessId, ...business, purchasedDay: state.cityDay });
+  state.investedCapital += business.investment;
+  return { ok: true, business, message: 'سرمایه‌گذاری در ' + business.title + ' انجام شد؛ درآمد روزانه فعال شد.' };
+}
+
+export function getInvestmentSummary(state) {
+  Object.assign(state, createLifeState(state));
+  const propertyIncome = state.properties.reduce((sum, item) => sum + (Number(item.dailyRent) || 0), 0);
+  const businessIncome = state.businesses.reduce((sum, item) => sum + (Number(item.dailyProfit) || 0), 0);
+  return {
+    properties: state.properties.slice(),
+    businesses: state.businesses.slice(),
+    dailyIncome: propertyIncome + businessIncome,
+    investedCapital: state.investedCapital,
+    totalEarned: state.economyIncome
+  };
 }
 
 export function getCityEventText(state) {
