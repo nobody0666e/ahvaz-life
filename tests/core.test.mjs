@@ -308,3 +308,20 @@ test('browser citizen system uses ANIMA rigged humanoids and locomotion instead 
   assert.ok(html.includes('n.locomotion.update(dt,n.velocity)'));
   assert.ok(!html.includes('new T.CapsuleGeometry(.34,.75,3,7)'));
 });
+
+
+test('mapped roads include world-scaled UV coordinates for asphalt and sidewalk PBR maps', () => {
+  const world = readFileSync(new URL('../src/world/ahvaz-osm-world.js', import.meta.url), 'utf8');
+  assert.match(world, /const vertices=\[\],uvs=\[\],indices=\[\]/);
+  assert.match(world, /setAttribute\('uv',new THREE\.Float32BufferAttribute\(uvs,2\)\)/);
+  assert.match(world, /tileLength=len\/6/);
+});
+
+test('mapped buildings receive roof materials, rooftop equipment and residential balconies', () => {
+  const world = readFileSync(new URL('../src/world/ahvaz-osm-world.js', import.meta.url), 'utf8');
+  assert.match(world, /\[material,materials\.roof\|\|buildingMaterials\[2\]\]/);
+  assert.match(world, /AHVAZ_OSM_ROOFTOP_AC_UNITS/);
+  assert.match(world, /AHVAZ_OSM_ROOFTOP_WATER_TANKS/);
+  assert.match(world, /AHVAZ_OSM_BALCONY_FLOORS/);
+  assert.match(world, /AHVAZ_OSM_BALCONY_RAILS/);
+});
