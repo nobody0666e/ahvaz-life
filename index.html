@@ -153,6 +153,55 @@ for(let i=0;i<42;i++){let x=-115+Math.random()*210,z=-145+Math.random()*290;if(M
 const proceduralStreetLights=[];for(let z=-160;z<=160;z+=40)for(let x=-160;x<=160;x+=40){proceduralStreetLights.push(box(.22,5,.22,x+9,0,z+9,mat(0x555b5e),false));let lamp=new T.Mesh(new T.SphereGeometry(.38,8,6),mat(0xffe6a3,0.3));lamp.position.set(x+9,5,z+9);scene.add(lamp);proceduralStreetLights.push(lamp)}
 // Additional city-scale detail pass: crossings, palms, bus stops, shops and street furniture.
 createUrbanDetails(T,scene,mats,box,mat);
+// Prominent spawn-area landmark: a glass-fronted Ahvaz neighborhood store.
+function createSpawnLandmark(){
+  const x=16,z=28,w=13,d=11,h=13;
+  const facade=new T.MeshStandardMaterial({color:0xc9c0ad,roughness:.82});
+  const dark=new T.MeshStandardMaterial({color:0x26343b,roughness:.52});
+  const glass=new T.MeshPhysicalMaterial({color:0x79a9b5,roughness:.2,metalness:.18});
+  const trim=new T.MeshStandardMaterial({color:0xe6d9c2,roughness:.68});
+  const glow=new T.MeshStandardMaterial({color:0x073f49,emissive:0x00a9b5,emissiveIntensity:1.35,roughness:.35});
+  box(w,h,d,x,0,z,facade);
+  box(w+.35,.45,d+.35,x,h,z,trim,false);
+  box(w+.5,.45,d+.5,x,.05,z,dark,false);
+  // Street-facing glass shopfront and upper-floor windows.
+  for(const wx of [x-4.25,x+4.25]){
+    box(3.35,3.8,.14,wx,1.1,z-d/2-.08,glass,false);
+    box(3.55,.16,.28,wx,4.85,z-d/2-.08,dark,false);
+    box(2.7,2.25,.14,wx,7.2,z-d/2-.08,glass,false);
+    box(2.95,.13,.3,wx,9.55,z-d/2-.08,trim,false);
+    box(2.95,.13,.3,wx,7.05,z-d/2-.08,trim,false);
+    box(.12,2.55,.2,wx,7.05,z-d/2-.08,trim,false);
+    box(3.8,.16,1.05,wx,5.05,z-d/2-.35,dark,false);
+  }
+  box(2.25,3.8,.2,x,1.1,z-d/2-.12,dark,false);
+  box(1.65,3.1,.08,x,1.35,z-d/2-.25,glass,false);
+  // A large illuminated sign makes the new landmark easy to spot.
+  box(10.2,1.65,.42,x,10.45,z-d/2-.28,glow,false);
+  const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=192;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#073f49';ctx.fillRect(0,0,1024,192);
+  ctx.fillStyle='#f6ead1';ctx.font='bold 92px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillText('AHVAZ LIFE',512,94);
+  const signTexture=new T.CanvasTexture(canvas);signTexture.colorSpace=T.SRGBColorSpace;
+  const sign=new T.Mesh(new T.PlaneGeometry(9.8,1.35),new T.MeshBasicMaterial({map:signTexture,side:T.DoubleSide}));
+  sign.position.set(x,11.28,z-d/2-.51);scene.add(sign);
+  // Balcony rails, roof equipment and wall-mounted AC units.
+  box(w+.65,.22,.35,x,6.35,z-d/2-.18,trim,false);
+  box(w+.65,.12,.12,x,7.55,z-d/2-.42,dark,false);
+  for(const wx of [x-4.5,x+4.5]){
+    box(1.15,.62,.65,wx,5.25,z+d/2+.38,mats.white,false);
+    box(1.45,.12,.12,wx,5.18,z+d/2+.73,dark,false);
+  }
+  box(1.8,1.05,1.55,x-3,h+.45,z,mats.metal,false);
+  // Warm exterior lights on the shop frontage.
+  for(const wx of [x-5.5,x+5.5]){
+    const lamp=new T.Mesh(new T.SphereGeometry(.22,12,8),new T.MeshBasicMaterial({color:0xffd18a}));
+    lamp.position.set(wx,5.8,z-d/2-.35);scene.add(lamp);
+    const light=new T.PointLight(0xffc477,.8,9);light.position.copy(lamp.position);scene.add(light);
+  }
+}
+createSpawnLandmark();
 // Player avatar
 const player=new T.Group();const shirt=mat(0x31516a),skin=mat(0xc99776),pants=mat(0x252b35);let torso=new T.Mesh(new T.CapsuleGeometry(.52,.9,4,8),shirt);torso.position.y=1.25;torso.castShadow=true;player.add(torso);let head=new T.Mesh(new T.SphereGeometry(.34,12,10),skin);head.position.y=2.15;player.add(head);let legs=new T.Mesh(new T.BoxGeometry(.72,.8,.42),pants);legs.position.y=.4;player.add(legs);scene.add(player);player.position.set(state.x,0,state.z);const cameraController=new CameraController(camera,player);cameraController.setMode(state.cameraMode);
 // Vehicles, parked and moving
