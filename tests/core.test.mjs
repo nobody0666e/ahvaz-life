@@ -296,3 +296,15 @@ test('OSM tagged road width and lane count override generic road classes', () =>
   assert.equal(roadWidthForWay({tags:{highway:'primary',lanes:'3'}}),9.45);
   assert.equal(roadWidthForWay({tags:{highway:'residential'}}),4.5);
 });
+
+
+test('browser citizen system uses ANIMA rigged humanoids and locomotion instead of capsule placeholders', () => {
+  const indexPath = fileURLToPath(new URL('../index.html', import.meta.url));
+  const html = readFileSync(indexPath, 'utf8');
+  assert.ok(html.includes('anima3d@0.70.0?external=three'));
+  assert.ok(html.includes('createHumanoid'));
+  assert.ok(html.includes('new Locomotion(rig)'));
+  assert.ok(html.includes('window.__AHVAZ_CITIZENS__'));
+  assert.ok(html.includes('n.locomotion.update(dt,n.velocity)'));
+  assert.ok(!html.includes('new T.CapsuleGeometry(.34,.75,3,7)'));
+});
