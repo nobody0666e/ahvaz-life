@@ -39,7 +39,7 @@ html,body,#game{width:100%;height:100%;height:100dvh}
 <div class="hud"><div class="glass"><div class="brand">AHVAZ LIFE</div><div class="sub">شبیه‌ساز زندگی شهری · نسخه توسعه‌ای 1.1</div></div><div class="glass stats">💰 <b id="money">۵۰۰٬۰۰۰</b> تومان<br>⚡ <b id="energy">۱۰۰٪</b>　🕒 <b id="time">08:00</b><br>📅 روز <b id="day">۱</b></div></div>
 <div class="glass location"><b>📍 <span id="district">کیانپارس</span></b><div>مختصات: <span id="coords">0, 0</span></div><div class="notice" id="notice">شهر زنده است؛ آزادانه بگرد.</div></div>
 <nav class="side glass">
-<button data-act="work">💼 انجام کار روزانه</button><button data-act="market">🛒 خرید از فروشگاه</button><button data-act="house">🏠 خانه و استراحت</button><button data-act="phone">📱 گوشی و سیم‌کارت</button><button data-act="map">🗺️ نقشه شهر</button><button data-act="people">👥 شهروندان</button><button data-act="vehicle">🚗 خودرو و سوخت</button><button data-act="bank">🏦 بانک و پس‌انداز</button><button data-act="social">🌐 شبکه اجتماعی</button><button data-act="city">🏙️ رویدادهای شهر</button><button data-act="devices">💻 فروشگاه دیجیتال</button><button data-act="save">💾 ذخیره بازی</button><button data-act="camera">🎥 تغییر دوربین</button><button data-act="quality">⚙️ کیفیت گرافیک</button>
+<button data-act="work">💼 انجام کار روزانه</button><button data-act="market">🛒 خرید از فروشگاه</button><button data-act="house">🏠 خانه و استراحت</button><button data-act="phone">📱 گوشی و سیم‌کارت</button><button data-act="map">🗺️ نقشه شهر</button><button data-act="people">👥 شهروندان</button><button data-act="vehicle">🚗 خودرو و سوخت</button><button data-act="bank">🏦 بانک و پس‌انداز</button><button data-act="social">🌐 شبکه اجتماعی</button><button data-act="city">🏙️ رویدادهای شهر</button><button data-act="devices">💻 فروشگاه دیجیتال</button><button data-act="investment">🏢 املاک و سرمایه‌گذاری</button><button data-act="save">💾 ذخیره بازی</button><button data-act="camera">🎥 تغییر دوربین</button><button data-act="quality">⚙️ کیفیت گرافیک</button>
 </nav>
 <div class="joystick" id="joystick" aria-label="جوی‌استیک حرکت"><div class="stick" id="stick"></div><div class="joyhint">حرکت</div></div>
 <div class="glass help">حرکت: جوی‌استیک در موبایل · WASD در کامپیوتر · چرخش دوربین: کشیدن صفحه</div><div class="tools"><button data-act="fullscreen">⛶ تمام‌صفحه</button><button data-act="camera">🎥 سوم‌شخص</button><button data-act="quality">کیفیت: <span id="qualityLabel" class="quality">High</span></button></div>
@@ -50,7 +50,7 @@ html,body,#game{width:100%;height:100%;height:100dvh}
 <script type="module">
 import * as THREE from "three";
 import { createSaveSystem } from "./src/core/save-system.js";
-import { createLifeState, simulateOfflineProgress, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, getCityEventText, CITY_NPCS } from "./src/systems/life-simulation.js";
+import { createLifeState, simulateOfflineProgress, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, getCityEventText, getInvestmentSummary, purchaseProperty, investInBusiness, CITY_NPCS } from "./src/systems/life-simulation.js";
 import { GRAPHICS_QUALITY_LEVELS, applyGraphicsPreset } from "./src/core/graphics-settings.js";
 import { CameraController, getCameraRelativeMovement } from "./src/core/camera-controller.js";
 import { createUrbanDetails } from "./src/world/urban-details.js";
@@ -83,6 +83,8 @@ async function openCityMap(){
  }catch(error){say('نقشه تعاملی بارگذاری نشد؛ اتصال اینترنت را بررسی کن.');console.error('AHVAZ map view:',error);}
 }
 function action(a){
+if(typeof a==='string'&&a.startsWith('buyProperty:')){const result=purchaseProperty(state,a.slice(12));say(result.message);update();return}
+if(typeof a==='string'&&a.startsWith('investBusiness:')){const result=investInBusiness(state,a.slice(15));say(result.message);update();return}
 if(typeof a==='string'&&a.startsWith('meetNpc:')){const result=interactWithNpc(state,a.slice(8));popup('گفت‌وگو با شهروند',result.message);update();return}
 if(a==='close'){$('#modal').classList.remove('show');return}
 if(a==='closeMap'){$('#cityMapModal').classList.remove('show');$('#cityMapModal').setAttribute('aria-hidden','true');return}
@@ -102,6 +104,7 @@ if(a==='bankWithdraw'){const result=withdrawBank(state,50000);say(result.message
 if(a==='social')popup('شبکه اجتماعی اهواز',getSocialFeed(state).map(p=>p.author+': '+p.text).join('\\n\\n'),[{label:'انتشار یک پست',action:'socialPost'}]);
 if(a==='socialPost'){const result=createSocialPost(state,'امروز در اهواز یک روز تازه و پرماجراست!');say(result.message)}
 if(a==='city')popup('زندگی شهری · روز '+state.cityDay,getCityEventText(state)+'\\n\\nرویدادهای اخیر: '+(state.eventHistory.slice(-4).map(e=>e.title).join('، ')||'هنوز رویدادی ثبت نشده است.'));
+if(a==='investment'){const summary=getInvestmentSummary(state);const lines=['ملک‌های تحت مالکیت: '+summary.properties.length,'کسب‌وکارهای فعال: '+summary.businesses.length,'درآمد غیرفعال روزانه: '+fmt(summary.dailyIncome)+' تومان','کل سرمایه‌گذاری: '+fmt(summary.investedCapital)+' تومان','درآمد کسب‌شده: '+fmt(summary.totalEarned)+' تومان','',...summary.properties.map(item=>item.title+' · اجاره روزانه '+fmt(item.dailyRent)+' تومان'),...summary.businesses.map(item=>item.title+' · سود روزانه '+fmt(item.dailyProfit)+' تومان')];popup('املاک و سرمایه‌گذاری',lines.join('\\n'),[{label:'خرید آپارتمان اجاره‌ای · ۱۲۰ میلیون',action:'buyProperty:rentalApartment'},{label:'خرید واحد تجاری · ۱۸۰ میلیون',action:'buyProperty:retailShop'},{label:'خرید دفتر اداری · ۲۲۰ میلیون',action:'buyProperty:officeUnit'},{label:'سرمایه‌گذاری در کافه · ۶۵ میلیون',action:'investBusiness:cafe'},{label:'سرمایه‌گذاری در فروشگاه · ۹۰ میلیون',action:'investBusiness:market'},{label:'سرمایه‌گذاری در تعمیرگاه · ۷۰ میلیون',action:'investBusiness:repairShop'}]);}
 if(a==='devices')popup('فروشگاه دیجیتال','کنسول بازی، لپ‌تاپ و کامپیوتر رومیزی را می‌توانی برای خانه بخری.',[{label:'کنسول بازی · ۱۸ میلیون',action:'buyConsole'},{label:'لپ‌تاپ · ۳۲ میلیون',action:'buyLaptop'},{label:'کامپیوتر · ۴۵ میلیون',action:'buyPC'}]);
 if(a==='save'){saveGame();say('بازی روی همین مرورگر ذخیره شد.')}
 if(a==='camera'){state.cameraMode=state.cameraMode==='third'?'first':'third';say(state.cameraMode==='first'?'دوربین اول‌شخص فعال شد.':'دوربین سوم‌شخص فعال شد.');syncTools()}
