@@ -40,6 +40,7 @@ html,body,#game{width:100%;height:100%;height:100dvh}
 import { createSaveSystem } from "./src/core/save-system.js";
 import { GRAPHICS_QUALITY_LEVELS, applyGraphicsPreset } from "./src/core/graphics-settings.js";
 import { CameraController, getCameraRelativeMovement } from "./src/core/camera-controller.js";
+import { createUrbanDetails } from "./src/world/urban-details.js";
 (()=>{'use strict';
 const $=s=>document.querySelector(s),fmt=n=>Math.round(n).toLocaleString('fa-IR');
 const saveSystem=createSaveSystem();
@@ -92,6 +93,8 @@ function tree(x,z){box(.7,3,.7,x,0,z,mats.trunk,false);let crown=new T.Mesh(new 
 for(let i=0;i<42;i++){let x=-115+Math.random()*210,z=-145+Math.random()*290;if(Math.abs(x%40)<9||Math.abs(z%40)<9)continue;tree(x,z)}
 // Street lights
 for(let z=-160;z<=160;z+=40)for(let x=-160;x<=160;x+=40){box(.22,5,.22,x+9,0,z+9,mat(0x555b5e),false);let lamp=new T.Mesh(new T.SphereGeometry(.38,8,6),mat(0xffe6a3,0.3));lamp.position.set(x+9,5,z+9);scene.add(lamp)}
+// Additional city-scale detail pass: crossings, palms, bus stops, shops and street furniture.
+createUrbanDetails(T,scene,mats,box,mat);
 // Player avatar
 const player=new T.Group();const shirt=mat(0x31516a),skin=mat(0xc99776),pants=mat(0x252b35);let torso=new T.Mesh(new T.CapsuleGeometry(.52,.9,4,8),shirt);torso.position.y=1.25;torso.castShadow=true;player.add(torso);let head=new T.Mesh(new T.SphereGeometry(.34,12,10),skin);head.position.y=2.15;player.add(head);let legs=new T.Mesh(new T.BoxGeometry(.72,.8,.42),pants);legs.position.y=.4;player.add(legs);scene.add(player);player.position.set(state.x,0,state.z);const cameraController=new CameraController(camera,player);cameraController.setMode(state.cameraMode);
 // Vehicles, parked and moving
