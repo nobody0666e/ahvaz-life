@@ -16,51 +16,142 @@ function loadYuka() {
   return yukaPromise;
 }
 
-function nearestNode(point, nodes) {
-  let best = null, bestDistance = Infinity;
+const ROAD_GRAPH_CACHE = new WeakMap();
+const ROAD_GRID_CELL_METERS = 128;
+
+function buildRoadGraphIndex(network) {
+  if (!network || typeof network !== 'object') return { nodes: [], byId: new Map(), grid: new Map() };
+  const cached = ROAD_GRAPH_CACHE.get(network);
+  if (cached && cached.nodes === network.nodes) return cached;
+  const nodes = Array.isArray(network.nodes) ? network.nodes : [];
+  const byId = new Map();
+  const grid = new Map();
   for (const node of nodes) {
-    const distance = (node.x-point.x)**2 + (node.z-point.z)**2;
-    if (distance < bestDistance) { best = node; bestDistance = distance; }
+    if (!node || !Number.isFinite(node.x) || !Number.isFinite(node.z) || node.id == null) continue;
+    const id = String(node.id);
+    byId.set(id, node);
+    const gx = Math.floor(node.x / ROAD_GRID_CELL_METERS);
+    const gz = Math.floor(node.z / ROAD_GRID_CELL_METERS);
+    const key = gx + ':' + gz;
+    if (!grid.has(key)) grid.set(key, []);
+    grid.get(key).push(node);
+  }
+  const index = { nodes, byId, grid };
+  ROAD_GRAPH_CACHE.set(network, index);
+  return index;
+}
+
+function nearestNode(point, nodes, index = null) {
+  if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.z)) return null;
+  if (!index || !index.grid.size) {
+    let best = null, bestDistance = Infinity;
+    for (const node of nodes || []) {
+      const distance = (node.x-point.x)**2 + (node.z-point.z)**2;
+      if (distance < bestDistance) { best = node; bestDistance = distance; }
+    }
+    return best;
+  }
+
+  const cell = ROAD_GRID_CELL_METERS;
+  const cx = Math.floor(point.x / cell), cz = Math.floor(point.z / cell);
+  let best = null, bestDistance = Infinity;
+  const maxRing = Math.max(1, Math.ceil(Math.sqrt(index.nodes.length) * 2));
+  for (let ring = 0; ring <= maxRing; ring++) {
+    for (let gx = cx-ring; gx <= cx+ring; gx++) {
+      for (let gz = cz-ring; gz <= cz+ring; gz++) {
+        if (ring && Math.abs(gx-cx) !== ring && Math.abs(gz-cz) !== ring) continue;
+        const bucket = index.grid.get(gx + ':' + gz);
+        if (!bucket) continue;
+        for (const node of bucket) {
+          const distance = (node.x-point.x)**2 + (node.z-point.z)**2;
+          if (distance < bestDistance) { best = node; bestDistance = distance; }
+        }
+      }
+    }
+    if (best) {
+      const left = (cx-ring) * cell;
+      const right = (cx+ring+1) * cell;
+      const top = (cz-ring) * cell;
+      const bottom = (cz+ring+1) * cell;
+      const outsideDistance = Math.min(point.x-left, right-point.x, point.z-top, bottom-point.z);
+      if (outsideDistance * outsideDistance >= bestDistance) break;
+    }
   }
   return best;
 }
 
-export function findRoadRoute(network, fromPoint, toPoint) {
-  const nodes = network?.nodes || [];
-  if (nodes.length < 2) return [];
-  const byId = new Map(nodes.map(node => [String(node.id), node]));
-  const start = nearestNode(fromPoint, nodes), goal = nearestNode(toPoint, nodes);
-  if (!start || !goal) return [];
-  const distances = new Map([[start.id, 0]]);
-  const previous = new Map();
-  const open = new Set([start.id]);
-  while (open.size) {
-    let currentId = null, currentDistance = Infinity;
-    for (const id of open) {
-      const distance = distances.get(id) ?? Infinity;
-      if (distance < currentDistance) { currentDistance = distance; currentId = id; }
+function heapPush(heap, item) {
+  let index = heap.length;
+  heap.push(item);
+  while (index > 0) {
+    const parent = (index - 1) >> 1;
+    if (heap[parent].priority <= item.priority) break;
+    heap[index] = heap[parent];
+    index = parent;
+  }
+  heap[index] = item;
+}
+
+function heapPop(heap) {
+  if (!heap.length) return null;
+  const first = heap[0];
+  const last = heap.pop();
+  if (heap.length) {
+    let index = 0;
+    while (true) {
+      const left = index * 2 + 1, right = left + 1;
+      if (left >= heap.length) break;
+      let child = left;
+      if (right < heap.length && heap[right].priority < heap[left].priority) child = right;
+      if (heap[child].priority >= last.priority) break;
+      heap[index] = heap[child];
+      index = child;
     }
-    if (currentId === null || currentId === goal.id) break;
-    open.delete(currentId);
-    const current = byId.get(currentId);
+    heap[index] = last;
+  }
+  return first;
+}
+
+export function findRoadRoute(network, fromPoint, toPoint) {
+  const index = buildRoadGraphIndex(network);
+  if (index.nodes.length < 2) return [];
+  const start = nearestNode(fromPoint, index.nodes, index);
+  const goal = nearestNode(toPoint, index.nodes, index);
+  if (!start || !goal) return [];
+  if (String(start.id) === String(goal.id)) return [start];
+
+  const distances = new Map([[String(start.id), 0]]);
+  const previous = new Map();
+  const open = [];
+  heapPush(open, { id: String(start.id), priority: 0 });
+  while (open.length) {
+    const currentEntry = heapPop(open);
+    const currentId = currentEntry.id;
+    const currentDistance = distances.get(currentId);
+    if (currentDistance == null) continue;
+    if (currentEntry.distance != null && currentEntry.distance > currentDistance) continue;
+    if (currentId === String(goal.id)) break;
+    const current = index.byId.get(currentId);
     for (const edge of current?.edges || []) {
       const next = String(edge.id);
-      if (!byId.has(next)) continue;
-      const candidate = currentDistance + Math.max(0.01, Number(edge.cost) || 1);
+      if (!index.byId.has(next)) continue;
+      const cost = Number(edge.cost);
+      const candidate = currentDistance + (Number.isFinite(cost) && cost > 0 ? cost : 1);
       if (candidate < (distances.get(next) ?? Infinity)) {
         distances.set(next, candidate);
         previous.set(next, currentId);
-        open.add(next);
+        heapPush(open, { id: next, priority: candidate, distance: candidate });
       }
     }
   }
-  if (start.id !== goal.id && !previous.has(goal.id)) return [];
+  const goalId = String(goal.id);
+  if (!previous.has(goalId)) return [];
   const route = [goal];
-  let cursor = goal.id;
-  while (cursor !== start.id) {
+  let cursor = goalId;
+  while (cursor !== String(start.id)) {
     cursor = previous.get(cursor);
     if (!cursor) return [];
-    route.push(byId.get(cursor));
+    route.push(index.byId.get(cursor));
   }
   route.reverse();
   return route;
@@ -89,7 +180,7 @@ function pickDestination(citizen, network, activity) {
   if (pois.length) return pois[Math.floor(citizen.rand() * pois.length)];
   const nodes = network?.nodes || [];
   if (!nodes.length) return null;
-  if (activity === 'home') return nearestNode(citizen.origin, nodes);
+  if (activity === 'home') return nearestNode(citizen.origin, nodes, buildRoadGraphIndex(network));
   const local = nodes.filter(node => Math.hypot(node.x-citizen.p.position.x,node.z-citizen.p.position.z) < 55);
   const pool = local.length ? local : nodes;
   return pool[Math.floor(citizen.rand() * pool.length)];
@@ -168,7 +259,7 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
 
   return {
     engine: 'Yuka 0.7.8',
-    navigation: 'OSM road graph + Dijkstra + FollowPathBehavior',
+    navigation: 'OSM road graph + indexed nearest-node lookup + binary-heap Dijkstra + FollowPathBehavior',
     schedule: 'role-aware daily routines',
     social: 'persistent personality, memories and relationships',
     count: agents.length,
