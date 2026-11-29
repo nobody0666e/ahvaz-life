@@ -5,6 +5,25 @@
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#182735;color:#fff;font-family:Tahoma,Arial}#game{position:fixed;inset:0}canvas{display:block}.hud{position:fixed;z-index:3;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}.glass{background:#101b2be8;border:1px solid #ffffff30;border-radius:13px;padding:9px 12px;backdrop-filter:blur(9px);box-shadow:0 5px 22px #0003}.brand{font-weight:bold;color:#f0c77e}.sub{font-size:10px;color:#c1d0d8;margin-top:3px}.stats{font-size:12px;line-height:1.9;text-align:right}.side{position:fixed;z-index:3;right:10px;top:83px;width:166px}.side button,.modal button{display:block;width:100%;margin-bottom:6px;border:1px solid #ffffff32;background:#172b3deF;color:white;border-radius:10px;padding:10px 8px;font:inherit;font-size:12px;text-align:right;cursor:pointer;touch-action:manipulation}.side button:active,.modal button:active{background:#47677d}.location{position:fixed;z-index:3;left:10px;top:83px;width:160px;font-size:12px;line-height:1.8}.notice{color:#f3cb82;font-size:11px;margin-top:5px;line-height:1.7}.help{position:fixed;z-index:3;bottom:9px;left:10px;right:10px;text-align:center;font-size:10px;color:#dbe5e8}.joystick{position:fixed;z-index:5;left:22px;bottom:66px;width:142px;height:142px;border:2px solid #ffffff70;border-radius:50%;background:radial-gradient(circle,#ffffff20 0 35%,#172b3dbb 68%);box-shadow:0 6px 24px #0006;touch-action:none;user-select:none;display:grid;place-items:center}.joystick:before{content:'';position:absolute;width:4px;height:4px;border-radius:50%;background:#ffffff55}.stick{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px;border:2px solid #ffffff9c;border-radius:50%;background:linear-gradient(145deg,#718da0ee,#20394fee);box-shadow:0 4px 12px #0008;pointer-events:none;transform:translate(0,0)}.joyhint{position:absolute;bottom:-22px;left:0;right:0;text-align:center;color:#fff;font-size:10px;text-shadow:0 1px 4px #000}.modal{position:fixed;z-index:8;inset:0;display:none;place-items:center;padding:20px;background:#0009}.modal.show{display:grid}.modal .glass{width:min(340px,100%);line-height:1.9}.modal p{white-space:pre-line;font-size:13px;color:#e5edf1}.modal button{text-align:center}.tag{display:inline-block;background:#29445a;border-radius:7px;padding:3px 7px;font-size:10px;margin:2px}.tools{position:fixed;z-index:4;left:10px;top:170px;display:flex;flex-direction:column;gap:6px}.tools button{border:1px solid #ffffff38;background:#101b2be8;color:#fff;border-radius:10px;padding:9px 11px;font:inherit;font-size:11px;backdrop-filter:blur(8px);cursor:pointer}.tools button:active{background:#47677d}.quality{color:#f0c77e;font-weight:bold}
 @media(min-width:850px){.side{width:185px}.side button{font-size:13px}.joystick{display:none}.location{width:185px}}.download{position:fixed;z-index:10;right:10px;bottom:12px;display:inline-flex;align-items:center;gap:7px;padding:11px 15px;border-radius:12px;background:#d9a94f;color:#17212b;text-decoration:none;font-weight:bold;font-size:12px;border:1px solid #ffe1a1;box-shadow:0 5px 20px #0006}.download:active{transform:scale(.97)}@media(max-width:500px){.download{right:10px;bottom:12px;padding:10px 12px}.help{bottom:60px}}
+
+@media(max-width:600px) and (orientation:portrait){
+html,body,#game{width:100%;height:100%;height:100dvh}
+.hud{top:7px;left:7px;right:7px;gap:5px}
+.glass{padding:7px 9px;border-radius:11px}
+.brand{font-size:13px}.sub{font-size:9px}
+.stats{font-size:10px;line-height:1.75}
+.location{top:72px;left:7px;width:126px;font-size:10px;line-height:1.65;padding:7px 8px}
+.notice{font-size:9px;line-height:1.5}
+.side{top:72px;right:7px;width:132px;max-height:calc(100dvh - 265px);overflow-y:auto;padding:6px;scrollbar-width:thin}
+.side button{font-size:10px;padding:8px 6px;margin-bottom:4px;border-radius:8px}
+.joystick{left:15px;bottom:55px;width:128px;height:128px}
+.stick{width:54px;height:54px;margin:-27px}
+.tools{left:7px;top:auto;bottom:198px;gap:4px}
+.tools button{font-size:9px;padding:7px 8px}
+.help{bottom:7px;left:150px;right:7px;font-size:9px;text-align:right}
+.download{display:none}
+}
+@media(max-width:600px) and (orientation:landscape){.side{max-height:calc(100dvh - 110px);overflow-y:auto}}
 </style></head><body>
 <div id="game"></div>
 <div class="hud"><div class="glass"><div class="brand">AHVAZ LIFE</div><div class="sub">شبیه‌ساز زندگی شهری · نسخه توسعه‌ای 0.9</div></div><div class="glass stats">💰 <b id="money">۵۰۰٬۰۰۰</b> تومان<br>⚡ <b id="energy">۱۰۰٪</b>　🕒 <b id="time">08:00</b></div></div>
