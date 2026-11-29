@@ -1,0 +1,205 @@
+// Persistent life-simulation systems for AHVAZ LIFE.
+export const CITY_NPCS = Object.freeze([
+  { id: 'npc-arman', name: 'آرمان', role: 'راننده تاکسی', home: 'کیانپارس' },
+  { id: 'npc-hasti', name: 'هستی', role: 'دانشجو', home: 'گلستان' },
+  { id: 'npc-reza', name: 'رضا', role: 'فروشنده', home: 'زیتون کارمندی' },
+  { id: 'npc-nika', name: 'نیکا', role: 'طراح گرافیک', home: 'کیانپارس' },
+  { id: 'npc-sina', name: 'سینا', role: 'تعمیرکار خودرو', home: 'نادری' },
+  { id: 'npc-parisa', name: 'پریسا', role: 'پرستار', home: 'گلستان' },
+  { id: 'npc-mehran', name: 'مهران', role: 'معلم', home: 'آسیه‌آباد' },
+  { id: 'npc-yas', name: 'یاس', role: 'صاحب کافه', home: 'کیانپارس' },
+  { id: 'npc-kian', name: 'کیان', role: 'برنامه‌نویس', home: 'منبع آب' },
+  { id: 'npc-ronak', name: 'روناک', role: 'عکاس', home: 'گلستان' }
+]);
+
+export const CITY_EVENTS = Object.freeze([
+  { id: 'market-sale', title: 'جشنواره تخفیف بازار', description: 'فروشگاه‌های محلی برای چند ساعت تخفیف دارند.', duration: 180 },
+  { id: 'city-festival', title: 'جشن محلی', description: 'در پارک مرکزی موسیقی و غرفه‌های محلی برپا شده است.', duration: 240 },
+  { id: 'roadworks', title: 'عملیات عمرانی', description: 'بخشی از خیابان‌ها شلوغ‌تر از حالت عادی است.', duration: 180 },
+  { id: 'bus-discount', title: 'تخفیف حمل‌ونقل عمومی', description: 'هزینه رفت‌وآمد عمومی در شهر کمتر شده است.', duration: 240 },
+  { id: 'community-cleanup', title: 'پویش پاکیزگی محله', description: 'شهروندان برای پاکیزگی محله دور هم جمع شده‌اند.', duration: 180 }
+]);
+
+export const SHOP_CATALOG = Object.freeze({
+  food: { title: 'خوراکی', price: 25000 },
+  water: { title: 'آب آشامیدنی', price: 10000 },
+  data: { title: 'بسته اینترنت', price: 50000 },
+  home: { title: 'آپارتمان کوچک', price: 85000000 },
+  vehicle: { title: 'خودروی شهری', price: 18000000 },
+  console: { title: 'کنسول بازی', price: 18000000 },
+  laptop: { title: 'لپ‌تاپ', price: 32000000 },
+  pc: { title: 'کامپیوتر رومیزی', price: 45000000 }
+});
+
+const DEFAULT_PHONE = Object.freeze({
+  number: '0912-000-0000',
+  carrier: 'ایرانسل (شماره نمایشی)',
+  credit: 20000,
+  dataGb: 5,
+  dataExpiryDay: 30
+});
+
+export function createLifeState(input = {}, now = Date.now()) {
+  const state = { ...input };
+  state.bankBalance = Math.max(0, Number(state.bankBalance) || 0);
+  state.inventory = { food: 2, water: 2, console: false, laptop: false, pc: false, ...(state.inventory || {}) };
+  state.phone = { ...DEFAULT_PHONE, ...(state.phone || {}) };
+  state.phone.credit = Math.max(0, Number(state.phone.credit) || 0);
+  state.phone.dataGb = Math.max(0, Number(state.phone.dataGb) || 0);
+  state.job = { title: 'فروشنده فروشگاه', level: 1, xp: 0, ...(state.job || {}) };
+  state.vehicle = { owned: false, model: 'خودروی شهری', fuel: 100, ...(state.vehicle || {}) };
+  state.vehicle.fuel = Math.max(0, Math.min(100, Number(state.vehicle.fuel) || 0));
+  state.relationships = { ...(state.relationships || {}) };
+  state.npcMemory = { ...(state.npcMemory || {}) };
+  state.socialPosts = Array.isArray(state.socialPosts) ? state.socialPosts.slice(-30) : [];
+  state.eventHistory = Array.isArray(state.eventHistory) ? state.eventHistory.slice(-20) : [];
+  state.cityDay = Math.max(1, Math.floor(Number(state.cityDay) || 1));
+  state.activeEvent = state.activeEvent && typeof state.activeEvent === 'object' ? { ...state.activeEvent } : null;
+  state.investedCapital = Math.max(0, Number(state.investedCapital) || 0);
+  state.cityFine = Math.max(0, Number(state.cityFine) || 0);
+  state.lastSimulatedAt = Math.max(0, Number(state.lastSimulatedAt) || now);
+  if (typeof state.home !== 'boolean') state.home = false;
+  if (typeof state.inCar !== 'boolean') state.inCar = false;
+  return state;
+}
+
+function startCityEvent(state, random) {
+  const event = CITY_EVENTS[Math.floor(random() * CITY_EVENTS.length)];
+  state.activeEvent = { ...event, remainingMinutes: event.duration, startedDay: state.cityDay };
+  state.eventHistory.push({ id: event.id, title: event.title, day: state.cityDay });
+  state.eventHistory = state.eventHistory.slice(-20);
+  return state.activeEvent;
+}
+
+export function advanceCityMinutes(state, minutes, random = Math.random) {
+  Object.assign(state, createLifeState(state));
+  const amount = Math.max(0, Math.floor(Number(minutes) || 0));
+  if (!amount) return null;
+  const start = (state.cityDay - 1) * 1440 + state.hour * 60 + state.minute;
+  const end = start + amount;
+  const daysPassed = Math.floor(end / 1440) - Math.floor(start / 1440);
+  state.cityDay = Math.floor(end / 1440) + 1;
+  const clock = end % 1440;
+  state.hour = Math.floor(clock / 60);
+  state.minute = clock % 60;
+  if (daysPassed > 0 && state.bankBalance > 0) {
+    state.bankBalance = Math.round(state.bankBalance * Math.pow(1.002, daysPassed));
+  }
+  let newEvent = null;
+  const crossedHours = Math.floor(end / 60) - Math.floor(start / 60);
+  for (let i = 0; i < crossedHours; i++) {
+    if (state.activeEvent) {
+      state.activeEvent.remainingMinutes -= 60;
+      if (state.activeEvent.remainingMinutes <= 0) state.activeEvent = null;
+    }
+    if (!state.activeEvent && random() < 0.16) newEvent = startCityEvent(state, random);
+  }
+  return newEvent;
+}
+
+export function simulateOfflineProgress(state, now = Date.now()) {
+  Object.assign(state, createLifeState(state, now));
+  const last = Number(state.lastSimulatedAt) || now;
+  const elapsed = Math.max(0, Math.min(8 * 60 * 60 * 1000, now - last));
+  const minutes = Math.floor(elapsed / 60000);
+  if (minutes > 0) advanceCityMinutes(state, minutes);
+  state.lastSimulatedAt = now;
+  return minutes;
+}
+
+export function performWork(state) {
+  Object.assign(state, createLifeState(state));
+  if (state.energy < 20) return { ok: false, message: 'انرژی کافی نداری؛ کمی استراحت کن.' };
+  const wage = 180000 + Math.max(0, state.job.level - 1) * 15000;
+  state.money += wage;
+  state.energy = Math.max(0, state.energy - 20);
+  state.job.xp += 1;
+  if (state.job.xp >= 5) {
+    state.job.level += 1;
+    state.job.xp = 0;
+  }
+  advanceCityMinutes(state, 30, () => 1);
+  return { ok: true, wage, message: 'شیفت کاری تمام شد؛ ' + wage.toLocaleString('fa-IR') + ' تومان دریافت کردی.' };
+}
+
+export function purchaseItem(state, itemId) {
+  Object.assign(state, createLifeState(state));
+  const item = SHOP_CATALOG[itemId];
+  if (!item) return { ok: false, message: 'این کالا در فروشگاه موجود نیست.' };
+  if (itemId === 'home' && state.home) return { ok: false, message: 'از قبل خانه داری.' };
+  if (itemId === 'vehicle' && state.vehicle.owned) return { ok: false, message: 'از قبل خودرو داری.' };
+  const discount = state.activeEvent?.id === 'market-sale' && ['food', 'water'].includes(itemId) ? 0.8 : 1;
+  const price = Math.round(item.price * discount);
+  if (state.money < price) return { ok: false, message: 'موجودی نقدی برای خرید کافی نیست.' };
+  state.money -= price;
+  if (itemId === 'food') { state.food = (Number(state.food) || 0) + 1; state.inventory.food += 1; }
+  if (itemId === 'water') state.inventory.water += 1;
+  if (itemId === 'data') { state.phone.dataGb += 10; state.phone.dataExpiryDay = state.cityDay + 30; }
+  if (itemId === 'home') state.home = true;
+  if (itemId === 'vehicle') state.vehicle.owned = true;
+  if (itemId === 'console') state.inventory.console = true;
+  if (itemId === 'laptop') state.inventory.laptop = true;
+  if (itemId === 'pc') state.inventory.pc = true;
+  return { ok: true, price, message: item.title + ' خریداری شد.' };
+}
+
+export function restAtHome(state) {
+  Object.assign(state, createLifeState(state));
+  if (!state.home) return { ok: false, message: 'برای استراحت کامل ابتدا باید خانه بخری.' };
+  state.energy = 100;
+  advanceCityMinutes(state, 8 * 60, () => 1);
+  return { ok: true, message: 'در خانه استراحت کردی؛ انرژی کامل شد.' };
+}
+
+export function depositBank(state, amount) {
+  Object.assign(state, createLifeState(state));
+  const value = Math.floor(Number(amount) || 0);
+  if (value <= 0 || state.money < value) return { ok: false, message: 'مبلغ واریز معتبر نیست یا پول نقد کافی نداری.' };
+  state.money -= value;
+  state.bankBalance += value;
+  return { ok: true, message: value.toLocaleString('fa-IR') + ' تومان به حساب بانکی منتقل شد.' };
+}
+
+export function withdrawBank(state, amount) {
+  Object.assign(state, createLifeState(state));
+  const value = Math.floor(Number(amount) || 0);
+  if (value <= 0 || state.bankBalance < value) return { ok: false, message: 'موجودی حساب برای برداشت کافی نیست.' };
+  state.bankBalance -= value;
+  state.money += value;
+  return { ok: true, message: value.toLocaleString('fa-IR') + ' تومان برداشت شد.' };
+}
+
+export function interactWithNpc(state, npcId, now = Date.now()) {
+  Object.assign(state, createLifeState(state));
+  const npc = CITY_NPCS.find(person => person.id === npcId);
+  if (!npc) return { ok: false, message: 'این شهروند پیدا نشد.' };
+  state.relationships[npcId] = Math.min(100, (Number(state.relationships[npcId]) || 0) + 5);
+  const memory = Array.isArray(state.npcMemory[npcId]) ? state.npcMemory[npcId] : [];
+  memory.push({ at: now, note: 'بازیکن با ' + npc.name + ' گفت‌وگو کرد.' });
+  state.npcMemory[npcId] = memory.slice(-5);
+  return { ok: true, npc, relationship: state.relationships[npcId], message: 'با ' + npc.name + ' گفت‌وگو کردی؛ رابطه بهتر شد.' };
+}
+
+export function createSocialPost(state, text, now = Date.now()) {
+  Object.assign(state, createLifeState(state));
+  const content = String(text || '').trim().slice(0, 180);
+  if (!content) return { ok: false, message: 'متن پست خالی است.' };
+  state.socialPosts.push({ author: 'شما', text: content, at: now });
+  state.socialPosts = state.socialPosts.slice(-30);
+  return { ok: true, message: 'پستت در شبکه اجتماعی منتشر شد.' };
+}
+
+export function getSocialFeed(state) {
+  const sample = [
+    { author: 'هستی', text: 'امروز برای درس خواندن به کتابخانه رفتم.' },
+    { author: 'آرمان', text: 'ترافیک عصر کیانپارس کمی سنگین شده.' },
+    { author: 'یاس', text: 'کافه امروز تا ساعت ۲۲ باز است.' }
+  ];
+  const own = (state.socialPosts || []).map(post => ({ ...post }));
+  return [...sample.map(post => ({ ...post, at: 0 })), ...own].sort((a, b) => b.at - a.at).slice(0, 8);
+}
+
+export function getCityEventText(state) {
+  if (!state.activeEvent) return 'در حال حاضر رویداد ویژه‌ای در شهر فعال نیست. شهر به زندگی عادی خود ادامه می‌دهد.';
+  return state.activeEvent.title + '\n' + state.activeEvent.description + '\nزمان باقی‌مانده: ' + Math.max(0, state.activeEvent.remainingMinutes || 0) + ' دقیقه';
+}
