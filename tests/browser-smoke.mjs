@@ -13,6 +13,7 @@ try {
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.waitForSelector('#game canvas', { timeout: 60000 });
   await page.waitForFunction(() => window.__AHVAZ_CITIZENS__?.ai === 'Yuka 0.7.8', null, { timeout: 45000 });
+  await page.waitForFunction(() => window.__AHVAZ_TRAFFIC__?.engine === 'Yuka 0.7.8', null, { timeout: 45000 });
   await page.waitForFunction(() => window.__AHVAZ_GENERATED_ASSET__?.status === 'loaded', null, { timeout: 45000 });
   await page.waitForFunction(() => ['ready','empty','failed'].includes(window.__AHVAZ_OSM_WORLD__?.status), null, { timeout: 90000 });
   await mkdir('artifacts', { recursive: true });
@@ -30,9 +31,11 @@ try {
     mapCenter: window.__AHVAZ_CITY_MAP__?.getCenter().toArray()
     ,generatedStreetAsset: window.__AHVAZ_GENERATED_ASSET__?.status || 'not-started',
     osmWorld: window.__AHVAZ_OSM_WORLD__ || { status: 'not-started' },
-    citizens: window.__AHVAZ_CITIZENS__ ? { count: window.__AHVAZ_CITIZENS__.count, ai: window.__AHVAZ_CITIZENS__.ai, navigation: window.__AHVAZ_CITIZENS__.navigation, schedule: window.__AHVAZ_CITIZENS__.schedule, roadGraphNodes: window.__AHVAZ_CITIZENS__.roadGraphNodes || 0 } : null
+    citizens: window.__AHVAZ_CITIZENS__ ? { count: window.__AHVAZ_CITIZENS__.count, ai: window.__AHVAZ_CITIZENS__.ai, navigation: window.__AHVAZ_CITIZENS__.navigation, schedule: window.__AHVAZ_CITIZENS__.schedule, social: window.__AHVAZ_CITIZENS__.social, roadGraphNodes: window.__AHVAZ_CITIZENS__.roadGraphNodes || 0 } : null,
+    traffic: window.__AHVAZ_TRAFFIC__ || null,
+    collision: window.__AHVAZ_COLLISION_WORLD__ || null
   }));
-  if (!state.gameCanvas || !state.mapCanvas || !state.mapLoaded || state.generatedStreetAsset !== 'loaded' || state.osmWorld.status !== 'ready' || state.osmWorld.roads < 1 || state.osmWorld.buildings < 1 || state.citizens?.ai !== 'Yuka 0.7.8' || state.citizens?.roadGraphNodes < 2 || !state.citizens?.navigation || !state.citizens?.schedule) {
+  if (!state.gameCanvas || !state.mapCanvas || !state.mapLoaded || state.generatedStreetAsset !== 'loaded' || state.osmWorld.status !== 'ready' || state.osmWorld.roads < 1 || state.osmWorld.buildings < 1 || state.citizens?.ai !== 'Yuka 0.7.8' || state.citizens?.roadGraphNodes < 2 || !state.citizens?.navigation || !state.citizens?.schedule || state.traffic?.engine !== 'Yuka 0.7.8' || state.collision?.status !== 'ready' || state.collision?.footprints < 1) {
     throw new Error('The game or interactive 3D map did not become ready: ' + JSON.stringify(state));
   }
   await mkdir('artifacts', { recursive: true });
