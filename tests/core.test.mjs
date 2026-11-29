@@ -6,7 +6,7 @@ import { createSaveSystem } from '../src/core/save-system.js';
 import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-settings.js';
 import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
 import { COMMUNITY_VEHICLE_ASSETS } from '../src/world/community-vehicle-assets.js';
-import { ENVIRONMENT_SEARCHES } from '../src/world/community-environment-assets.js';
+import { ENVIRONMENT_SEARCHES, assetUrl, recordsFrom, unwrapAssetPayload } from '../src/world/community-environment-assets.js';
 
 function fakeStorage(initial = {}) {
   const values = new Map(Object.entries(initial));
@@ -147,4 +147,12 @@ test('browser entry point wires the CC0 environment streamer', () => {
   const html = readFileSync(indexPath, 'utf8');
   assert.ok(html.includes('community-environment-assets.js'));
   assert.ok(html.includes('loadCommunityEnvironmentAssets'));
+});
+
+test('3DAssets API envelope is unwrapped before reading published GLB URLs', () => {
+  const cdn = 'https://cdn.3dassets.dev/assets/12345/v1/model.glb';
+  assert.deepEqual(recordsFrom({ data: [{ slug: 'palm-tree' }] }), [{ slug: 'palm-tree' }]);
+  assert.equal(assetUrl({ data: { slug: 'palm-tree', cdnUrl: cdn } }), cdn);
+  assert.equal(assetUrl({ data: { asset: { slug: 'palm-tree', cdnUrl: cdn } } }), cdn);
+  assert.equal(unwrapAssetPayload({ data: { slug: 'palm-tree', cdnUrl: cdn } }).slug, 'palm-tree');
 });
