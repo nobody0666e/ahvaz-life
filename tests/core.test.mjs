@@ -55,7 +55,7 @@ test('graphics presets configure pixel ratio, shadows and draw distance', () => 
   const profile = applyGraphicsPreset({
     renderer, sun, scene, preset: 'Ultra', pixelRatio: 2,
   });
-  assert.equal(calls.pixel, 1.8);
+  assert.equal(calls.pixel, 1.6);
   assert.equal(renderer.shadowMap.enabled, true);
   assert.equal(sun.castShadow, true);
   assert.deepEqual(calls.shadowMap, [4096, 4096]);
@@ -131,7 +131,7 @@ test('browser entry point wires the community GLB loader', () => {
 });
 
 test('environment asset streaming covers buildings, palms, pedestrians and street props', () => {
-  assert.deepEqual(ENVIRONMENT_SEARCHES.map(group => group.id), ['palms', 'pedestrians', 'street-props']);
+  assert.deepEqual(ENVIRONMENT_SEARCHES.map(group => group.id), ['buildings', 'palms', 'pedestrians', 'street-props']);
   for (const group of ENVIRONMENT_SEARCHES) {
     assert.ok(group.query.length > 3);
     assert.ok(group.count >= 1);
