@@ -65,6 +65,9 @@ export function createLifeState(input = {}, now = Date.now()) {
   state.npcMemory = { ...(state.npcMemory || {}) };
   state.socialPosts = Array.isArray(state.socialPosts) ? state.socialPosts.slice(-30) : [];
   state.eventHistory = Array.isArray(state.eventHistory) ? state.eventHistory.slice(-20) : [];
+  const savedHour = Number(state.hour), savedMinute = Number(state.minute);
+  state.hour = Number.isFinite(savedHour) ? Math.max(0, Math.min(23, Math.floor(savedHour))) : 8;
+  state.minute = Number.isFinite(savedMinute) ? Math.max(0, Math.min(59, Math.floor(savedMinute))) : 0;
   state.cityDay = Math.max(1, Math.floor(Number(state.cityDay) || 1));
   state.activeEvent = state.activeEvent && typeof state.activeEvent === 'object' ? { ...state.activeEvent } : null;
   state.investedCapital = Math.max(0, Number(state.investedCapital) || 0);
