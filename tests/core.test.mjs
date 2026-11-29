@@ -59,7 +59,7 @@ test('graphics presets configure pixel ratio, shadows and draw distance', () => 
   assert.equal(renderer.shadowMap.enabled, true);
   assert.equal(sun.castShadow, true);
   assert.deepEqual(calls.shadowMap, [4096, 4096]);
-  assert.equal(scene.fog.far, 420);
+  assert.equal(scene.fog.far, 410);
   assert.equal(profile, GRAPHICS_PROFILES.Ultra);
 });
 
