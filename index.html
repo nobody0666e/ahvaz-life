@@ -133,10 +133,10 @@ const joy=$('#joystick'),knob=$('#stick');let joyPointer=null;function setJoy(e)
 update();
 const host=$('#game');
 if(!window.THREE){host.innerHTML='<div style="padding:30vh 25px;text-align:center;color:white">موتور سه‌بعدی بارگذاری نشد. اینترنت را بررسی و صفحه را دوباره بارگذاری کن.<br>منوهای بازی در دسترس‌اند.</div>';say('اتصال به موتور سه‌بعدی برقرار نشد.');return}
-const T=THREE,scene=new T.Scene();scene.background=new T.Color(0x9db8c3);scene.fog=new T.Fog(0x9db8c3,100,310);window.scene=scene;
+const T=THREE,scene=new T.Scene();scene.background=new T.Color(0x9db8c3);scene.fog=new T.Fog(0x9db8c3,75,520);window.scene=scene;
 const camera=new T.PerspectiveCamera(58,innerWidth/innerHeight,.1,600);
-const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.outputColorSpace=T.SRGBColorSpace;host.appendChild(renderer.domElement);window.renderer=renderer;
-scene.add(new T.HemisphereLight(0xdcecff,0x645b48,1.9));const sun=new T.DirectionalLight(0xffdfb1,2.4);sun.position.set(-65,100,55);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-140;sun.shadow.camera.right=140;sun.shadow.camera.top=140;sun.shadow.camera.bottom=-140;scene.add(sun);window.sun=sun;
+const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=true;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;renderer.outputColorSpace=T.SRGBColorSpace;renderer.info.autoReset=true;host.appendChild(renderer.domElement);window.renderer=renderer;
+scene.add(new T.HemisphereLight(0xdcecff,0x645b48,1.9));const sun=new T.DirectionalLight(0xffdfb1,2.4);sun.position.set(-65,100,55);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-0.00015;sun.shadow.normalBias=0.025;sun.shadow.radius=4;sun.shadow.camera.left=-140;sun.shadow.camera.right=140;sun.shadow.camera.top=140;sun.shadow.camera.bottom=-140;scene.add(sun);window.sun=sun;
 const mat=(c,r=.85)=>new T.MeshStandardMaterial({color:c,roughness:r});
 const mats=createRealisticCityMaterials(T);
 function box(w,h,d,x,y,z,m,shadow=true){let o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y+h/2,z);o.castShadow=shadow;o.receiveShadow=true;scene.add(o);return o}
