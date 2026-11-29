@@ -121,7 +121,8 @@ for(let yy=3;yy<h-1;yy+=3.2){for(let xx=-w/2+1;xx<w/2-0.7;xx+=2.2){let win=new T
 // Park gardens and trees
 function tree(x,z){
 const trunk=new T.Mesh(new T.CylinderGeometry(.24,.42,5.4,8),mats.trunk);trunk.position.set(x,2.7,z);trunk.castShadow=true;scene.add(trunk);
-for(let i=0;i<9;i++){const angle=i*Math.PI*2/9;const points=[];for(let j=0;j<=8;j++){const t=j/8;points.push(new T.Vector3(x+Math.cos(angle)*t*5,5.1+Math.sin(t*Math.PI)*.65-t*1.25,z+Math.sin(angle)*t*5));}const curve=new T.CatmullRomCurve3(points);const frond=new T.Mesh(new T.TubeGeometry(curve,12,.075,4,false),mats.leaf);frond.castShadow=true;scene.add(frond);for(let j=2;j<8;j++){const t=j/8;for(let side of [-1,1]){const leaflet=new T.Mesh(new T.ConeGeometry(.12,.95,4),mats.leaf);leaflet.position.set(x+Math.cos(angle)*t*5+Math.cos(angle+side*.48)*.35,5.05+Math.sin(t*Math.PI)*.65-t*1.25-.15,z+Math.sin(angle)*t*5+Math.sin(angle+side*.48)*.35);leaflet.rotation.z=-.75;leaflet.rotation.y=angle+side*.48;scene.add(leaflet);}}}
+const vertices=[],indices=[];for(let i=0;i<9;i++){const angle=i*Math.PI*2/9;for(let j=0;j<=8;j++){const t=j/8;const cx=x+Math.cos(angle)*t*5,cy=5.1+Math.sin(t*Math.PI)*.65-t*1.25,cz=z+Math.sin(angle)*t*5;const width=Math.sin(t*Math.PI)*.48;const px=Math.cos(angle+Math.PI/2)*width,pz=Math.sin(angle+Math.PI/2)*width;vertices.push(cx-px,cy,cz-pz,cx+px,cy,cz+pz);if(j<8){const base=i*18+j*2;indices.push(base,base+1,base+2,base+1,base+3,base+2);}}}
+const geometry=new T.BufferGeometry();geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));geometry.setIndex(indices);geometry.computeVertexNormals();const crown=new T.Mesh(geometry,mats.leaf);crown.castShadow=true;scene.add(crown);
 }
 for(let i=0;i<42;i++){let x=-115+Math.random()*210,z=-145+Math.random()*290;if(Math.abs(x%40)<9||Math.abs(z%40)<9)continue;tree(x,z)}
 // Street lights
