@@ -226,7 +226,7 @@ function createSpawnLandmark(){
 }
 // No synthetic spawn shop: real shopfronts are built from mapped OSM footprints and POIs.
 // Player avatar: full rigged humanoid using the shared real-world scale.
-const playerRig=createHumanoid({seed:9072026,height:HUMAN_METRICS.playerHeight,bodyType:'masculine',accessories:'auto'});
+const playerRig=createHumanoid({seed:9072026,height:HUMAN_METRICS.playerHeight,build:1.0,bodyType:'masculine',accessories:'auto'});
 const player=playerRig.object;player.name='AHVAZ_PLAYER_AVATAR';
 const playerLocomotion=new Locomotion(playerRig),playerVelocity=new T.Vector3();
 scene.add(player);player.position.set(state.x,0,state.z);
