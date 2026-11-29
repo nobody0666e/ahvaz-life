@@ -25,7 +25,8 @@ try {
       && roads.chunks >= 1
       && roads.centerChunk === '0:0'
       && roads.sidewalkQuads > 0
-      && roads.curbQuads > 0;
+      && roads.curbQuads > 0
+      && roads.streetLights > 0;
   }, null, { timeout: 90000 });
 
   await page.waitForFunction(() => {
@@ -101,7 +102,7 @@ try {
       || state.roadNetwork?.ways < 1000
       || state.roadNetwork?.segments < 1000
       || state.roadNetwork?.centerChunk !== '0:0'
-      || state.roadNetwork?.sidewalkQuads < 1 || state.roadNetwork?.curbQuads < 1
+      || state.roadNetwork?.sidewalkQuads < 1 || state.roadNetwork?.curbQuads < 1 || state.roadNetwork?.streetLights < 1
       || state.buildingNetwork?.status !== 'ready'
       || state.buildingNetwork?.footprints < 1000
       || state.buildingNetwork?.centerChunk !== '0:0'
