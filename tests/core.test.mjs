@@ -29,7 +29,7 @@ test('save system migrates v2 saves and clamps invalid player values', () => {
   assert.equal(state.z, -4);
   assert.equal(state.money, 0);
   assert.equal(state.energy, 100);
-  assert.equal(state.saveVersion, 3);
+  assert.equal(state.saveVersion, 4);
 });
 
 test('save system writes a versioned snapshot and reloads it', () => {
@@ -40,7 +40,7 @@ test('save system writes a versioned snapshot and reloads it', () => {
   const restored = save.load();
   assert.equal(restored.x, 8);
   assert.equal(restored.money, 1250);
-  assert.equal(restored.saveVersion, 3);
+  assert.equal(restored.saveVersion, 4);
 });
 
 test('graphics presets configure pixel ratio, shadows and draw distance', () => {
