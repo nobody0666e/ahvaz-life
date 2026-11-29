@@ -1,0 +1,43 @@
+// Lightweight facade detail generation for OSM building footprints.
+// Geometry remains derived from mapped footprints; windows are visual detail only.
+export function buildFacadeWindowTransforms(buildings, options = {}) {
+  const spacing = Number.isFinite(options.spacing) ? Math.max(2.6, options.spacing) : 3.6;
+  const maxPerBuilding = Number.isInteger(options.maxPerBuilding) ? Math.max(0, options.maxPerBuilding) : 120;
+  const transforms = [];
+  for (const building of Array.isArray(buildings) ? buildings : []) {
+    const points = (building?.points || []).map(point => Array.isArray(point)
+      ? { x: Number(point[0]), z: Number(point[1]) }
+      : { x: Number(point?.x), z: Number(point?.z) })
+      .filter(point => Number.isFinite(point.x) && Number.isFinite(point.z));
+    if (points.length < 4) continue;
+    const height = Number(building.height);
+    if (!Number.isFinite(height) || height < 2.8) continue;
+    const center = points.reduce((sum, point) => ({ x: sum.x + point.x / points.length, z: sum.z + point.z / points.length }), { x: 0, z: 0 });
+    const floors = Math.min(12, Math.max(1, Math.floor((height - 0.25) / 3.15)));
+    let placed = 0;
+    for (let edge = 0; edge < points.length && placed < maxPerBuilding; edge++) {
+      const a = points[edge], b = points[(edge + 1) % points.length];
+      const dx = b.x - a.x, dz = b.z - a.z, length = Math.hypot(dx, dz);
+      if (length < 3.1) continue;
+      const midX = (a.x + b.x) / 2, midZ = (a.z + b.z) / 2;
+      let nx = midX - center.x, nz = midZ - center.z;
+      const normalLength = Math.hypot(nx, nz) || 1;
+      nx /= normalLength; nz /= normalLength;
+      const yaw = Math.atan2(nx, nz);
+      const count = Math.max(1, Math.floor((length - 1.8) / spacing));
+      for (let i = 0; i < count && placed < maxPerBuilding; i++) {
+        const along = Math.min(length - 0.9, 0.9 + (i + 0.5) * (length - 1.8) / count);
+        const x = a.x + dx * along / length + nx * 0.055;
+        const z = a.z + dz * along / length + nz * 0.055;
+        for (let floor = 0; floor < floors && placed < maxPerBuilding; floor++) {
+          const y = 1.55 + floor * 3.15;
+          if (y > height - 0.65) continue;
+          transforms.push({ x, y, z, yaw, width: 1.05, height: 1.18 });
+          placed++;
+        }
+      }
+    }
+  }
+  const maxTotal = Number.isInteger(options.maxTotal) ? Math.max(0, options.maxTotal) : 6000;
+  return transforms.length > maxTotal ? transforms.slice(0, maxTotal) : transforms;
+}
