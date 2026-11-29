@@ -60,7 +60,7 @@ export async function createAhvazMapView({ container, playerPosition = { x: 0, z
     map,
     resize() { map.resize(); },
     setPlayerPosition(x, z) { marker.setLngLat(worldToAhvazLngLat(x, z)); },
-    fitLandmarks() { map.fitBounds([[48.52, 31.18], [48.84, 31.46]], { padding: 48, maxZoom: 12.1, duration: 650 }); },
+    fitLandmarks() { map.fitBounds([[48.5795, 31.2292], [48.7889, 31.4088]], { padding: 48, maxZoom: 12.1, duration: 650 }); },
     destroy() { landmarkMarkers.forEach(item => item.remove()); marker.remove(); map.remove(); }
   };
 }
