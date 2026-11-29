@@ -5,10 +5,11 @@ export const DEFAULT_STATE = Object.freeze({
   hour: 8, minute: 0, home: false, inCar: false, food: 2,
   cameraMode: 'third', quality: 'High', lastSaved: 0
 });
-export function createSaveSystem(storage = globalThis.localStorage) {
+export function createSaveSystem(storage = null) {
+  const store = storage || (() => { try { return globalThis.localStorage; } catch { return null; } })();
   function load() {
     try {
-      const raw = storage.getItem(SAVE_KEY) || LEGACY_KEYS.map(k => storage.getItem(k)).find(Boolean);
+      const raw = store.getItem(SAVE_KEY) || LEGACY_KEYS.map(k => storage.getItem(k)).find(Boolean);
       if (!raw) return { ...DEFAULT_STATE };
       const saved = JSON.parse(raw);
       if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return { ...DEFAULT_STATE };
@@ -25,7 +26,7 @@ export function createSaveSystem(storage = globalThis.localStorage) {
   function save(state) {
     try {
       const snapshot = { ...state, saveVersion: 3, lastSaved: Date.now() };
-      storage.setItem(SAVE_KEY, JSON.stringify(snapshot));
+      store.setItem(SAVE_KEY, JSON.stringify(snapshot));
       return { ok: true, savedAt: snapshot.lastSaved };
     } catch (error) {
       return { ok: false, error };
