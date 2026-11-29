@@ -98,6 +98,41 @@ export function classifyOsmBuilding(tags={}) {
   return 'building';
 }
 
+export function buildRoadNetwork(roads, nodes) {
+  const graphNodes = new Map();
+  const edgeKeys = new Set();
+  const ensureNode = id => {
+    if (!graphNodes.has(id)) {
+      const source = nodes.get(id);
+      if (!source) return null;
+      const point = localizeOsmCoordinate(source.lat, source.lon);
+      graphNodes.set(id, { id: String(id), x: point.x, z: point.z, edges: [] });
+    }
+    return graphNodes.get(id);
+  };
+  for (const way of roads || []) {
+    const ids = way.nodes || [];
+    for (let i = 0; i < ids.length - 1; i++) {
+      const a = ensureNode(ids[i]), b = ensureNode(ids[i + 1]);
+      if (!a || !b || a.id === b.id) continue;
+      const key = a.id < b.id ? a.id + ':' + b.id : b.id + ':' + a.id;
+      if (edgeKeys.has(key)) continue;
+      edgeKeys.add(key);
+      const cost = Math.hypot(a.x - b.x, a.z - b.z);
+      if (cost < 0.1) continue;
+      a.edges.push({ id: b.id, cost });
+      b.edges.push({ id: a.id, cost });
+    }
+  }
+  const pois = [...(nodes || new Map()).values()]
+    .filter(node => node.tags && (node.tags.shop || node.tags.amenity || node.tags.office || node.tags.craft))
+    .map(node => {
+      const point = localizeOsmCoordinate(node.lat, node.lon);
+      return { id: String(node.id), x: point.x, z: point.z, tags: { ...node.tags } };
+    });
+  return { nodes: [...graphNodes.values()], pois, edgeCount: edgeKeys.size };
+}
+
 function wayCoordinates(way,nodes) {
   return (way.nodes||[]).map(id=>nodes.get(id)).filter(Boolean)
     .map(node=>localizeOsmCoordinate(node.lat,node.lon));
@@ -379,6 +414,7 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],onProg
     else if(element.type==='way')ways.push(element);
   }
   const roads=ways.filter(way=>way.tags?.highway);
+  const roadNetwork=buildRoadNetwork(roads,nodes);
   const buildings=ways.filter(way=>isMappedBuildingFootprint(way)&&isClosedFootprint(way));
   const waterways=ways.filter(way=>way.tags?.waterway||way.tags?.natural==='water');
   const parks=ways.filter(way=>way.tags?.leisure==='park'||/^(grass|forest|recreation_ground)$/.test(way.tags?.landuse||''));
@@ -473,7 +509,7 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],onProg
   const result={ok:roadSegments>0||buildingCount>0||parkCount>0||waterSegments>0||waterAreaCount>0,
     roads:roads.length,roadSegments,roadMarkings,sidewalkSegments,buildings:buildingCount,houses:houseCount,
     shops:shopCount,shopPois:pois.length,crossings:crosswalks,windows:windowCount,parks:parkCount,waterways:waterSegments,
-    waterAreas:waterAreaCount,snappedVehicles,nodes:nodes.size,elements:elements.length,bounds};
+    waterAreas:waterAreaCount,snappedVehicles,nodes:nodes.size,elements:elements.length,bounds,roadNetwork};
   onProgress({status:'ready',...result});
   return result;
 }
