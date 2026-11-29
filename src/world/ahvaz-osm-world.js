@@ -2,12 +2,18 @@
 // Geometry is positioned directly from OpenStreetMap coordinates (ODbL 1.0).
 export const AHVAZ_OSM_CONFIG = Object.freeze({
   center: Object.freeze({ lon: 48.6842, lat: 31.31901 }),
-  radiusMeters: 290,
+  radiusMeters: 1200,
   endpoints: Object.freeze([
     'https://overpass-api.de/api/interpreter',
     'https://overpass.kumi.systems/api/interpreter'
   ])
 });
+
+export function getAhvazOsmBounds(radius = AHVAZ_OSM_CONFIG.radiusMeters, center = AHVAZ_OSM_CONFIG.center) {
+  const latDelta = radius / 111320;
+  const lonDelta = radius / (111320 * Math.cos(center.lat * Math.PI / 180));
+  return { south: center.lat - latDelta, north: center.lat + latDelta, west: center.lon - lonDelta, east: center.lon + lonDelta };
+}
 
 export function localizeOsmCoordinate(lat, lon, center = AHVAZ_OSM_CONFIG.center) {
   const metersPerLat = 111320;
@@ -35,7 +41,7 @@ export function roadWidthForWay(way) {
 
 export function buildOverpassQuery(bounds) {
   const box = `(${bounds.south},${bounds.west},${bounds.north},${bounds.east})`;
-  return `[out:json][timeout:35];
+  return `[out:json][timeout:60];
 (
   way["highway"]${box};
   way["building"]${box};
@@ -401,7 +407,7 @@ function snapVehiclesToRoads(cars,roads,nodes) {
 async function fetchOsmData(query) {
   let lastError=null;
   for(const endpoint of AHVAZ_OSM_CONFIG.endpoints){
-    const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),38000);
+    const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),65000);
     try{
       const response=await fetch(endpoint+'?data='+encodeURIComponent(query),{
         headers:{Accept:'application/json'},signal:controller.signal,cache:'force-cache'
@@ -418,10 +424,7 @@ async function fetchOsmData(query) {
 
 export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],onProgress=()=>{}}) {
   if(!THREE||!scene)return {ok:false,roads:0,buildings:0,houses:0,shops:0,parks:0,waterways:0};
-  const radius=AHVAZ_OSM_CONFIG.radiusMeters,latDelta=radius/111320;
-  const lonDelta=radius/(111320*Math.cos(AHVAZ_OSM_CONFIG.center.lat*Math.PI/180));
-  const bounds={south:AHVAZ_OSM_CONFIG.center.lat-latDelta,north:AHVAZ_OSM_CONFIG.center.lat+latDelta,
-    west:AHVAZ_OSM_CONFIG.center.lon-lonDelta,east:AHVAZ_OSM_CONFIG.center.lon+lonDelta};
+  const bounds=getAhvazOsmBounds();
   onProgress({status:'loading',bounds});
   const elements=await fetchOsmData(buildOverpassQuery(bounds));
   const nodes=new Map(),ways=[];
