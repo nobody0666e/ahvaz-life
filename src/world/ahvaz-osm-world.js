@@ -421,6 +421,19 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],onProg
   const pois=[...nodes.values()].filter(node=>node.tags&&(node.tags.shop||node.tags.amenity||node.tags.office||node.tags.craft));
   const crossings=[...nodes.values()].filter(node=>node.tags?.highway==='crossing');
   const buildingRecords=buildings.map(way=>({way,points:wayCoordinates(way,nodes),tags:{...way.tags},id:way.id}));
+  for (const record of buildingRecords) {
+    if (record.tags.shop || record.tags.amenity || record.tags.office || record.tags.craft) {
+      const center = polygonCentroid(record.points);
+      roadNetwork.pois.push({ id: 'way-' + record.id, x: center.x, z: center.z, tags: { ...record.tags } });
+    }
+  }
+  for (const way of parks) {
+    const points = wayCoordinates(way, nodes);
+    if (points.length >= 3) {
+      const center = polygonCentroid(points);
+      roadNetwork.pois.push({ id: 'park-' + way.id, x: center.x, z: center.z, tags: { leisure: 'park', ...way.tags } });
+    }
+  }
   const shopByBuilding=new Map();
   for(const poi of pois){
     const point=localizeOsmCoordinate(poi.lat,poi.lon);
