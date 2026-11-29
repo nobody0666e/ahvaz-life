@@ -9,6 +9,8 @@ test('mapped bridges receive two parallel guardrails and support piers',()=>{
  assert.ok(result.rails[0].z*result.rails[1].z<0);
  assert.ok(Math.abs(result.rails[0].yaw)<1e-9,'rail long axis must align with the east-west bridge');
  assert.ok(result.piers.length>=3);
+ assert.equal(result.rails[0].deckY,.65);
+ assert.ok(result.piers[0].height>result.piers[0].deckY);
 });
 test('non-bridges, short segments and malformed geometry are ignored',()=>{
  assert.deepEqual(buildAhvazBridgeTransforms([{way:{highway:'primary'},a:{x:0,z:0},b:{x:120,z:0}}]),{rails:[],piers:[]});
