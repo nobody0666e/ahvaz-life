@@ -36,7 +36,53 @@ html,body,#game{width:100%;height:100%;height:100dvh}
 @media(max-width:600px){.city-map-modal{padding:0}.city-map-shell{height:100%;border-radius:0}.city-map-head,.city-map-foot{padding:9px 11px;font-size:10px}#cityMap{min-height:220px}}
 .sprint{display:none;position:fixed;z-index:5;right:20px;bottom:76px;min-width:92px;height:52px;border:1px solid #ffffff75;border-radius:14px;background:#172b3deF;color:#fff;font:inherit;font-size:12px;font-weight:bold;box-shadow:0 5px 18px #0007;touch-action:none;user-select:none}.sprint.active{background:#a36b31;border-color:#ffe0a0;transform:scale(.97)}@media(max-width:849px){.sprint{display:grid;place-items:center}}@media(max-width:600px) and (orientation:portrait){.sprint{right:18px;bottom:70px;min-width:84px;height:48px;font-size:11px}}
 .npc-chat{display:none;flex-direction:column;gap:9px;margin-top:12px;text-align:right}.npc-chat-log{display:flex;flex-direction:column;gap:7px;max-height:230px;overflow:auto;padding:8px;border:1px solid #ffffff25;border-radius:12px;background:#071521a8}.npc-message{max-width:92%;padding:8px 10px;border-radius:11px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.65}.npc-message.user{align-self:flex-start;background:#315b78}.npc-message.assistant{align-self:flex-end;background:#24483e}.npc-chat textarea{width:100%;min-height:66px;resize:vertical;border:1px solid #ffffff40;border-radius:10px;padding:9px;background:#0c1d2b;color:#fff;font:inherit}.npc-chat button{font:inherit;padding:9px 12px;border:1px solid #ffffff35;border-radius:10px;background:#315b78;color:#fff}.npc-chat button:disabled,.npc-chat textarea:disabled{opacity:.5}.npc-chat-status{font-size:12px;color:#f3d79a;line-height:1.5}.npc-chat-links{font-size:11px;color:#c5d3dd}.npc-chat-links a{color:#a9d5ff}#npcChatLoad{background:#70572e}.npc-chat-actions{display:flex;gap:8px}.npc-chat-actions button{flex:1}
+
+/* AHVAZ LIFE branded loading intro */
+#ahvazIntro{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;overflow:hidden;background:radial-gradient(ellipse at 18% 18%,#4a090f 0,transparent 42%),radial-gradient(ellipse at 82% 82%,#07104b 0,transparent 45%),#050509;color:#fff;transition:opacity .7s ease,visibility .7s ease}
+#ahvazIntro.is-hidden{opacity:0;visibility:hidden;pointer-events:none}
+#ahvazIntro video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.34;filter:brightness(.65) saturate(.8)}
+#ahvazIntro:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#03030755,#03030799 60%,#030307)}
+#ahvazIntro .intro-content{position:relative;z-index:1;width:min(90vw,540px);display:flex;flex-direction:column;align-items:center;text-align:center;padding:24px}
+#ahvazIntro .intro-mark{width:min(38vw,190px);aspect-ratio:0.8;filter:drop-shadow(0 10px 32px #000b);animation:ahvazLogoIn 1s cubic-bezier(.2,.8,.2,1) both}
+#ahvazIntro h1{font:900 clamp(28px,6vw,48px)/1.2 Arial,sans-serif;letter-spacing:.13em;margin:18px 0 5px;text-shadow:0 3px 22px #000}
+#ahvazIntro .intro-tag{font:11px Arial,sans-serif;letter-spacing:.3em;color:#d9d9e8;direction:ltr}
+#ahvazIntro .intro-loader{width:min(360px,78vw);margin-top:42px}
+#ahvazIntro .intro-line{display:flex;justify-content:space-between;direction:ltr;font:11px Arial,sans-serif;letter-spacing:.12em;margin-bottom:10px}
+#ahvazIntro .intro-track{height:5px;border-radius:20px;background:#ffffff30;overflow:hidden}
+#ahvazIntro .intro-fill{height:100%;width:0;background:linear-gradient(90deg,#153bff,#fff 48%,#f10b16);box-shadow:0 0 18px #2045ff;transition:width .25s}
+#ahvazIntro .intro-status{margin-top:12px;font:11px Tahoma,Arial,sans-serif;color:#d4d4dc}
+#ahvazIntro .intro-enter{margin-top:24px;padding:12px 30px;border:1px solid #ffffff80;border-radius:9px;background:#101018bb;color:#fff;font:12px Tahoma,Arial,sans-serif;cursor:pointer;opacity:0;pointer-events:none;transition:.3s}
+#ahvazIntro .intro-enter.ready{opacity:1;pointer-events:auto}
+#ahvazIntro .intro-enter:active{transform:scale(.97)}
+#ahvazIntro .intro-foot{position:absolute;z-index:1;bottom:max(18px,env(safe-area-inset-bottom));font:10px Arial,sans-serif;letter-spacing:.16em;color:#ffffff75;direction:ltr}
+@keyframes ahvazLogoIn{from{opacity:0;transform:translateY(14px) scale(.86)}to{opacity:1;transform:none}}
+@media(max-height:560px){#ahvazIntro .intro-mark{width:min(24vh,120px)}#ahvazIntro .intro-loader{margin-top:18px}#ahvazIntro .intro-enter{margin-top:12px}}
+@media(prefers-reduced-motion:reduce){#ahvazIntro *{animation:none!important;transition:none!important}}
 </style></head><body>
+<div id="ahvazIntro" role="status" aria-live="polite">
+  <video id="ahvazIntroVideo" autoplay muted loop playsinline preload="auto">
+    <source src="./assets/loading-drive.mp4" type="video/mp4">
+  </video>
+  <div class="intro-content">
+    <svg class="intro-mark" viewBox="0 0 320 400" role="img" aria-label="AHVAZ LIFE logo">
+      <rect x="0" y="0" width="320" height="214" fill="#ed0712"/>
+      <rect x="0" y="214" width="320" height="186" fill="#102cff"/>
+      <rect x="0" y="104" width="107" height="110" fill="#050505"/>
+      <rect x="213" y="104" width="107" height="110" fill="#050505"/>
+      <rect x="107" y="214" width="106" height="88" fill="#050505"/>
+    </svg>
+    <h1>AHVAZ LIFE</h1>
+    <div class="intro-tag">WELCOME TO YOUR CITY</div>
+    <div class="intro-loader">
+      <div class="intro-line"><span>LOADING CITY</span><span id="ahvazIntroPercent">0%</span></div>
+      <div class="intro-track"><div class="intro-fill" id="ahvazIntroFill"></div></div>
+      <div class="intro-status" id="ahvazIntroStatus">در حال آماده‌سازی شهر اهواز...</div>
+    </div>
+    <button class="intro-enter" id="ahvazIntroEnter" type="button">ورود به شهر</button>
+  </div>
+  <div class="intro-foot">AHVAZ LIFE · OPEN WORLD CITY SIMULATOR</div>
+</div>
+
 <div id="game"></div>
 <div class="hud"><div class="glass"><div class="brand">AHVAZ LIFE</div><div class="sub">شبیه‌ساز زندگی شهری · نسخه توسعه‌ای 1.2 · Gemma 3 1B</div></div><div class="glass stats">💰 <b id="money">۵۰۰٬۰۰۰</b> تومان<br>⚡ <b id="energy">۱۰۰٪</b>　🕒 <b id="time">08:00</b><br>📅 روز <b id="day">۱</b></div></div>
 <div class="glass location"><b>📍 <span id="district">کیانپارس</span></b><div>مختصات: <span id="coords">0, 0</span></div><div class="notice" id="notice">شهر زنده است؛ آزادانه بگرد.</div></div>
@@ -524,4 +570,42 @@ function frame(){
  renderer.render(scene,camera)
 }frame();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);applyQuality()});
 })();
-</script></body></html>
+</script>
+<script>
+(()=> {
+ const root=document.getElementById('ahvazIntro');
+ if(!root)return;
+ const fill=document.getElementById('ahvazIntroFill');
+ const pct=document.getElementById('ahvazIntroPercent');
+ const status=document.getElementById('ahvazIntroStatus');
+ const enter=document.getElementById('ahvazIntroEnter');
+ const video=document.getElementById('ahvazIntroVideo');
+ let progress=0,done=false;
+ const setProgress=(n,message)=>{
+   progress=Math.max(progress,Math.min(100,Math.round(n)));
+   fill.style.width=progress+'%';pct.textContent=progress+'%';
+   if(message)status.textContent=message;
+ };
+ const checks=()=>{
+   const flags=['__AHVAZ_OSM_WORLD__','__AHVAZ_ROAD_NETWORK__','__AHVAZ_BUILDING_NETWORK__','__AHVAZ_PLACE_NETWORK__','__AHVAZ_CITIZENS__'];
+   let ready=0;
+   for(const key of flags){const v=window[key];if(v&&(v.status==='ready'||key==='__AHVAZ_CITIZENS__'&&v.count>0))ready++;}
+   return ready/flags.length;
+ };
+ const started=performance.now();
+ const tick=()=>{
+   if(done)return;
+   const elapsed=Math.min(1,(performance.now()-started)/1800);
+   const target=Math.min(96,Math.round(12+elapsed*52+checks()*32));
+   setProgress(target,target<45?'در حال راه‌اندازی موتور سه‌بعدی...':target<78?'در حال بارگذاری نقشه و ساختمان‌های اهواز...':'در حال آماده‌سازی شهروندان و محیط...');
+   if(target>=96){done=true;setProgress(100,'شهر آماده است. به اهواز خوش آمدی.');enter.classList.add('ready');}
+   else requestAnimationFrame(tick);
+ };
+ enter.addEventListener('click',()=>{root.classList.add('is-hidden');setTimeout(()=>root.remove(),750);});
+ video?.play?.().catch(()=>{});
+ requestAnimationFrame(tick);
+ window.setAhvazLoadingProgress=(n,message)=>{setProgress(n,message);if(n>=100){done=true;enter.classList.add('ready');}};
+ window.finishAhvazLoading=()=>{done=true;setProgress(100,'شهر آماده است. به اهواز خوش آمدی.');enter.classList.add('ready');};
+})();
+</script>
+</body></html>
