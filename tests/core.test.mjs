@@ -7,6 +7,7 @@ import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-set
 import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
 import { COMMUNITY_VEHICLE_ASSETS } from '../src/world/community-vehicle-assets.js';
 import { ENVIRONMENT_SEARCHES, assetUrl, recordsFrom, unwrapAssetPayload } from '../src/world/community-environment-assets.js';
+import { AHVAZ_OSM_CONFIG, buildOverpassQuery, localizeOsmCoordinate, roadWidthForClass } from '../src/world/ahvaz-osm-world.js';
 
 function fakeStorage(initial = {}) {
   const values = new Map(Object.entries(initial));
@@ -129,7 +130,7 @@ test('browser entry point wires the community GLB loader', () => {
 });
 
 test('environment asset streaming covers buildings, palms, pedestrians and street props', () => {
-  assert.deepEqual(ENVIRONMENT_SEARCHES.map(group => group.id), ['buildings', 'palms', 'pedestrians', 'street-props']);
+  assert.deepEqual(ENVIRONMENT_SEARCHES.map(group => group.id), ['palms', 'pedestrians', 'street-props']);
   for (const group of ENVIRONMENT_SEARCHES) {
     assert.ok(group.query.length > 3);
     assert.ok(group.count >= 1);
@@ -146,6 +147,8 @@ test('browser entry point wires the CC0 environment streamer', () => {
   const indexPath = fileURLToPath(new URL('../index.html', import.meta.url));
   const html = readFileSync(indexPath, 'utf8');
   assert.ok(html.includes('community-environment-assets.js'));
+  assert.ok(html.includes('ahvaz-osm-world.js'));
+  assert.ok(html.includes('loadAhvazOsmWorld'));
   assert.ok(html.includes('loadCommunityEnvironmentAssets'));
 });
 
@@ -155,4 +158,23 @@ test('3DAssets API envelope is unwrapped before reading published GLB URLs', () 
   assert.equal(assetUrl({ data: { slug: 'palm-tree', cdnUrl: cdn } }), cdn);
   assert.equal(assetUrl({ data: { asset: { slug: 'palm-tree', cdnUrl: cdn } } }), cdn);
   assert.equal(unwrapAssetPayload({ data: { slug: 'palm-tree', cdnUrl: cdn } }).slug, 'palm-tree');
+});
+
+test('Ahvaz OSM coordinates use the supplied map origin and meter scale', () => {
+  assert.deepEqual(localizeOsmCoordinate(AHVAZ_OSM_CONFIG.center.lat, AHVAZ_OSM_CONFIG.center.lon), { x: 0, z: 0 });
+  assert.ok(localizeOsmCoordinate(AHVAZ_OSM_CONFIG.center.lat, AHVAZ_OSM_CONFIG.center.lon + 0.001).x > 0);
+  assert.ok(localizeOsmCoordinate(AHVAZ_OSM_CONFIG.center.lat + 0.001, AHVAZ_OSM_CONFIG.center.lon).z > 0);
+  assert.equal(AHVAZ_OSM_CONFIG.radiusMeters, 290);
+});
+
+test('Ahvaz OSM query requests roads, buildings, water and green spaces', () => {
+  const query = buildOverpassQuery({ south: 31.32, west: 48.68, north: 31.34, east: 48.70 });
+  for (const tag of ['highway', 'building', 'waterway', 'natural', 'leisure', 'landuse']) assert.ok(query.includes(tag));
+  assert.ok(query.includes('(31.32,48.68,31.34,48.7)'));
+  assert.ok(query.includes('out skel qt'));
+});
+
+test('OSM road widths scale by road class', () => {
+  assert.ok(roadWidthForClass('primary') > roadWidthForClass('residential'));
+  assert.ok(roadWidthForClass('residential') > roadWidthForClass('footway'));
 });
