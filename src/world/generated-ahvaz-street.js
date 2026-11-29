@@ -44,7 +44,7 @@ export function normalizeGeneratedAsset(model, THREE, config = AHVAZ_GENERATED_S
   return { scale, size, position: { ...config.position } };
 }
 
-export async function loadGeneratedAhvazStreet({ THREE, scene, GLTFLoader, onStatus = () => {} }) {
+export async function loadGeneratedAhvazStreet({ THREE, scene, GLTFLoader, position = AHVAZ_GENERATED_STREET_ASSET.position, onStatus = () => {} }) {
   if (!THREE || !scene || typeof GLTFLoader !== 'function') {
     return { ok: false, error: 'missing-three-or-loader' };
   }
@@ -53,7 +53,7 @@ export async function loadGeneratedAhvazStreet({ THREE, scene, GLTFLoader, onSta
     const loader = new GLTFLoader();
     const gltf = await loader.loadAsync(AHVAZ_GENERATED_STREET_ASSET.url);
     const model = gltf.scene;
-    const details = normalizeGeneratedAsset(model, THREE);
+    const details = normalizeGeneratedAsset(model, THREE, { ...AHVAZ_GENERATED_STREET_ASSET, position });
     scene.add(model);
     const result = {
       ok: true,
