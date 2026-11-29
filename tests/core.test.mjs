@@ -432,7 +432,7 @@ test('citizen AI uses Yuka path following, separation, mapped roads and role-awa
   const ai = readFileSync(new URL('../src/systems/citizen-ai.js', import.meta.url), 'utf8');
   const world = readFileSync(new URL('../src/world/ahvaz-osm-world.js', import.meta.url), 'utf8');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  for (const token of ['FollowPathBehavior','SeparationBehavior','activityFor','poiMatches','findRoadRoute','setRoadNetwork']) assert.ok(ai.includes(token));
+  for (const token of ['FollowPathBehavior','SeparationBehavior','getNpcActivity','poiMatches','findRoadRoute','setRoadNetwork']) assert.ok(ai.includes(token));
   assert.ok(world.includes('export function buildRoadNetwork'));
   assert.ok(world.includes('bounds,roadNetwork,'));
   assert.ok(html.includes('citizenAI.setRoadNetwork(citizenRoadNetwork)'));
