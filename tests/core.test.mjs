@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { createSaveSystem } from '../src/core/save-system.js';
 import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-settings.js';
 import { CameraController } from '../src/core/camera-controller.js';
@@ -75,4 +77,17 @@ test('camera controller switches between first and third person', () => {
   controller.update(0);
   assert.equal(player.visible, true);
   assert.equal(camera.position.y, 8);
+});
+
+test('browser entry point has valid module JavaScript and all core imports', () => {
+  const indexPath = fileURLToPath(new URL('../index.html', import.meta.url));
+  const html = readFileSync(indexPath, 'utf8');
+  const match = html.match(/<script type="module">([\\s\\S]*?)<\\/script>/);
+  assert.ok(match, 'module entry point exists');
+  const moduleSource = match[1];
+  for (const path of ['./src/core/save-system.js', './src/core/graphics-settings.js', './src/core/camera-controller.js']) {
+    assert.ok(moduleSource.includes(path), `missing core import: ${path}`);
+  }
+  const parseable = moduleSource.replace(/^import .*;\\s*$/gm, '');
+  assert.doesNotThrow(() => new Function(parseable));
 });
