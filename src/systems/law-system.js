@@ -65,6 +65,7 @@ export function resolveCourtCase(state, caseId, verdict = 'upheld') {
   state.law = createLawState(state.law);
   const record = state.law.cases.find(item => item.id === caseId && item.status === 'open' && item.courtRequested);
   if (!record) return { ok: false, message: 'پروندهٔ در انتظار دادگاه پیدا نشد.' };
+  if ((Number(state.cityDay)||1) < (Number(record.courtDay)||1)) return { ok: false, message: 'زمان جلسهٔ دادگاه هنوز نرسیده است.' };
   if (verdict === 'dismissed') {
     record.status = 'dismissed';
     state.law.wantedLevel = Math.max(0, state.law.wantedLevel - record.severity);
