@@ -212,7 +212,7 @@ test('Ahvaz OSM coordinates use the supplied map origin and meter scale', () => 
   assert.deepEqual(localizeOsmCoordinate(AHVAZ_OSM_CONFIG.center.lat, AHVAZ_OSM_CONFIG.center.lon), { x: 0, z: 0 });
   assert.ok(localizeOsmCoordinate(AHVAZ_OSM_CONFIG.center.lat, AHVAZ_OSM_CONFIG.center.lon + 0.001).x > 0);
   assert.ok(localizeOsmCoordinate(AHVAZ_OSM_CONFIG.center.lat + 0.001, AHVAZ_OSM_CONFIG.center.lon).z > 0);
-  assert.equal(AHVAZ_OSM_CONFIG.radiusMeters, 290);
+  assert.equal(AHVAZ_OSM_CONFIG.radiusMeters, 1200);
 });
 
 test('Ahvaz OSM query requests roads, buildings, water and green spaces', () => {
