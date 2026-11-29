@@ -143,3 +143,4 @@ AHVAZ LIFE یک بازی جهان‌باز تحت وب است که با هدف �
 - بافت‌های رویه‌ای فعلی در زمان اجرا تولید می‌شوند و فایل خارجی نیستند.
 
 نقشهٔ تعاملی به اینترنت نیاز دارد. نمایش سه‌بعدی ساختمان‌ها به دادهٔ ارتفاع موجود در کاشی‌های برداری وابسته است؛ در صورت نبود ارتفاع، مقدار جایگزین استفاده می‌شود.
+\n\n### Bridge structure pass\n\n`src/world/bridge-structures.js` adds deterministic guardrails and support-pier transforms for OSM road segments tagged as bridges. The visible structures are inferred from mapped bridge corridors and are not engineering-accurate surveys. Per-chunk stats expose rail and pier instance counts.\n
