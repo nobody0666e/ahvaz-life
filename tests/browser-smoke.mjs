@@ -23,6 +23,7 @@ try {
     mapCanvas: Boolean(document.querySelector('#cityMap canvas.maplibregl-canvas')),
     mapLoaded: window.__AHVAZ_CITY_MAP__?.loaded() === true,
     mapCenter: window.__AHVAZ_CITY_MAP__?.getCenter().toArray()
+    ,generatedStreetAsset: window.__AHVAZ_GENERATED_ASSET__?.status || 'not-started'
   }));
   if (!state.gameCanvas || !state.mapCanvas || !state.mapLoaded) {
     throw new Error('The game or interactive 3D map did not become ready: ' + JSON.stringify(state));
