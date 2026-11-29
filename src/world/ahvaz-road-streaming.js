@@ -65,6 +65,7 @@ function buildChunkGroup(THREE,scene,key,chunk,materials){
   const curbs=makeRoadMesh(THREE,curbVertices,curbIndices,materials.white||materials.sidewalk||materials.asphalt,'AHVAZ_CURB_SURFACE_'+key);
   const markings=makeRoadMesh(THREE,markingVertices,markingIndices,materials.roadLine,'AHVAZ_ROAD_MARKINGS_'+key);
   if(road)group.add(road);if(paths)group.add(paths);if(sidewalks)group.add(sidewalks);if(curbs)group.add(curbs);if(markings)group.add(markings);
+  group.userData={sidewalkQuads:sidewalkIndices.length/6,curbQuads:curbIndices.length/6};
   scene.add(group);return group;
 }
 function disposeGroup(group){
@@ -117,7 +118,7 @@ export async function createAhvazRoadStreaming({
         disposeGroup(group);cache.delete(key);
       }
     }
-    onProgress({status:'ready',centerChunk:nextCenterKey,visibleChunks:wanted.size,cachedChunks:cache.size});
+    onProgress({status:'ready',centerChunk:nextCenterKey,visibleChunks:wanted.size,cachedChunks:cache.size,sidewalkQuads:[...cache.values()].reduce((sum,group)=>sum+(group.userData.sidewalkQuads||0),0),curbQuads:[...cache.values()].reduce((sum,group)=>sum+(group.userData.curbQuads||0),0)});
     return true;
   }
   function destroy(){for(const group of cache.values())disposeGroup(group);cache.clear();}
