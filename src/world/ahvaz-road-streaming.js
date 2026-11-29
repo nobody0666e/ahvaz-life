@@ -61,7 +61,8 @@ function buildChunkGroup(THREE,scene,key,chunk,materials){
   const asphaltVertices=[],asphaltIndices=[],pathVertices=[],pathIndices=[],markingVertices=[],markingIndices=[],sidewalkVertices=[],sidewalkIndices=[],curbVertices=[],curbIndices=[],streetSegments=[],bridgeSegments=[];
   for(const segment of chunk.segments||[]){
     const [wayIndex,ax,az,bx,bz]=segment,way=chunk.ways[wayIndex];if(!way)continue;
-    const a={x:ax,z:az},b={x:bx,z:bz},category=classifyAhvazRoad(way.highway),width=Math.max(1,Math.min(45,Number(way.width)||3.5)),elevation=roadElevation(way);\n    if(way.bridge)bridgeSegments.push({way,a,b});
+    const a={x:ax,z:az},b={x:bx,z:bz},category=classifyAhvazRoad(way.highway),width=Math.max(1,Math.min(45,Number(way.width)||3.5)),elevation=roadElevation(way);
+    if(way.bridge)bridgeSegments.push({way,a,b});
     if(category==='path')pushRoadQuad(pathVertices,pathIndices,a,b,width/2,elevation+.012);
     else{
       pushRoadQuad(asphaltVertices,asphaltIndices,a,b,width/2,elevation);
