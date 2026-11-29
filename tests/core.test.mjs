@@ -131,8 +131,8 @@ test('browser entry point wires the community GLB loader', () => {
   assert.ok(html.includes('three.module.js'));
 });
 
-test('environment asset streaming covers buildings, palms, pedestrians and street props', () => {
-  assert.deepEqual(ENVIRONMENT_SEARCHES.map(group => group.id), ['buildings', 'houses', 'shops', 'palms', 'pedestrians', 'street-props']);
+test('environment asset catalogue keeps only decorative models outside mapped footprints', () => {
+  assert.deepEqual(ENVIRONMENT_SEARCHES.map(group => group.id), ['palms', 'pedestrians', 'street-props']);
   for (const group of ENVIRONMENT_SEARCHES) {
     assert.ok(group.query.length > 3);
     assert.ok(group.count >= 1);
@@ -148,7 +148,6 @@ test('environment asset streaming covers buildings, palms, pedestrians and stree
 test('browser entry point does not add randomly positioned environment buildings', () => {
   const indexPath = fileURLToPath(new URL('../index.html', import.meta.url));
   const html = readFileSync(indexPath, 'utf8');
-  assert.ok(html.includes('community-environment-assets.js'));
   assert.ok(html.includes('ahvaz-osm-world.js'));
   assert.ok(html.includes('life-simulation.js'));
   assert.ok(html.includes('data-act="bank"'));
@@ -158,7 +157,8 @@ test('browser entry point does not add randomly positioned environment buildings
   assert.ok(html.includes('data-act="social"'));
   assert.ok(html.includes('loadAhvazOsmWorld'));
   assert.ok(html.includes('materials:mats'));
-  assert.ok(html.includes('origin:{x:state.x,z:state.z}'));
+  assert.ok(html.includes('materials:mats,cars,onProgress:'));
+  assert.ok(!html.includes('createSpawnLandmark();'));
   assert.ok(!html.includes('loadCommunityEnvironmentAssets({'));
   assert.ok(html.includes('loadAhvazOsmWorld({THREE:T,scene,materials:mats,cars,onProgress:'));
 });
