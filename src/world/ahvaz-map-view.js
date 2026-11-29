@@ -1,6 +1,12 @@
 // Interactive real-world Ahvaz map built with MapLibre GL JS and OpenFreeMap vector tiles.
 // Map data: © OpenStreetMap contributors, ODbL 1.0. MapLibre GL JS: BSD-3-Clause.
 export const AHVAZ_MAP_CENTER = Object.freeze({ lon: 48.6842, lat: 31.31901 });
+// Landmark coordinates are geographic reference points, not fabricated building footprints.
+// White Bridge: 31.3196, 48.6818; Black Bridge: 31.3328, 48.6802.
+export const AHVAZ_LANDMARKS = Object.freeze([
+  Object.freeze({ id: 'white-bridge', name: 'پل سفید اهواز', lat: 31.3196, lon: 48.6818, color: '#f3eee0', description: 'پل تاریخی روی رود کارون' }),
+  Object.freeze({ id: 'black-bridge', name: 'پل سیاه اهواز', lat: 31.3328, lon: 48.6802, color: '#26313a', description: 'پل سیاه راه‌آهن' })
+]);
 export const AHVAZ_MAP_STYLE = 'https://tiles.openfreemap.org/styles/liberty';
 const MAPLIBRE_MODULE = 'https://esm.sh/maplibre-gl@5.6.2';
 
@@ -16,8 +22,8 @@ export async function createAhvazMapView({ container, playerPosition = { x: 0, z
   const maplibregl = imported.default || imported;
   const map = new maplibregl.Map({
     container, style: AHVAZ_MAP_STYLE,
-    center: [AHVAZ_MAP_CENTER.lon, AHVAZ_MAP_CENTER.lat],
-    zoom: 14.2, pitch: 55, bearing: -18, maxPitch: 70,
+    center: [48.6810, 31.3262],
+    zoom: 13.4, pitch: 43, bearing: -18, maxPitch: 70,
     antialias: true, attributionControl: true
   });
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
@@ -25,6 +31,10 @@ export async function createAhvazMapView({ container, playerPosition = { x: 0, z
     .setLngLat(worldToAhvazLngLat(playerPosition.x, playerPosition.z))
     .setPopup(new maplibregl.Popup({ offset: 24 }).setText('موقعیت بازیکن'))
     .addTo(map);
+  const landmarkMarkers = AHVAZ_LANDMARKS.map(landmark => new maplibregl.Marker({ color: landmark.color })
+    .setLngLat([landmark.lon, landmark.lat])
+    .setPopup(new maplibregl.Popup({ offset: 22 }).setText(landmark.name + ' · ' + landmark.description))
+    .addTo(map));
   map.on('load', () => {
     const style = map.getStyle();
     const sourceId = style.sources?.openmaptiles ? 'openmaptiles' : Object.keys(style.sources || {}).find(id => style.sources[id]?.type === 'vector');
@@ -41,7 +51,7 @@ export async function createAhvazMapView({ container, playerPosition = { x: 0, z
         }
       }, labelLayer?.id);
     }
-    onStatus('نقشهٔ تعاملی اهواز آماده است؛ ساختمان‌های سه‌بعدی و خیابان‌ها بارگذاری شدند.');
+    onStatus('نقشهٔ اهواز آماده است؛ ساختمان‌ها و خیابان‌ها به‌همراه نشانگر پل سفید و پل سیاه نمایش داده شدند.');
   });
   map.on('error', event => {
     if (event?.error) onStatus('در حال بارگذاری نقشهٔ اهواز؛ بعضی کاشی‌ها ممکن است دیر برسند.');
@@ -50,6 +60,7 @@ export async function createAhvazMapView({ container, playerPosition = { x: 0, z
     map,
     resize() { map.resize(); },
     setPlayerPosition(x, z) { marker.setLngLat(worldToAhvazLngLat(x, z)); },
-    destroy() { marker.remove(); map.remove(); }
+    fitLandmarks() { map.fitBounds([[48.674, 31.316], [48.687, 31.336]], { padding: 64, maxZoom: 14.2, duration: 450 }); },
+    destroy() { landmarkMarkers.forEach(item => item.remove()); marker.remove(); map.remove(); }
   };
 }
