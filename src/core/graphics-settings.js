@@ -11,7 +11,6 @@ export function applyGraphicsPreset({ renderer, sun, scene, preset = 'High', pix
   const pixelCap = mobile ? Math.min(profile.pixel, preset === 'Ultra' ? 1.2 : 1.05) : profile.pixel;
   renderer.setPixelRatio(Math.min(pixelRatio, pixelCap));
   renderer.shadowMap.autoUpdate = true;
-  renderer.info.autoReset = true;
   renderer.shadowMap.enabled = profile.shadows;
   if (THREE?.PCFSoftShadowMap) renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   sun.castShadow = profile.shadows;
