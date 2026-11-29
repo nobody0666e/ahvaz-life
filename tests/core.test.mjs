@@ -316,7 +316,7 @@ test('OSM tagged road width and lane count override generic road classes', () =>
 
 test('browser player avatar uses a rigged human model and metre-based movement', () => {
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-  assert.ok(html.includes('createHumanoid({seed:9072026,height:HUMAN_METRICS.playerHeight'));
+  assert.ok(html.includes('createHumanoid({seed:9072026,height:HUMAN_METRICS.playerHeight,build:1.0'));
   assert.ok(html.includes('new Locomotion(playerRig)'));
   assert.ok(html.includes('HUMAN_METRICS.walkingSpeed'));
   assert.ok(html.includes('HUMAN_METRICS.runningSpeed'));
