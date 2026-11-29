@@ -20,8 +20,17 @@ function recordsFrom(payload) {
 function assetSlug(asset) {
   return asset?.slug || asset?.id || asset?.asset?.slug || null;
 }
-function assetUrl(asset) {
-  return asset?.cdnUrl || asset?.cdn_url || asset?.url || asset?.asset?.cdnUrl || null;
+export function unwrapAssetPayload(payload) {
+  const data = payload?.data ?? payload;
+  if (data && typeof data === 'object' && !Array.isArray(data) && data.asset && typeof data.asset === 'object') {
+    return data.asset;
+  }
+  return data;
+}
+
+export function assetUrl(payload) {
+  const asset = unwrapAssetPayload(payload);
+  return asset?.cdnUrl || asset?.cdn_url || asset?.url || asset?.asset?.cdnUrl || asset?.asset?.cdn_url || null;
 }
 async function discover(query) {
   const response = await fetch(API + '?q=' + encodeURIComponent(query) + '&limit=20&sort=popular');
@@ -36,7 +45,7 @@ async function discover(query) {
         const detailResponse = await fetch(API + '/' + encodeURIComponent(slug));
         if (detailResponse.ok) {
           const detail = await detailResponse.json();
-          url = assetUrl(detail) || assetUrl(detail?.asset);
+          url = assetUrl(detail);
         }
       } catch { /* Skip unavailable catalogue entries. */ }
     }
