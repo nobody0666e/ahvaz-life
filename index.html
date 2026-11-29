@@ -88,11 +88,11 @@ const river=new T.Mesh(new T.PlaneGeometry(56,540),mats.water);river.rotation.x=
 for(let z=-120;z<=120;z+=80){box(78,.65,13,145,.04,z,mat(0x777d7a));for(let x=112;x<=178;x+=8)box(.45,1.15,.45,x,.65,z-6,mat(0xd5c8ae),false)}
 // Building blocks with roof details and window grids
 const facades=[0xc9bca6,0xb7b0a2,0xa9b8b8,0xd1c4ad,0x9dacae].map(c=>mat(c));
-const windowMat=mat(0x547987,.32),roofMat=mat(0x77766f);
+const windowMat=mat(0x547987,.32),roofMat=mat(0x77766f),proceduralBuildings=[];
 for(let gx=-160;gx<=120;gx+=40)for(let gz=-160;gz<=160;gz+=40){if(Math.abs(gx)<22&&Math.abs(gz)<22)continue;if(gx>105)continue;
 for(let j=0;j<3;j++){let x=gx+(j-1)*10+(Math.random()-.5)*2,z=gz+(Math.random()-.5)*15,w=7+Math.random()*3,d=7+Math.random()*4,h=9+Math.random()*25;
-let b=box(w,h,d,x,0,z,facades[Math.floor(Math.random()*facades.length)]);box(w+.25,.35,d+.25,x,h,z,roofMat,false);
-for(let yy=3;yy<h-1;yy+=3.2){for(let xx=-w/2+1;xx<w/2-0.7;xx+=2.2){let win=new T.Mesh(new T.BoxGeometry(.95,1.25,.09),windowMat);win.position.set(x+xx,yy,z+d/2+.055);scene.add(win);let win2=win.clone();win2.position.z=z-d/2-.055;scene.add(win2)}}}}
+let b=box(w,h,d,x,0,z,facades[Math.floor(Math.random()*facades.length)]);proceduralBuildings.push(b);let roof=box(w+.25,.35,d+.25,x,h,z,roofMat,false);proceduralBuildings.push(roof);
+for(let yy=3;yy<h-1;yy+=3.2){for(let xx=-w/2+1;xx<w/2-0.7;xx+=2.2){let win=new T.Mesh(new T.BoxGeometry(.95,1.25,.09),windowMat);win.position.set(x+xx,yy,z+d/2+.055);scene.add(win);proceduralBuildings.push(win);let win2=win.clone();win2.position.z=z-d/2-.055;scene.add(win2);proceduralBuildings.push(win2)}}}}
 // Park gardens and trees
 function tree(x,z){box(.7,3,.7,x,0,z,mats.trunk,false);let crown=new T.Mesh(new T.SphereGeometry(2.2,9,7),mats.leaf);crown.position.set(x,4,z);crown.castShadow=true;scene.add(crown)}
 for(let i=0;i<42;i++){let x=-115+Math.random()*210,z=-145+Math.random()*290;if(Math.abs(x%40)<9||Math.abs(z%40)<9)continue;tree(x,z)}
@@ -108,7 +108,7 @@ makeCar(-24,17,0x9e3430);makeCar(24,-22,0x263e58,Math.PI/2);makeCar(65,40,0xb8b8
 loadCommunityVehicleModels({THREE:T,scene,cars,GLTFLoader}).then(results=>{const count=results.filter(r=>r.loaded).length;if(count)say(count+" مدل خودروی سه‌بعدی از کتابخانه CC0 بارگذاری شد.");}).catch(()=>say("مدل‌های آنلاین در دسترس نبودند؛ خودروهای جایگزین فعال‌اند."));
 let activeCar=0;
 let environmentAssets={update(){}};
-loadCommunityEnvironmentAssets({THREE:T,scene,GLTFLoader,onProgress:result=>{if(result.loaded)say('مدل‌های محیطی '+result.group+' بارگذاری شدند.');}}).then(result=>{environmentAssets=result;say('مدل‌های محیطی سه‌بعدی: '+result.loaded+' نمونه اضافه شد.');}).catch(()=>say('مدل‌های محیطی آنلاین در دسترس نبودند؛ محیط پایه فعال است.'));
+loadCommunityEnvironmentAssets({THREE:T,scene,GLTFLoader,onProgress:result=>{if(result.loaded){if(result.group==='buildings')proceduralBuildings.forEach(mesh=>mesh.visible=false);say('مدل‌های محیطی '+result.group+' بارگذاری شدند.');}}}).then(result=>{environmentAssets=result;say('مدل‌های محیطی سه‌بعدی: '+result.loaded+' نمونه اضافه شد.');}).catch(()=>say('مدل‌های محیطی آنلاین در دسترس نبودند؛ محیط پایه فعال است.'));
 // NPC citizens
 const npcs=[];for(let i=0;i<24;i++){let p=new T.Group(),c=mat([0x8c4f3d,0x385d70,0x65744c,0x80648c][i%4]);let b=new T.Mesh(new T.CapsuleGeometry(.34,.75,3,7),c);b.position.y=.85;p.add(b);p.position.set((Math.random()-.5)*230,0,(Math.random()-.5)*250);scene.add(p);npcs.push({p,a:Math.random()*6.28,s:.25+Math.random()*.55,origin:p.position.clone()})}
 let yaw=0,drag=false,lastX=0;renderer.domElement.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX});addEventListener('pointerup',()=>drag=false);addEventListener('pointermove',e=>{if(drag){yaw-=(e.clientX-lastX)*.004;lastX=e.clientX}});
