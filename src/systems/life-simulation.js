@@ -53,7 +53,7 @@ const DEFAULT_PHONE = Object.freeze({
 
 export function createLifeState(input = {}, now = Date.now()) {
   const state = { ...input };
-  state.quality = ['Low', 'Medium', 'High', 'Ultra'].includes(state.quality) ? state.quality : 'Ultra';
+  state.quality = ['Low', 'Medium', 'High', 'Ultra'].includes(state.quality) ? (state.quality === 'High' ? 'Ultra' : state.quality) : 'Ultra';
   state.bankBalance = Math.max(0, Number(state.bankBalance) || 0);
   state.inventory = { food: 2, water: 2, console: false, laptop: false, pc: false, ...(state.inventory || {}) };
   state.phone = { ...DEFAULT_PHONE, ...(state.phone || {}) };
