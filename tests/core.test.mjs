@@ -423,3 +423,15 @@ test('NPC social simulation is connected to AI updates and autosave', () => {
   assert.ok(html.includes('state.citizenWorld=citizenAI.snapshot()'));
   assert.ok(html.includes('savedState:state.citizenWorld||{}'));
 });
+
+
+test('autonomous traffic uses Yuka path following and the same OSM street graph as pedestrians', () => {
+  const traffic = readFileSync(new URL('../src/systems/traffic-ai.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(traffic.includes("import { findRoadRoute } from './citizen-ai.js'"));
+  assert.ok(traffic.includes('new YUKA.FollowPathBehavior(path,2.4)'));
+  assert.ok(traffic.includes('new YUKA.SeparationBehavior()'));
+  assert.ok(traffic.includes('car.g.position.set(car.x,0,car.z)'));
+  assert.ok(html.includes('createTrafficSimulation(cars.slice(1),citizenRoadNetwork)'));
+  assert.ok(html.includes('if(trafficAI)trafficAI.update(dt)'));
+});
