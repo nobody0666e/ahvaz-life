@@ -81,13 +81,13 @@ jobs:
 
       - name: Export road geometry and pack 1km chunks
         run: |
-          osmium export /tmp/ahvaz-roads.osm.pbf --output=/tmp/ahvaz-roads.geojson
+          osmium export --add-unique-id=type_id /tmp/ahvaz-roads.osm.pbf --output=/tmp/ahvaz-roads.geojson
           node scripts/pack-ahvaz-roads.mjs /tmp/ahvaz-roads.geojson data/ahvaz-roads.json
           node --input-type=module -e "import fs from 'node:fs'; const d=JSON.parse(fs.readFileSync('data/ahvaz-roads.json','utf8')); if(d.stats.ways<20 || d.stats.segments<50) process.exit(1); console.log('Validated OSM road chunks:',d.stats);"
 
       - name: Export building geometry and pack 1km chunks
         run: |
-          osmium export /tmp/ahvaz-buildings.osm.pbf --output=/tmp/ahvaz-buildings.geojson
+          osmium export --add-unique-id=type_id /tmp/ahvaz-buildings.osm.pbf --output=/tmp/ahvaz-buildings.geojson
           node scripts/pack-ahvaz-buildings.mjs /tmp/ahvaz-buildings.geojson data/ahvaz-buildings.json
           node --input-type=module -e "import fs from 'node:fs'; const d=JSON.parse(fs.readFileSync('data/ahvaz-buildings.json','utf8')); if(d.stats.footprints<20 || d.stats.vertices<100) process.exit(1); console.log('Validated OSM building chunks:',d.stats);"
 
