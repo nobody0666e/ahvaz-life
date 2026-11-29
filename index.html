@@ -341,7 +341,7 @@ let trafficAI=null;
 let ahvazRoadStream=null;
 let ahvazBuildingStream=null;
 let ahvazPlaceStream=null;
-let environmentAssets=null,environmentAssetsStarted=false;
+let environmentAssetsStarted=false;
 function maybeLoadEnvironmentAssets(){
  if(environmentAssetsStarted||!ahvazRoadStream||!ahvazBuildingStream)return;
  environmentAssetsStarted=true;
@@ -470,7 +470,6 @@ function frame(){
  dx=player.position.x-oldX;dz=player.position.z-oldZ;
  state.x=player.position.x;state.z=player.position.z;
  if(ahvazRoadStream)ahvazRoadStream.update(state.x,state.z);
- if(environmentAssets)environmentAssets.update(elapsed);
  if(ahvazBuildingStream&&ahvazBuildingStream.update(state.x,state.z)){
   cityBuildingFootprints=ahvazBuildingStream.footprints;
   window.__AHVAZ_COLLISION_WORLD__={status:'ready',source:'offline-osm-building-chunks',footprints:cityBuildingFootprints.length};
