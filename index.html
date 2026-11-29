@@ -374,13 +374,13 @@ function hideOverlappingLocalRoads(){
 }
 window.__AHVAZ_ROAD_NETWORK__={status:'loading'};
 createAhvazRoadStreaming({THREE:T,scene,materials:mats,visibleRadiusChunks:1,cacheRadiusChunks:2,onProgress:info=>{
-  if(info.status==='loaded')window.__AHVAZ_ROAD_NETWORK__={status:'loaded',...info};
+  window.__AHVAZ_ROAD_NETWORK__={...window.__AHVAZ_ROAD_NETWORK__,...info};
 }}).then(stream=>{
   ahvazRoadStream=stream;
   ahvazRoadStream.update(player.position.x,player.position.z);
   proceduralRoads.forEach(mesh=>mesh.visible=false);
   hideOverlappingLocalRoads();
-  window.__AHVAZ_ROAD_NETWORK__={status:'ready',...stream.stats,centerChunk:stream.centerChunk};
+  window.__AHVAZ_ROAD_NETWORK__={...stream.stats,...window.__AHVAZ_ROAD_NETWORK__,status:'ready',centerChunk:stream.centerChunk};
   maybeLoadEnvironmentAssets();
   say('شبکهٔ جاده‌های واقعی اهواز آماده شد؛ قطعه‌های نزدیک بازیکن بارگذاری می‌شوند.');
 }).catch(error=>{
@@ -389,13 +389,13 @@ createAhvazRoadStreaming({THREE:T,scene,materials:mats,visibleRadiusChunks:1,cac
 });
 window.__AHVAZ_BUILDING_NETWORK__={status:'loading'};
 createAhvazBuildingStreaming({THREE:T,scene,visibleRadiusChunks:1,cacheRadiusChunks:2,onProgress:info=>{
-  if(info.status==='loaded')window.__AHVAZ_BUILDING_NETWORK__={status:'loaded',...info};
+  window.__AHVAZ_BUILDING_NETWORK__={...window.__AHVAZ_BUILDING_NETWORK__,...info};
 }}).then(stream=>{
   ahvazBuildingStream=stream;
   ahvazBuildingStream.update(player.position.x,player.position.z);
   cityBuildingFootprints=ahvazBuildingStream.footprints;
   window.__AHVAZ_COLLISION_WORLD__={status:'ready',source:'offline-osm-building-chunks',footprints:cityBuildingFootprints.length};
-  window.__AHVAZ_BUILDING_NETWORK__={status:'ready',...stream.stats,centerChunk:stream.centerChunk,collisionFootprints:cityBuildingFootprints.length};
+  window.__AHVAZ_BUILDING_NETWORK__={...stream.stats,...window.__AHVAZ_BUILDING_NETWORK__,status:'ready',centerChunk:stream.centerChunk,collisionFootprints:cityBuildingFootprints.length};
   maybeLoadEnvironmentAssets();
   say('ساختمان‌های ثبت‌شدهٔ اهواز بارگذاری شدند؛ محله‌ها به‌صورت قطعه‌ای نمایش داده می‌شوند.');
 }).catch(error=>{
