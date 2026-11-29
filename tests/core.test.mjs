@@ -477,6 +477,8 @@ test('police fines and court review update wanted level and close cases', () => 
   assert.equal(report.ok,true);
   assert.equal(getLawSummary(state).wantedLevel,1);
   assert.equal(requestCourtReview(state,report.case.id).ok,true);
+  assert.equal(resolveCourtCase(state,report.case.id,'dismissed').ok,false);
+  advanceCityMinutes(state,1440,()=>1);
   assert.equal(resolveCourtCase(state,report.case.id,'dismissed').ok,true);
   assert.equal(getLawSummary(state).wantedLevel,0);
   assert.equal(getLawSummary(state).totalFine,0);
