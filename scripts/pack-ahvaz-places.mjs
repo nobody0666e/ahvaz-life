@@ -47,7 +47,7 @@ export function buildAhvazPlaceDataset(features) {
       for(const polygon of rings){
         const outer=polygon?.[0];
         if(!Array.isArray(outer)||outer.length<4) continue;
-        const points=outer.map(projectAhvazPlaceCoordinate);
+        const points=outer.map(coord=>projectAhvazPlaceCoordinate(coord));
         if(points.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.z))) continue;
         candidates.push(polygonCentroid(points));
       }
