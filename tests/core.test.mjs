@@ -8,7 +8,7 @@ import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-set
 import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
 import { COMMUNITY_VEHICLE_ASSETS } from '../src/world/community-vehicle-assets.js';
 import { ENVIRONMENT_SEARCHES, assetUrl, recordsFrom, unwrapAssetPayload } from '../src/world/community-environment-assets.js';
-import { AHVAZ_OSM_CONFIG, buildOverpassQuery, buildRoadNetwork, localizeOsmCoordinate, roadWidthForClass, roadWidthForWay, pointInOsmPolygon, polygonCentroid, classifyOsmBuilding } from '../src/world/ahvaz-osm-world.js';
+import { AHVAZ_OSM_CONFIG, buildOverpassQuery, buildRoadNetwork, isBlockedByFootprints, localizeOsmCoordinate, roadWidthForClass, roadWidthForWay, pointInOsmPolygon, polygonCentroid, classifyOsmBuilding } from '../src/world/ahvaz-osm-world.js';
 import { findRoadRoute } from '../src/systems/citizen-ai.js';
 import { AHVAZ_GENERATED_STREET_ASSET, normalizeGeneratedAsset } from '../src/world/generated-ahvaz-street.js';
 
@@ -380,4 +380,16 @@ test('citizen AI uses Yuka path following, separation, mapped roads and role-awa
   assert.ok(world.includes('roadNetwork};'));
   assert.ok(html.includes('citizenAI.setRoadNetwork(citizenRoadNetwork)'));
   assert.ok(html.includes('citizenAI.update(dt,{hour:state.hour,minute:state.minute,day:state.cityDay})'));
+});
+
+
+test('player and vehicle collision checks use mapped building footprints and allow wall sliding', () => {
+  const polygon = [{x:0,z:0},{x:10,z:0},{x:10,z:10},{x:0,z:10}];
+  assert.equal(isBlockedByFootprints({x:5,z:5},[{points:polygon}],0.7),true);
+  assert.equal(isBlockedByFootprints({x:10.3,z:5},[{points:polygon}],0.7),true);
+  assert.equal(isBlockedByFootprints({x:14,z:5},[{points:polygon}],0.7),false);
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('cityBuildingFootprints=result.buildingFootprints'));
+  assert.ok(html.includes('isBlockedByFootprints({x:nextX,z:nextZ}'));
+  assert.ok(html.includes('state.inCar?2.15:.72'));
 });
