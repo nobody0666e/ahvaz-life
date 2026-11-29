@@ -26,7 +26,7 @@ try {
       && roads.centerChunk === '0:0'
       && roads.sidewalkQuads > 0
       && roads.curbQuads > 0
-      && roads.streetLights > 0;
+      && roads.streetLights > 0\n      && roads.bridgeRails >= 0 && roads.bridgePiers >= 0;
   }, null, { timeout: 90000 });
 
   await page.waitForFunction(() => {
