@@ -334,7 +334,7 @@ function snapVehiclesToRoads(cars,roads,nodes) {
     }
     if(!best||best.dist>95)continue;
     const len=Math.hypot(best.dx,best.dz),nx=-best.dz/len,nz=best.dx/len;
-    const laneOffset=(index%2===0?1:-1)*Math.min(1.15,roadWidthForClass('residential')*.24);
+    const laneOffset=(index%2===0?1:-1)*Math.min(1.45,roadWidthForWay(best.way)*.24);
     car.x=best.x+nx*laneOffset;car.z=best.z+nz*laneOffset;
     car.angle=Math.atan2(-best.dz,best.dx);
     if(car.g){car.g.position.set(car.x,0,car.z);car.g.rotation.y=car.angle;}
