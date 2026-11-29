@@ -59,6 +59,7 @@ import { createUrbanDetails } from "./src/world/urban-details.js";
 import { loadCommunityVehicleModels } from "./src/world/community-vehicle-assets.js";
 import { loadAhvazOsmWorld, isBlockedByFootprints } from "./src/world/ahvaz-osm-world.js";
 import { createAhvazRoadStreaming } from "./src/world/ahvaz-road-streaming.js";
+import { createAhvazBuildingStreaming } from "./src/world/ahvaz-building-streaming.js";
 import { createAhvazMapView } from "./src/world/ahvaz-map-view.js";
 import { createRealisticCityMaterials } from "./src/world/realistic-city-materials.js";
 import { loadGeneratedAhvazStreet } from "./src/world/generated-ahvaz-street.js";
@@ -245,6 +246,7 @@ let cityBuildingFootprints=[];
 let cityPois=[];
 let trafficAI=null;
 let ahvazRoadStream=null;
+let ahvazBuildingStream=null;
 function hideOverlappingLocalRoads(){
   for(const name of ['AHVAZ_OSM_ROADS','AHVAZ_OSM_SIDEWALKS','AHVAZ_OSM_ROAD_MARKINGS','AHVAZ_OSM_CROSSWALKS']){
     const mesh=scene.getObjectByName(name);if(mesh)mesh.visible=false;
@@ -263,6 +265,18 @@ createAhvazRoadStreaming({THREE:T,scene,materials:mats,visibleRadiusChunks:1,cac
 }).catch(error=>{
   window.__AHVAZ_ROAD_NETWORK__={status:'unavailable',error:error?.message||'road-data-unavailable'};
   console.warn('AHVAZ streamed road network:',error);
+});
+window.__AHVAZ_BUILDING_NETWORK__={status:'loading'};
+createAhvazBuildingStreaming({THREE:T,scene,visibleRadiusChunks:1,cacheRadiusChunks:2,onProgress:info=>{
+  if(info.status==='loaded')window.__AHVAZ_BUILDING_NETWORK__={status:'loaded',...info};
+}}).then(stream=>{
+  ahvazBuildingStream=stream;
+  ahvazBuildingStream.update(player.position.x,player.position.z);
+  window.__AHVAZ_BUILDING_NETWORK__={status:'ready',...stream.stats,centerChunk:stream.centerChunk};
+  say('ساختمان‌های ثبت‌شدهٔ اهواز بارگذاری شدند؛ محله‌ها به‌صورت قطعه‌ای نمایش داده می‌شوند.');
+}).catch(error=>{
+  window.__AHVAZ_BUILDING_NETWORK__={status:'unavailable',error:error?.message||'building-data-unavailable'};
+  console.warn('AHVAZ streamed building dataset:',error);
 });
 window.__AHVAZ_COLLISION_WORLD__={status:'loading',footprints:0};
 window.__AHVAZ_OSM_WORLD__={status:'loading'};loadAhvazOsmWorld({THREE:T,scene,materials:mats,cars,onProgress:info=>{if(info.status==='loading'){osmMapStatus='در حال دریافت داده‌های زنده OpenStreetMap';say('در حال بارگذاری نقشه واقعی اهواز...');}if(info.status==='ready')window.__AHVAZ_OSM_WORLD__={status:info.ok?'ready':'empty',...info};}}).then(result=>{window.__AHVAZ_OSM_WORLD__={status:result.ok?'ready':'empty',...result};if(result.buildingFootprints){cityBuildingFootprints=result.buildingFootprints;window.__AHVAZ_COLLISION_WORLD__={status:'ready',footprints:cityBuildingFootprints.length};}if(result.roadNetwork){citizenRoadNetwork=result.roadNetwork;cityPois=result.roadNetwork.pois||[];createTrafficSimulation(cars.slice(1),citizenRoadNetwork).then(ai=>{trafficAI=ai;window.__AHVAZ_TRAFFIC__={engine:ai.engine,navigation:ai.navigation,count:ai.count};say('ترافیک خودکار روی خیابان‌های نقشه فعال شد.');}).catch(error=>{window.__AHVAZ_TRAFFIC__={status:'fallback',error:error?.message||'traffic-ai-unavailable'};console.warn('AHVAZ traffic AI:',error);});if(citizenAI)citizenAI.setRoadNetwork(citizenRoadNetwork);window.__AHVAZ_CITIZENS__.roadGraphNodes=citizenRoadNetwork.nodes.length;window.__AHVAZ_CITIZENS__.roadGraphEdges=citizenRoadNetwork.edgeCount;window.__AHVAZ_CITIZENS__.mappedPOIs=citizenRoadNetwork.pois.length;}if(!result.ok){osmMapStatus='داده زنده در دسترس نبود؛ محیط جایگزین فعال است';say('اتصال به داده نقشه برقرار نشد؛ محیط جایگزین حفظ شد.');return;}if(result.roads>0){proceduralRoads.forEach(mesh=>mesh.visible=false);proceduralBridges.forEach(mesh=>mesh.visible=false);proceduralStreetLights.forEach(mesh=>mesh.visible=false);}if(ahvazRoadStream)hideOverlappingLocalRoads();if(result.buildings>0){proceduralBuildings.forEach(mesh=>mesh.visible=false);scene.traverse(node=>{if(node.name.startsWith('AHVAZ_CC0_buildings_'))node.visible=false;});}if((result.waterways>0||result.waterAreas>0)&&proceduralRiver)proceduralRiver.visible=false;osmMapStatus='نقشه دقیق OSM فعال: '+result.roads+' مسیر خیابان، '+result.buildings+' ساختمان، '+result.houses+' خانه، '+result.shops+' مغازه، '+result.parks+' فضای سبز';say(osmMapStatus+' بارگذاری شد.');}).catch(error=>{window.__AHVAZ_OSM_WORLD__={status:'failed',error:error?.message||'osm-load-failed'};osmMapStatus='داده زنده در دسترس نبود؛ محیط جایگزین فعال است';say('نقشه زنده بارگذاری نشد؛ محیط جایگزین حفظ شد.');});
@@ -322,6 +336,7 @@ function frame(){
  dx=player.position.x-oldX;dz=player.position.z-oldZ;
  state.x=player.position.x;state.z=player.position.z;
  if(ahvazRoadStream)ahvazRoadStream.update(state.x,state.z);
+ if(ahvazBuildingStream)ahvazBuildingStream.update(state.x,state.z);
  if(Math.hypot(dx,dz)>.001){player.rotation.y=Math.atan2(dx,dz);if(!state.inCar)state.energy=Math.max(0,state.energy-dt*(wantsSprint?.045:.012))}
  playerVelocity.set(state.inCar?0:dx/Math.max(dt,.0001),0,state.inCar?0:dz/Math.max(dt,.0001));
  playerLocomotion.update(dt,playerVelocity);
