@@ -104,6 +104,7 @@ import { CameraController, getCameraRelativeMovement } from "./src/core/camera-c
 import { HUMAN_METRICS, VEHICLE_METRICS, getHumanCollisionRadius, getHumanEyeHeight, getAdultHumanHeight, getNpcWalkingSpeed } from "./src/core/human-scale.js";
 import { createUrbanDetails } from "./src/world/urban-details.js";
 import { loadCommunityVehicleModels } from "./src/world/community-vehicle-assets.js";
+import { createProceduralMotorcycle } from "./src/world/procedural-motorcycle.js";
 import { loadAhvazOsmWorld, isBlockedByFootprints } from "./src/world/ahvaz-osm-world.js";
 import { createAhvazRoadStreaming } from "./src/world/ahvaz-road-streaming.js";
 import { createAhvazBuildingStreaming } from "./src/world/ahvaz-building-streaming.js";
@@ -242,9 +243,11 @@ if(a==='house'){if(!state.home){popup('مشاور املاک','آپارتمان 
 if(a==='phone')popup('گوشی همراه','شماره نمایشی: '+state.phone.number+'\\nاپراتور: '+state.phone.carrier+'\\nاعتبار: '+fmt(state.phone.credit)+' تومان\\nاینترنت باقی‌مانده: '+fmt(state.phone.dataGb)+' گیگابایت\\nبسته جدید ۱۰ گیگابایتی: ۵۰٬۰۰۰ تومان.',[{label:'خرید بسته اینترنت',action:'buyData'},{label:'بازکردن شبکه اجتماعی',action:'social'}]);
 if(a==='map'){openCityMap();return}
 if(a==='people')popup('شهروندان اهواز',CITY_NPCS.map(n=>n.name+' · '+n.role+' · رابطه: '+(state.relationships[n.id]||0)+'/100').join('\\n'),CITY_NPCS.map(n=>({label:'گفت‌وگو با '+n.name,action:'meetNpc:'+n.id})));
-if(a==='vehicle'){if(!state.vehicle.owned){popup('نمایشگاه خودرو','خودروی شهری با قیمت ۱۸٬۰۰۰٬۰۰۰ تومان. پس از خرید می‌توانی در شهر رانندگی کنی.',[{label:'خرید خودرو',action:'buyVehicle'}])}else popup('خودروی شخصی','مدل: '+state.vehicle.model+'\\nسوخت: '+fmt(state.vehicle.fuel)+'٪',[{label:state.inCar?'پیاده شدن':'سوار شدن',action:'toggleVehicle'},{label:'سوخت‌گیری کامل · ۶۰٬۰۰۰ تومان',action:'refuelVehicle'}])}
-if(a==='buyHome'||a==='buyVehicle'||a==='buyData'||a==='buyConsole'||a==='buyLaptop'||a==='buyPC'){const item={buyHome:'home',buyVehicle:'vehicle',buyData:'data',buyConsole:'console',buyLaptop:'laptop',buyPC:'pc'}[a];const result=purchaseItem(state,item);say(result.message)}
-if(a==='toggleVehicle'){if(state.vehicle.fuel<=0)say('سوخت خودرو تمام شده؛ ابتدا سوخت‌گیری کن.');else{state.inCar=!state.inCar;say(state.inCar?'سوار خودرو شدی.':'از خودرو پیاده شدی.')}}
+if(a==='vehicle'){const actions=[];if(!state.vehicle.owned)actions.push({label:'خرید خودروی شهری · ۱۸٬۰۰۰٬۰۰۰ تومان',action:'buyVehicle'});else{actions.push({label:state.inCar?'پیاده شدن از خودرو':'سوار شدن به خودرو',action:'toggleVehicle'},{label:'سوخت‌گیری خودرو · ۶۰٬۰۰۰ تومان',action:'refuelVehicle'})}if(!state.vehicle.motorcycleOwned)actions.push({label:'خرید موتورسیکلت شهری · ۴٬۵۰۰٬۰۰۰ تومان',action:'buyMotorcycle'});else{actions.push({label:state.inMotorcycle?'پیاده شدن از موتورسیکلت':'سوار شدن به موتورسیکلت',action:'toggleMotorcycle'},{label:'سوخت‌گیری موتورسیکلت · ۲۵٬۰۰۰ تومان',action:'refuelMotorcycle'})}popup('نمایشگاه و پارکینگ شخصی','خودرو: '+(state.vehicle.owned?'در اختیار داری':'هنوز خریداری نشده')+'\\nموتورسیکلت: '+(state.vehicle.motorcycleOwned?'در اختیار داری':'هنوز خریداری نشده')+'\\nسوخت خودرو: '+fmt(state.vehicle.fuel)+'٪\\nسوخت موتورسیکلت: '+fmt(state.vehicle.motorcycleFuel)+'٪',actions)}
+if(a==='buyHome'||a==='buyVehicle'||a==='buyMotorcycle'||a==='buyData'||a==='buyConsole'||a==='buyLaptop'||a==='buyPC'){const item={buyHome:'home',buyVehicle:'vehicle',buyMotorcycle:'motorcycle',buyData:'data',buyConsole:'console',buyLaptop:'laptop',buyPC:'pc'}[a];const result=purchaseItem(state,item);say(result.message)}
+if(a==='toggleVehicle'){if(state.inMotorcycle){say('ابتدا از موتورسیکلت پیاده شو.')}else if(state.vehicle.fuel<=0)say('سوخت خودرو تمام شده؛ ابتدا سوخت‌گیری کن.');else{state.inCar=!state.inCar;say(state.inCar?'سوار خودرو شدی.':'از خودرو پیاده شدی.')}}
+if(a==='toggleMotorcycle'){if(!state.vehicle.motorcycleOwned)say('ابتدا موتورسیکلت بخر.');else if(state.inCar)say('ابتدا از خودرو پیاده شو.');else if(state.vehicle.motorcycleFuel<=0)say('سوخت موتورسیکلت تمام شده؛ ابتدا سوخت‌گیری کن.');else{state.inMotorcycle=!state.inMotorcycle;say(state.inMotorcycle?'سوار موتورسیکلت شدی.':'از موتورسیکلت پیاده شدی.')}}
+if(a==='refuelMotorcycle'){if(!state.vehicle.motorcycleOwned)say('ابتدا موتورسیکلت بخر.');else if(state.money<25000)say('پول کافی برای سوخت‌گیری نداری.');else{state.money-=25000;state.vehicle.motorcycleFuel=100;say('باک موتورسیکلت پر شد.')}}
 if(a==='refuelVehicle'){if(!state.vehicle.owned)say('ابتدا خودرو بخر.');else if(state.money<60000)say('پول کافی برای سوخت‌گیری نداری.');else{state.money-=60000;state.vehicle.fuel=100;say('باک خودرو پر شد.')}}
 if(a==='bank')popup('بانک اهواز','موجودی نقدی: '+fmt(state.money)+' تومان\\nموجودی حساب: '+fmt(state.bankBalance)+' تومان\\nپس‌انداز بانکی در بازی روزانه ۰٫۲٪ سود ثابت دارد.',[{label:'واریز ۵۰ هزار تومان',action:'bankDeposit'},{label:'برداشت ۵۰ هزار تومان',action:'bankWithdraw'}]);
 if(a==='bankDeposit'){const result=depositBank(state,50000);say(result.message)}
@@ -375,6 +378,9 @@ const cars=[];function makeCar(x,z,color,angle=0){let g=new T.Group();let base=n
 makeCar(-24,17,0x9e3430);makeCar(24,-22,0x263e58,Math.PI/2);makeCar(65,40,0xb8b8b0);makeCar(-66,-42,0x6f777d,Math.PI/2);makeCar(66,-42,0xd7d0bc);makeCar(-66,42,0x3e6657,Math.PI/2);
 loadCommunityVehicleModels({THREE:T,scene,cars,GLTFLoader}).then(results=>{const count=results.filter(r=>r.loaded).length;if(count&&!osmMapStatus.startsWith("نقشه OSM فعال"))say(count+" مدل خودروی سه‌بعدی از کتابخانه CC0 بارگذاری شد.");}).catch(()=>{if(!osmMapStatus.startsWith("نقشه OSM فعال"))say("مدل‌های آنلاین در دسترس نبودند؛ خودروهای جایگزین فعال‌اند.")});
 let activeCar=0;
+const motorcycle=createProceduralMotorcycle(T);
+scene.add(motorcycle);
+motorcycle.visible=false;
 let environmentAssets={update(){}};
 window.__AHVAZ_GENERATED_ASSET__={status:'loading'};
 loadGeneratedAhvazStreet({THREE:T,scene,GLTFLoader,position:{x:state.x-10,z:state.z+22},onStatus:result=>{window.__AHVAZ_GENERATED_ASSET__=result;if(result.status==='loaded')say('مدل سه‌بعدی تولیدشده از خیابان اهواز وارد جهان بازی شد.');else if(result.status==='failed')console.warn('AHVAZ generated street asset:',result.error);}}).catch(error=>{window.__AHVAZ_GENERATED_ASSET__={status:'failed',error:error?.message||'load-failed'};console.warn('AHVAZ generated street asset:',error);});
@@ -521,11 +527,11 @@ function frame(){
  let s=Math.max(-1,Math.min(1,(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touch.x));
  const inputLength=Math.hypot(f,s);if(inputLength>1){f/=inputLength;s/=inputLength}
  const wantsSprint=Boolean(keys.shift||touchSprint);
- const speed=state.inCar?VEHICLE_METRICS.citySpeed:(wantsSprint?HUMAN_METRICS.runningSpeed:HUMAN_METRICS.walkingSpeed);
+ const speed=state.inCar?VEHICLE_METRICS.citySpeed:(state.inMotorcycle?VEHICLE_METRICS.citySpeed*.78:(wantsSprint?HUMAN_METRICS.runningSpeed:HUMAN_METRICS.walkingSpeed));
  const movement=getCameraRelativeMovement(f,s,yaw);
  let dx=movement.x*speed*dt,dz=movement.z*speed*dt;
  const oldX=player.position.x,oldZ=player.position.z;
- const clearance=state.inCar?VEHICLE_METRICS.collisionRadius:getHumanCollisionRadius(HUMAN_METRICS.playerHeight);
+ const clearance=state.inCar?VEHICLE_METRICS.collisionRadius:(state.inMotorcycle?1.05:getHumanCollisionRadius(HUMAN_METRICS.playerHeight));
  const nextX=T.MathUtils.clamp(oldX+dx,-10000,10000),nextZ=T.MathUtils.clamp(oldZ+dz,-10000,10000);
  if(!isBlockedByFootprints({x:nextX,z:nextZ},cityBuildingFootprints,clearance)){player.position.x=nextX;player.position.z=nextZ;}
  else if(!isBlockedByFootprints({x:nextX,z:oldZ},cityBuildingFootprints,clearance)){player.position.x=nextX;}
@@ -541,15 +547,22 @@ function frame(){
   const nextPois=ahvazPlaceStream.update(state.x,state.z,1400);
   if(nextPois!==offlineCityPois){offlineCityPois=nextPois;refreshCityPois();}
  }
- if(Math.hypot(dx,dz)>.001){player.rotation.y=Math.atan2(dx,dz);if(!state.inCar)state.energy=Math.max(0,state.energy-dt*(wantsSprint?.045:.012))}
- playerVelocity.set(state.inCar?0:dx/Math.max(dt,.0001),0,state.inCar?0:dz/Math.max(dt,.0001));
+ if(Math.hypot(dx,dz)>.001){player.rotation.y=Math.atan2(dx,dz);if(!state.inCar&&!state.inMotorcycle)state.energy=Math.max(0,state.energy-dt*(wantsSprint?.045:.012))}
+ playerVelocity.set(state.inCar||state.inMotorcycle?0:dx/Math.max(dt,.0001),0,state.inCar||state.inMotorcycle?0:dz/Math.max(dt,.0001));
  playerLocomotion.update(dt,playerVelocity);
- player.visible=!state.inCar&&state.cameraMode!=='first';
+ player.visible=!state.inCar&&!state.inMotorcycle&&state.cameraMode!=='first';
+ motorcycle.visible=state.inMotorcycle;
  if(state.inCar){
   state.vehicle.fuel=Math.max(0,state.vehicle.fuel-dt*.06);
   if(state.vehicle.fuel<=0){state.inCar=false;say('سوخت خودرو تمام شد؛ برای ادامه سوخت‌گیری کن.')}
   const car=cars[activeCar];car.g.position.set(player.position.x,0,player.position.z);car.g.rotation.y=player.rotation.y;
   if(car.visual){car.visual.position.set(player.position.x,0,player.position.z);car.visual.rotation.y=player.rotation.y}
+ }
+ if(state.inMotorcycle){
+  state.vehicle.motorcycleFuel=Math.max(0,state.vehicle.motorcycleFuel-dt*.045);
+  if(state.vehicle.motorcycleFuel<=0){state.inMotorcycle=false;motorcycle.visible=false;say('سوخت موتورسیکلت تمام شد؛ برای ادامه سوخت‌گیری کن.')}
+  motorcycle.position.set(player.position.x,0,player.position.z);
+  motorcycle.rotation.y=player.rotation.y;
  }
  if(citizenAI){citizenAI.update(dt,{hour:state.hour,minute:state.minute,day:state.cityDay});window.__AHVAZ_CITIZENS__.socialInteractions=citizenAI.socialInteractions}
  else{
