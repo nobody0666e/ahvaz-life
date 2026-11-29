@@ -33,6 +33,7 @@ function makeFacadeWindows(THREE,buildings,material){
     dummy.updateMatrix();mesh.setMatrixAt(index,dummy.matrix);
   });
   mesh.instanceMatrix.needsUpdate=true;
+  mesh.userData={instanceCount:transforms.length};
   mesh.castShadow=false;mesh.receiveShadow=false;
   return mesh;
 }
@@ -70,6 +71,8 @@ export async function createAhvazBuildingStreaming({THREE,scene,url='./data/ahva
         group=new THREE.Group();group.name='AHVAZ_BUILDING_CHUNK_'+key;
         for(const building of chunk.buildings||[]){const mesh=makeBuildingMesh(THREE,building,material);if(mesh)group.add(mesh);}
         const windows=makeFacadeWindows(THREE,chunk.buildings||[],windowMaterial);if(windows)group.add(windows);
+        group.userData.facadeWindowInstances=windows?.count||windows?.userData?.instanceCount||0;
+        group.userData.buildingMeshes=group.children.filter(child=>child.name.startsWith('AHVAZ_OSM_BUILDING_')).length;
         scene.add(group);cache.set(key,group);
       }
       group.visible=true;
@@ -80,7 +83,7 @@ export async function createAhvazBuildingStreaming({THREE,scene,url='./data/ahva
       if(Math.abs(x0-cx)>cacheRadiusChunks||Math.abs(z0-cz)>cacheRadiusChunks){group.traverse(o=>{if(o.geometry)o.geometry.dispose();});group.parent?.remove(group);cache.delete(key);}
     }
     activeFootprints=nextFootprints;
-    onProgress({status:'ready',centerChunk:next,visibleChunks:wanted.size,cachedChunks:cache.size,collisionFootprints:activeFootprints.length});
+    onProgress({status:'ready',centerChunk:next,visibleChunks:wanted.size,cachedChunks:cache.size,collisionFootprints:activeFootprints.length,facadeWindowInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.facadeWindowInstances||0),0),buildingMeshes:[...cache.values()].reduce((sum,group)=>sum+(group.userData.buildingMeshes||0),0)});
     return true;
   }
   function destroy(){for(const group of cache.values()){group.traverse(o=>{if(o.geometry)o.geometry.dispose();});group.parent?.remove(group);}cache.clear();material.dispose();windowMaterial.dispose();}
