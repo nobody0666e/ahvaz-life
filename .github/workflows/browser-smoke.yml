@@ -1,7 +1,7 @@
 name: AHVAZ LIFE browser smoke test
 on:
   workflow_run:
-    workflows: ["Deploy AHVAZ LIFE to GitHub Pages"]
+    workflows: ["Deploy AHVAZ LIFE to GitHub Pages", "Build and deploy AHVAZ LIFE road network"]
     types: [completed]
   workflow_dispatch:
 permissions:
