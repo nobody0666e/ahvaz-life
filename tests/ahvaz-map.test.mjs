@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { AHVAZ_MAP_CENTER, AHVAZ_LANDMARKS, worldToAhvazLngLat } from '../src/world/ahvaz-map-view.js';
+import { AHVAZ_OSM_CONFIG, getAhvazOsmBounds } from '../src/world/ahvaz-osm-world.js';
 
 test('Ahvaz map uses a city-centre coordinate', () => {
   assert.equal(AHVAZ_MAP_CENTER.lon, 48.6842);
@@ -23,4 +24,12 @@ test('Ahvaz map exposes verified White and Black Bridge reference markers', () =
   assert.deepEqual([white.lat, white.lon], [31.3196, 48.6818]);
   assert.deepEqual([black.lat, black.lon], [31.3328, 48.6802]);
   assert.equal(AHVAZ_LANDMARKS.length, 2);
+});
+
+test('playable Ahvaz OSM region expands beyond the original 580m prototype', () => {
+  assert.equal(AHVAZ_OSM_CONFIG.radiusMeters, 1200);
+  const bounds = getAhvazOsmBounds();
+  assert.ok(bounds.north - bounds.south > 0.02);
+  assert.ok(bounds.east - bounds.west > 0.04);
+  assert.ok(bounds.west < AHVAZ_MAP_CENTER.lon && bounds.east > AHVAZ_MAP_CENTER.lon);
 });
