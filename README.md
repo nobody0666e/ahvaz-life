@@ -77,6 +77,7 @@ AHVAZ LIFE یک بازی جهان‌باز تحت وب است که با هدف �
 
 - نقشه و داده‌های جغرافیایی: © OpenStreetMap contributors، مجوز ODbL 1.0: https://www.openstreetmap.org/copyright
 - نمایش نقشهٔ تعاملی و ساختمان‌های سه‌بعدی: MapLibre GL JS، مجوز BSD-3-Clause: https://github.com/maplibre/maplibre-gl-js
+- نشانگرهای مرجع پل سفید و پل سیاه در نقشهٔ داخل بازی با مختصات جغرافیایی منتشرشده نمایش داده می‌شوند؛ این نشانگرها جایگزین هندسهٔ سه‌بعدی دقیق پل یا دادهٔ برداشت‌شده نیستند.
 - کاشی‌های برداری نقشه: OpenFreeMap / OpenMapTiles: https://openfreemap.org/
 - مدل‌های GLB محیطی و خودرو که از 3DAssets.dev دریافت می‌شوند: CC0 1.0؛ فقط در صورت بارگذاری موفق از CDN نمایش داده می‌شوند: https://3dassets.dev/
 - بافت‌های رویه‌ای فعلی در زمان اجرا تولید می‌شوند و فایل خارجی نیستند.
