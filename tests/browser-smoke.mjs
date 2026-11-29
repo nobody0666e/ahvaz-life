@@ -27,6 +27,11 @@ try {
   }, null, { timeout: 90000 });
 
   await page.waitForFunction(() => {
+    const collision = window.__AHVAZ_COLLISION_WORLD__;
+    return collision?.status === 'ready' && collision.footprints > 0;
+  }, null, { timeout: 30000 });
+
+  await page.waitForFunction(() => {
     const places = window.__AHVAZ_PLACE_NETWORK__;
     return places?.status === 'ready' || places?.status === 'unavailable';
   }, null, { timeout: 30000 });
@@ -60,10 +65,12 @@ try {
     mapCenter: window.__AHVAZ_CITY_MAP__?.getCenter().toArray(),
     roadNetwork: window.__AHVAZ_ROAD_NETWORK__ || null,
     buildingNetwork: window.__AHVAZ_BUILDING_NETWORK__ || null,
-    placeNetwork: window.__AHVAZ_PLACE_NETWORK__ || null
+    placeNetwork: window.__AHVAZ_PLACE_NETWORK__ || null,
+    collisionWorld: window.__AHVAZ_COLLISION_WORLD__ || null
   }));
 
   if (!state.gameCanvas || !state.mapCanvas || !state.mapLoaded
+      || state.collisionWorld?.status !== 'ready' || state.collisionWorld?.footprints < 1
       || state.roadNetwork?.status !== 'ready'
       || state.roadNetwork?.worldSizeMeters !== 20000
       || state.roadNetwork?.ways < 1000

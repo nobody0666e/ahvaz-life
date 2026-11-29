@@ -26,14 +26,20 @@ export async function createAhvazBuildingStreaming({THREE,scene,url='./data/ahva
   const material=new THREE.MeshStandardMaterial({color:0xc8bba6,roughness:.88,metalness:.02});
   const cache=new Map();let centerKey=null;
   const stats=Object.freeze({...data.stats,worldSizeMeters:half*2,chunkSizeMeters:size});
+  let activeFootprints=[];
   function update(x,z){
     if(!Number.isFinite(x)||!Number.isFinite(z))return false;
     const cx=Math.floor(Math.max(-half,Math.min(half-.001,x))/size),cz=Math.floor(Math.max(-half,Math.min(half-.001,z))/size);
     const next=getAhvazBuildingChunkKey(cx,cz);if(next===centerKey)return false;centerKey=next;
-    const wanted=new Set();
+    const wanted=new Set(),nextFootprints=[];
     for(let dx=-visibleRadiusChunks;dx<=visibleRadiusChunks;dx++)for(let dz=-visibleRadiusChunks;dz<=visibleRadiusChunks;dz++){
       const bx=cx+dx,bz=cz+dz,key=getAhvazBuildingChunkKey(bx,bz);wanted.add(key);
       const chunk=data.chunks[key];if(!chunk)continue;
+      for(const building of chunk.buildings||[]){
+        if(Array.isArray(building.points)&&building.points.length>=4){
+          nextFootprints.push({id:String(building.id),points:building.points.map(point=>({x:Number(point[0]),z:Number(point[1])}))});
+        }
+      }
       let group=cache.get(key);
       if(!group){
         group=new THREE.Group();group.name='AHVAZ_BUILDING_CHUNK_'+key;
@@ -47,10 +53,11 @@ export async function createAhvazBuildingStreaming({THREE,scene,url='./data/ahva
       const [x0,z0]=key.split(':').map(Number);
       if(Math.abs(x0-cx)>cacheRadiusChunks||Math.abs(z0-cz)>cacheRadiusChunks){group.traverse(o=>{if(o.geometry)o.geometry.dispose();});group.parent?.remove(group);cache.delete(key);}
     }
-    onProgress({status:'ready',centerChunk:next,visibleChunks:wanted.size,cachedChunks:cache.size});
+    activeFootprints=nextFootprints;
+    onProgress({status:'ready',centerChunk:next,visibleChunks:wanted.size,cachedChunks:cache.size,collisionFootprints:activeFootprints.length});
     return true;
   }
   function destroy(){for(const group of cache.values()){group.traverse(o=>{if(o.geometry)o.geometry.dispose();});group.parent?.remove(group);}cache.clear();material.dispose();}
   onProgress({status:'loaded',...stats});
-  return {stats,update,destroy,get centerChunk(){return centerKey;},get cachedChunkCount(){return cache.size;}};
+  return {stats,update,destroy,get centerChunk(){return centerKey;},get cachedChunkCount(){return cache.size;},get footprints(){return activeFootprints;}};
 }
