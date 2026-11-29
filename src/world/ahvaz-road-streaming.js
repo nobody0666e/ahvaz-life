@@ -21,6 +21,7 @@ function makeStreetLights(THREE,transforms,key){
   const poleMaterial=new THREE.MeshStandardMaterial({color:0x4d5558,metalness:.72,roughness:.38});
   const armMaterial=new THREE.MeshStandardMaterial({color:0x60696b,metalness:.65,roughness:.4});
   const lampMaterial=new THREE.MeshStandardMaterial({color:0xffe4a3,emissive:0xffb84a,emissiveIntensity:.8,roughness:.35});
+  poleMaterial.userData.ownedByChunk=true;armMaterial.userData.ownedByChunk=true;lampMaterial.userData.ownedByChunk=true;
   const pole=new THREE.InstancedMesh(new THREE.CylinderGeometry(.075,.11,5.8,7),poleMaterial,transforms.length);
   const arm=new THREE.InstancedMesh(new THREE.BoxGeometry(.85,.09,.11),armMaterial,transforms.length);
   const head=new THREE.InstancedMesh(new THREE.BoxGeometry(.48,.12,.28),lampMaterial,transforms.length);
@@ -28,7 +29,7 @@ function makeStreetLights(THREE,transforms,key){
   transforms.forEach((t,i)=>{
     dummy.position.set(t.x,2.9,t.z);dummy.rotation.set(0,0,0);dummy.updateMatrix();pole.setMatrixAt(i,dummy.matrix);
     dummy.position.set(t.x,5.55,t.z);dummy.rotation.set(0,t.yaw,0);dummy.updateMatrix();arm.setMatrixAt(i,dummy.matrix);
-    dummy.position.set(t.x,5.48,t.z);dummy.rotation.set(0,t.yaw,0);dummy.updateMatrix();head.setMatrixAt(i,dummy.matrix);
+    dummy.position.set(t.x+Math.sin(t.yaw)*.42,5.48,t.z+Math.cos(t.yaw)*.42);dummy.rotation.set(0,t.yaw,0);dummy.updateMatrix();head.setMatrixAt(i,dummy.matrix);
   });
   pole.instanceMatrix.needsUpdate=true;arm.instanceMatrix.needsUpdate=true;head.instanceMatrix.needsUpdate=true;
   pole.castShadow=true;arm.castShadow=true;head.castShadow=false;
