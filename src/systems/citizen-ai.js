@@ -59,6 +59,7 @@ function nearestNode(point, nodes, index = null) {
   const cx = Math.floor(point.x / cell), cz = Math.floor(point.z / cell);
   let best = null, bestDistance = Infinity;
   const maxRing = Math.max(0, cx-index.minGX, index.maxGX-cx, cz-index.minGZ, index.maxGZ-cz);
+  if (maxRing > 256) return nearestNode(point, index.nodes);
   for (let ring = 0; ring <= maxRing; ring++) {
     for (let gx = cx-ring; gx <= cx+ring; gx++) {
       for (let gz = cz-ring; gz <= cz+ring; gz++) {
