@@ -21,7 +21,7 @@ export async function createTrafficSimulation(cars, roadNetwork) {
     vehicle.position.set(car.x,0,car.z);
     vehicle.maxSpeed = 3.2 + (index % 4) * 0.65;
     vehicle.maxForce = 8;
-    vehicle.mass = 1150;
+    vehicle.mass = 1;
     vehicle.updateNeighborhood = true;
     vehicle.neighborhoodRadius = 5.2;
     manager.add(vehicle);
