@@ -55,6 +55,7 @@ html,body,#game{width:100%;height:100%;height:100dvh}
 #ahvazIntro .intro-enter{margin-top:24px;padding:12px 30px;border:1px solid #ffffff80;border-radius:9px;background:#101018bb;color:#fff;font:12px Tahoma,Arial,sans-serif;cursor:pointer;opacity:0;pointer-events:none;transition:.3s}
 #ahvazIntro .intro-enter.ready{opacity:1;pointer-events:auto}
 #ahvazIntro .intro-enter:active{transform:scale(.97)}
+#ahvazIntro .intro-fullscreen{margin-top:12px;padding:10px 22px;border:1px solid #ffffff55;border-radius:9px;background:#17283dcc;color:#fff;font:12px Tahoma,Arial,sans-serif;cursor:pointer;transition:background .2s,transform .2s}#ahvazIntro .intro-fullscreen:active{transform:scale(.97)}#ahvazIntro .intro-fullscreen:hover{background:#294765}
 #ahvazIntro .intro-foot{position:absolute;z-index:1;bottom:max(18px,env(safe-area-inset-bottom));font:10px Arial,sans-serif;letter-spacing:.16em;color:#ffffff75;direction:ltr}
 @keyframes ahvazLogoIn{from{opacity:0;transform:translateY(14px) scale(.86)}to{opacity:1;transform:none}}
 @media(max-height:560px){#ahvazIntro .intro-mark{width:min(24vh,120px)}#ahvazIntro .intro-loader{margin-top:18px}#ahvazIntro .intro-enter{margin-top:12px}}
@@ -96,6 +97,7 @@ html,body,#game{width:100%;height:100%;height:100dvh}
       <div class="intro-status" id="ahvazIntroStatus">در حال آماده‌سازی شهر اهواز...</div>
     </div>
     <button class="intro-enter" id="ahvazIntroEnter" type="button">ورود به شهر</button>
+    <button class="intro-fullscreen" id="ahvazIntroFullscreen" type="button" aria-label="نمایش بازی به صورت تمام صفحه">⛶ تمام‌صفحه</button>
   </div>
   <div class="intro-foot">AHVAZ LIFE · OPEN WORLD CITY SIMULATOR</div>
 </div>
@@ -631,7 +633,18 @@ function frame(){
  const pct=document.getElementById('ahvazIntroPercent');
  const status=document.getElementById('ahvazIntroStatus');
  const enter=document.getElementById('ahvazIntroEnter');
+ const fullscreen=document.getElementById('ahvazIntroFullscreen');
  const video=document.getElementById('ahvazIntroVideo');
+ const updateFullscreenLabel=()=>{if(fullscreen)fullscreen.textContent=document.fullscreenElement?'⛶ خروج از تمام‌صفحه':'⛶ تمام‌صفحه';};
+ fullscreen?.addEventListener('click',async()=>{
+   try{
+     if(document.fullscreenElement){await document.exitFullscreen();}
+     else if(document.documentElement.requestFullscreen){await document.documentElement.requestFullscreen();}
+     else {status.textContent='تمام‌صفحه در این مرورگر پشتیبانی نمی‌شود.';}
+   }catch(error){status.textContent='مرورگر اجازه نمایش تمام‌صفحه را نداد.';}
+   updateFullscreenLabel();
+ });
+ document.addEventListener('fullscreenchange',updateFullscreenLabel);
  let progress=0,done=false;
  const setProgress=(n,message)=>{
    progress=Math.max(progress,Math.min(100,Math.round(n)));
