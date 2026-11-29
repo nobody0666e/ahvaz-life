@@ -2,12 +2,12 @@ export const SAVE_KEY = 'ahvaz-life-save-v4';
 const LEGACY_KEYS = ['ahvaz-life-save-v3', 'ahvaz-life-save-v2'];
 export const DEFAULT_STATE = Object.freeze({
   saveVersion: 4, x: 0, z: 0, money: 500000, energy: 100,
-  hour: 8, minute: 0, home: false, inCar: false, food: 2,
+  hour: 8, minute: 0, home: false, inCar: false, inMotorcycle: false, food: 2,
   bankBalance: 0,
   inventory: Object.freeze({ food: 2, water: 2, console: false, laptop: false, pc: false }),
   phone: Object.freeze({ number: '0912-000-0000', carrier: 'ایرانسل (شماره نمایشی)', credit: 20000, dataGb: 5, dataExpiryDay: 30 }),
   job: Object.freeze({ title: 'فروشنده فروشگاه', level: 1, xp: 0 }),
-  vehicle: Object.freeze({ owned: false, model: 'خودروی شهری', fuel: 100 }),
+  vehicle: Object.freeze({ owned: false, model: 'خودروی شهری', fuel: 100, motorcycleOwned: false, motorcycleFuel: 100 }),
   relationships: Object.freeze({}), npcMemory: Object.freeze({}), npcChatHistory: Object.freeze({}),
   socialPosts: Object.freeze([]), eventHistory: Object.freeze([]),
   cityDay: 1, activeEvent: null, investedCapital: 0, cityFine: 0,
