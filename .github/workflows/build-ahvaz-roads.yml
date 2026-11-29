@@ -6,8 +6,11 @@ on:
     paths:
       - '.github/workflows/build-ahvaz-roads.yml'
       - 'scripts/pack-ahvaz-roads.mjs'
+      - 'scripts/pack-ahvaz-buildings.mjs'
       - 'src/world/ahvaz-road-data.js'
       - 'src/world/ahvaz-road-streaming.js'
+      - 'src/world/ahvaz-building-data.js'
+      - 'src/world/ahvaz-building-streaming.js'
       - 'index.html'
   workflow_dispatch:
   schedule:
@@ -69,11 +72,25 @@ jobs:
             --output=/tmp/ahvaz-roads.osm.pbf
           osmium check-refs /tmp/ahvaz-roads.osm.pbf
 
+      - name: Keep mapped building footprints and referenced nodes
+        run: |
+          osmium tags-filter \
+            /tmp/ahvaz-20km.osm.pbf \
+            w/building w/building:part r/building \
+            --output=/tmp/ahvaz-buildings.osm.pbf
+          osmium check-refs /tmp/ahvaz-buildings.osm.pbf
+
       - name: Export road geometry and pack 1km chunks
         run: |
           osmium export /tmp/ahvaz-roads.osm.pbf --output=/tmp/ahvaz-roads.geojson
           node scripts/pack-ahvaz-roads.mjs /tmp/ahvaz-roads.geojson data/ahvaz-roads.json
           node --input-type=module -e "import fs from 'node:fs'; const d=JSON.parse(fs.readFileSync('data/ahvaz-roads.json','utf8')); if(d.stats.ways<20 || d.stats.segments<50) process.exit(1); console.log('Validated OSM road chunks:',d.stats);"
+
+      - name: Export building geometry and pack 1km chunks
+        run: |
+          osmium export /tmp/ahvaz-buildings.osm.pbf --output=/tmp/ahvaz-buildings.geojson
+          node scripts/pack-ahvaz-buildings.mjs /tmp/ahvaz-buildings.geojson data/ahvaz-buildings.json
+          node --input-type=module -e "import fs from 'node:fs'; const d=JSON.parse(fs.readFileSync('data/ahvaz-buildings.json','utf8')); if(d.stats.footprints<20 || d.stats.vertices<100) process.exit(1); console.log('Validated OSM building chunks:',d.stats);"
 
       - name: Run project tests
         run: npm test
@@ -82,11 +99,11 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/ahvaz-roads.json
+          git add data/ahvaz-roads.json data/ahvaz-buildings.json
           if git diff --cached --quiet; then
             echo "The current OSM road geometry is unchanged."
           else
-            git commit -m "Build current 20km Ahvaz OSM road dataset"
+            git commit -m "Build current 20km Ahvaz OSM roads and buildings"
             git push origin HEAD:main
           fi
 
