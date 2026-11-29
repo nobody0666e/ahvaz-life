@@ -102,8 +102,8 @@ test('browser entry point has valid module JavaScript and all core imports', () 
   const match = html.match(/<script type="module">([\s\S]*?)<\/script>/);
   assert.ok(match, 'module entry point exists');
   const moduleSource = match[1];
-  for (const path of ['./src/core/save-system.js', './src/core/graphics-settings.js', './src/core/camera-controller.js']) {
-    assert.ok(moduleSource.includes(path), `missing core import: ${path}`);
+  for (const path of ['./src/core/save-system.js', './src/core/graphics-settings.js', './src/core/camera-controller.js', './src/world/urban-details.js']) {
+    assert.ok(moduleSource.includes(path), `missing module import: ${path}`);
   }
   const parseable = moduleSource.replace(/^import .*;\s*$/gm, '');
   assert.doesNotThrow(() => new Function(parseable));
