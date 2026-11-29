@@ -9,6 +9,7 @@ import { CameraController, getCameraRelativeMovement } from '../src/core/camera-
 import { COMMUNITY_VEHICLE_ASSETS } from '../src/world/community-vehicle-assets.js';
 import { ENVIRONMENT_SEARCHES, assetUrl, recordsFrom, unwrapAssetPayload } from '../src/world/community-environment-assets.js';
 import { AHVAZ_OSM_CONFIG, buildOverpassQuery, buildRoadNetwork, isBlockedByFootprints, localizeOsmCoordinate, roadWidthForClass, roadWidthForWay, pointInOsmPolygon, polygonCentroid, classifyOsmBuilding } from '../src/world/ahvaz-osm-world.js';
+import { createNpcSocialSimulation } from '../src/systems/npc-social.js';
 import { findRoadRoute } from '../src/systems/citizen-ai.js';
 import { AHVAZ_GENERATED_STREET_ASSET, normalizeGeneratedAsset } from '../src/world/generated-ahvaz-street.js';
 
@@ -392,4 +393,33 @@ test('player and vehicle collision checks use mapped building footprints and all
   assert.ok(html.includes('cityBuildingFootprints=result.buildingFootprints'));
   assert.ok(html.includes('isBlockedByFootprints({x:nextX,z:nextZ}'));
   assert.ok(html.includes('state.inCar?2.15:.72'));
+});
+
+
+test('NPC conversations build persistent memories, relationships and mood', () => {
+  const makeCitizen = (id, x) => ({
+    id, p: { position: { x, z: 0 } }, rand: () => 0.8
+  });
+  const citizens = [makeCitizen('citizen-1',0),makeCitizen('citizen-2',1)];
+  const social = createNpcSocialSimulation(citizens);
+  social.update({day:1,hour:9,minute:0});
+  assert.equal(social.interactions,1);
+  assert.equal(citizens[0].social.relationships['citizen-2'],2);
+  assert.equal(citizens[1].social.relationships['citizen-1'],2);
+  assert.equal(citizens[0].social.mood,'happy');
+  assert.equal(citizens[0].social.memories[0].event,'conversation');
+  const snapshot=social.snapshot();
+  const restored=[makeCitizen('citizen-1',0),makeCitizen('citizen-2',1)];
+  createNpcSocialSimulation(restored,snapshot);
+  assert.equal(restored[0].social.memories.length,1);
+  assert.equal(restored[0].social.relationships['citizen-2'],2);
+});
+
+test('NPC social simulation is connected to AI updates and autosave', () => {
+  const ai = readFileSync(new URL('../src/systems/citizen-ai.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(ai.includes('social.update(clock)'));
+  assert.ok(ai.includes('social.snapshot()'));
+  assert.ok(html.includes('state.citizenWorld=citizenAI.snapshot()'));
+  assert.ok(html.includes('savedState:state.citizenWorld||{}'));
 });
