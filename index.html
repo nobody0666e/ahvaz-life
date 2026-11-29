@@ -155,7 +155,7 @@ const proceduralStreetLights=[];for(let z=-160;z<=160;z+=40)for(let x=-160;x<=16
 createUrbanDetails(T,scene,mats,box,mat);
 // Prominent spawn-area landmark: a glass-fronted Ahvaz neighborhood store.
 function createSpawnLandmark(){
-  const x=16,z=28,w=13,d=11,h=13;
+  const x=state.x+16,z=state.z+28,w=13,d=11,h=13;
   const facade=new T.MeshStandardMaterial({color:0xc9c0ad,roughness:.82});
   const dark=new T.MeshStandardMaterial({color:0x26343b,roughness:.52});
   const glass=new T.MeshPhysicalMaterial({color:0x79a9b5,roughness:.2,metalness:.18});
@@ -211,7 +211,7 @@ loadCommunityVehicleModels({THREE:T,scene,cars,GLTFLoader}).then(results=>{const
 let activeCar=0;
 let environmentAssets={update(){}};
 window.__AHVAZ_GENERATED_ASSET__={status:'loading'};
-loadGeneratedAhvazStreet({THREE:T,scene,GLTFLoader,onStatus:result=>{window.__AHVAZ_GENERATED_ASSET__=result;if(result.status==='loaded')say('مدل سه‌بعدی تولیدشده از خیابان اهواز وارد جهان بازی شد.');else if(result.status==='failed')console.warn('AHVAZ generated street asset:',result.error);}}).catch(error=>{window.__AHVAZ_GENERATED_ASSET__={status:'failed',error:error?.message||'load-failed'};console.warn('AHVAZ generated street asset:',error);});
+loadGeneratedAhvazStreet({THREE:T,scene,GLTFLoader,position:{x:state.x-10,z:state.z+22},onStatus:result=>{window.__AHVAZ_GENERATED_ASSET__=result;if(result.status==='loaded')say('مدل سه‌بعدی تولیدشده از خیابان اهواز وارد جهان بازی شد.');else if(result.status==='failed')console.warn('AHVAZ generated street asset:',result.error);}}).catch(error=>{window.__AHVAZ_GENERATED_ASSET__={status:'failed',error:error?.message||'load-failed'};console.warn('AHVAZ generated street asset:',error);});
 loadCommunityEnvironmentAssets({THREE:T,scene,GLTFLoader,onProgress:result=>{if(result.loaded&&!osmMapStatus.startsWith('نقشه OSM فعال'))say('جزئیات محیطی '+result.group+' بارگذاری شدند.');}}).then(result=>{environmentAssets=result;if(!osmMapStatus.startsWith('نقشه OSM فعال'))say('جزئیات محیطی سه‌بعدی: '+result.loaded+' نمونه اضافه شد.');}).catch(()=>{if(!osmMapStatus.startsWith('نقشه OSM فعال'))say('جزئیات محیطی آنلاین در دسترس نبودند؛ محیط پایه فعال است.')});
 loadAhvazOsmWorld({THREE:T,scene,onProgress:info=>{if(info.status==='loading'){osmMapStatus='در حال دریافت داده‌های زنده OpenStreetMap';say('در حال بارگذاری نقشه واقعی اهواز...');}}}).then(result=>{if(!result.ok){osmMapStatus='داده زنده در دسترس نبود؛ محیط جایگزین فعال است';say('اتصال به داده نقشه برقرار نشد؛ محیط جایگزین حفظ شد.');return;}if(result.roads>0){proceduralRoads.forEach(mesh=>mesh.visible=false);proceduralBridges.forEach(mesh=>mesh.visible=false);proceduralStreetLights.forEach(mesh=>mesh.visible=false);}if(result.buildings>0){proceduralBuildings.forEach(mesh=>mesh.visible=false);scene.traverse(node=>{if(node.name.startsWith('AHVAZ_CC0_buildings_'))node.visible=false;});}if((result.waterways>0||result.waterAreas>0)&&proceduralRiver)proceduralRiver.visible=false;osmMapStatus='نقشه OSM فعال: '+result.roads+' راه، '+result.buildings+' ساختمان، '+result.parks+' فضای سبز';say(osmMapStatus+' بارگذاری شد.');}).catch(()=>{osmMapStatus='داده زنده در دسترس نبود؛ محیط جایگزین فعال است';say('نقشه زنده بارگذاری نشد؛ محیط جایگزین حفظ شد.');});
 // NPC citizens
