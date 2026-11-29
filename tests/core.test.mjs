@@ -6,6 +6,7 @@ import { createSaveSystem } from '../src/core/save-system.js';
 import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, investInBusiness, getInvestmentSummary } from '../src/systems/life-simulation.js';
 import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-settings.js';
 import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
+import { WORLD_SCALE, HUMAN_METRICS, getHumanEyeHeight, getHumanCollisionRadius, getAdultHumanHeight, getNpcWalkingSpeed } from '../src/core/human-scale.js';
 import { COMMUNITY_VEHICLE_ASSETS } from '../src/world/community-vehicle-assets.js';
 import { ENVIRONMENT_SEARCHES, assetUrl, recordsFrom, unwrapAssetPayload } from '../src/world/community-environment-assets.js';
 import { AHVAZ_OSM_CONFIG, buildOverpassQuery, buildRoadNetwork, isBlockedByFootprints, localizeOsmCoordinate, roadWidthForClass, roadWidthForWay, pointInOsmPolygon, polygonCentroid, classifyOsmBuilding } from '../src/world/ahvaz-osm-world.js';
@@ -80,13 +81,25 @@ test('camera controller switches between first and third person', () => {
   controller.setMode('first');
   controller.update(0);
   assert.equal(player.visible, false);
-  assert.equal(camera.position.y, 1.72);
+  assert.equal(camera.position.y, getHumanEyeHeight());
   controller.setMode('third');
   controller.update(0);
   assert.equal(player.visible, true);
-  assert.equal(camera.position.y, 8);
+  assert.equal(camera.position.y, HUMAN_METRICS.thirdPersonCameraHeight);
 });
 
+
+test('human scale uses metre-based adult proportions and realistic movement speeds', () => {
+  assert.equal(WORLD_SCALE.metersPerWorldUnit, 1);
+  assert.equal(HUMAN_METRICS.playerHeight, 1.75);
+  assert.ok(getHumanEyeHeight() > 1.6 && getHumanEyeHeight() < 1.7);
+  assert.ok(getHumanCollisionRadius() > 0.3 && getHumanCollisionRadius() < 0.4);
+  assert.equal(getAdultHumanHeight(() => 0, 'masculine'), 1.6);
+  assert.equal(getAdultHumanHeight(() => 1, 'feminine'), 1.82);
+  assert.equal(getNpcWalkingSpeed(() => 0), HUMAN_METRICS.npcWalkingSpeedMin);
+  assert.equal(getNpcWalkingSpeed(() => 1), HUMAN_METRICS.npcWalkingSpeedMax);
+  assert.ok(HUMAN_METRICS.runningSpeed > HUMAN_METRICS.walkingSpeed * 2);
+});
 
 test('camera-relative strafe always moves toward the matching screen edge', () => {
   for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2, 0.73, -2.1]) {
@@ -301,6 +314,16 @@ test('OSM tagged road width and lane count override generic road classes', () =>
 });
 
 
+test('browser player avatar uses a rigged human model and metre-based movement', () => {
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  assert.ok(html.includes('createHumanoid({seed:9072026,height:HUMAN_METRICS.playerHeight'));
+  assert.ok(html.includes('new Locomotion(playerRig)'));
+  assert.ok(html.includes('HUMAN_METRICS.walkingSpeed'));
+  assert.ok(html.includes('HUMAN_METRICS.runningSpeed'));
+  assert.ok(html.includes('id="sprintButton"'));
+  assert.ok(!html.includes('new T.CapsuleGeometry(.52,.9,4,8)'));
+});
+
 test('browser citizen system uses ANIMA rigged humanoids and locomotion instead of capsule placeholders', () => {
   const indexPath = fileURLToPath(new URL('../index.html', import.meta.url));
   const html = readFileSync(indexPath, 'utf8');
@@ -390,10 +413,12 @@ test('player and vehicle collision checks use mapped building footprints and all
   assert.equal(isBlockedByFootprints({x:5,z:5},[{points:polygon}],0.7),true);
   assert.equal(isBlockedByFootprints({x:10.3,z:5},[{points:polygon}],0.7),true);
   assert.equal(isBlockedByFootprints({x:14,z:5},[{points:polygon}],0.7),false);
+  assert.equal(isBlockedByFootprints({x:10.4,z:5},[{points:polygon}],0.34),false);
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(html.includes('cityBuildingFootprints=result.buildingFootprints'));
   assert.ok(html.includes('isBlockedByFootprints({x:nextX,z:nextZ}'));
-  assert.ok(html.includes('state.inCar?2.15:.72'));
+  assert.ok(html.includes('VEHICLE_METRICS.collisionRadius'));
+  assert.ok(html.includes('getHumanCollisionRadius(HUMAN_METRICS.playerHeight)'));
 });
 
 
