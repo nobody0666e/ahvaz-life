@@ -23,3 +23,12 @@ export class CameraController {
     }
   }
 }
+
+// Convert input into world-space movement aligned with the camera's screen axes.
+// Camera forward is (sin(yaw), 0, cos(yaw)); screen-right is (-cos(yaw), 0, sin(yaw)).
+export function getCameraRelativeMovement(forward, strafe, yaw) {
+  return {
+    x: Math.sin(yaw) * forward - Math.cos(yaw) * strafe,
+    z: Math.cos(yaw) * forward + Math.sin(yaw) * strafe,
+  };
+}
