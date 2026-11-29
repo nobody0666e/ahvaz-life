@@ -148,6 +148,9 @@ test('browser entry point wires the CC0 environment streamer', () => {
   const html = readFileSync(indexPath, 'utf8');
   assert.ok(html.includes('community-environment-assets.js'));
   assert.ok(html.includes('ahvaz-osm-world.js'));
+  assert.ok(html.includes('life-simulation.js'));
+  assert.ok(html.includes('data-act="bank"'));
+  assert.ok(html.includes('data-act="social"'));
   assert.ok(html.includes('loadAhvazOsmWorld'));
   assert.ok(html.includes('loadCommunityEnvironmentAssets'));
 });
@@ -177,4 +180,53 @@ test('Ahvaz OSM query requests roads, buildings, water and green spaces', () => 
 test('OSM road widths scale by road class', () => {
   assert.ok(roadWidthForClass('primary') > roadWidthForClass('residential'));
   assert.ok(roadWidthForClass('residential') > roadWidthForClass('footway'));
+});
+
+test('life simulation advances the city clock and creates a city event', () => {
+  const state = createLifeState({ hour: 8, minute: 0, cityDay: 1 });
+  const event = advanceCityMinutes(state, 60, () => 0);
+  assert.equal(state.hour, 9);
+  assert.ok(event);
+  assert.ok(state.eventHistory.length > 0);
+});
+
+test('work pays wages, consumes energy and advances job progression', () => {
+  const state = createLifeState({ money: 0, energy: 100, job: { title: 'فروشنده', level: 1, xp: 4 } });
+  const result = performWork(state);
+  assert.equal(result.ok, true);
+  assert.equal(state.money, 180000);
+  assert.equal(state.energy, 80);
+  assert.equal(state.job.level, 2);
+});
+
+test('shops, home rest and vehicle ownership update persistent inventory', () => {
+  const state = createLifeState({ money: 120000000, energy: 35 });
+  assert.equal(purchaseItem(state, 'home').ok, true);
+  assert.equal(restAtHome(state).ok, true);
+  assert.equal(state.energy, 100);
+  assert.equal(purchaseItem(state, 'vehicle').ok, true);
+  assert.equal(state.vehicle.owned, true);
+  assert.equal(purchaseItem(state, 'console').ok, true);
+  assert.equal(state.inventory.console, true);
+});
+
+test('bank transfers preserve total money and social interactions remember citizens', () => {
+  const state = createLifeState({ money: 200000 });
+  assert.equal(depositBank(state, 50000).ok, true);
+  assert.equal(withdrawBank(state, 20000).ok, true);
+  assert.equal(state.money + state.bankBalance, 200000);
+  const meeting = interactWithNpc(state, 'npc-arman', 1234);
+  assert.equal(meeting.ok, true);
+  assert.equal(state.relationships['npc-arman'], 5);
+  assert.equal(state.npcMemory['npc-arman'][0].at, 1234);
+});
+
+test('social feed stores player posts and offline simulation advances the world', () => {
+  const state = createLifeState({ hour: 8, minute: 0, lastSimulatedAt: 1000 });
+  assert.equal(createSocialPost(state, 'سلام اهواز', 2000).ok, true);
+  assert.ok(getSocialFeed(state).some(post => post.author === 'شما'));
+  const advanced = simulateOfflineProgress(state, 61 * 60000 + 1000);
+  assert.equal(advanced, 61);
+  assert.equal(state.hour, 9);
+  assert.equal(state.minute, 1);
 });
