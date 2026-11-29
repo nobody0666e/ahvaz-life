@@ -1,4 +1,5 @@
 name: Deploy AHVAZ LIFE to GitHub Pages
+# Publish the generated OSM road and building chunk datasets with the game.
 on:
   push:
     branches: [main]
