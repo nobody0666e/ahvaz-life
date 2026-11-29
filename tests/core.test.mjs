@@ -8,7 +8,7 @@ import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-set
 import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
 import { COMMUNITY_VEHICLE_ASSETS } from '../src/world/community-vehicle-assets.js';
 import { ENVIRONMENT_SEARCHES, assetUrl, recordsFrom, unwrapAssetPayload } from '../src/world/community-environment-assets.js';
-import { AHVAZ_OSM_CONFIG, buildOverpassQuery, localizeOsmCoordinate, roadWidthForClass } from '../src/world/ahvaz-osm-world.js';
+import { AHVAZ_OSM_CONFIG, buildOverpassQuery, localizeOsmCoordinate, roadWidthForClass, pointInOsmPolygon, polygonCentroid, classifyOsmBuilding } from '../src/world/ahvaz-osm-world.js';
 import { AHVAZ_GENERATED_STREET_ASSET, normalizeGeneratedAsset } from '../src/world/generated-ahvaz-street.js';
 
 function fakeStorage(initial = {}) {
@@ -145,7 +145,7 @@ test('environment asset streaming covers buildings, palms, pedestrians and stree
   }
 });
 
-test('browser entry point wires the CC0 environment streamer', () => {
+test('browser entry point does not add randomly positioned environment buildings', () => {
   const indexPath = fileURLToPath(new URL('../index.html', import.meta.url));
   const html = readFileSync(indexPath, 'utf8');
   assert.ok(html.includes('community-environment-assets.js'));
@@ -159,7 +159,8 @@ test('browser entry point wires the CC0 environment streamer', () => {
   assert.ok(html.includes('loadAhvazOsmWorld'));
   assert.ok(html.includes('materials:mats'));
   assert.ok(html.includes('origin:{x:state.x,z:state.z}'));
-  assert.ok(html.includes('loadCommunityEnvironmentAssets'));
+  assert.ok(!html.includes('loadCommunityEnvironmentAssets({'));
+  assert.ok(html.includes('loadAhvazOsmWorld({THREE:T,scene,materials:mats,cars,onProgress:'));
 });
 
 test('3DAssets API envelope is unwrapped before reading published GLB URLs', () => {
@@ -270,4 +271,22 @@ test('social feed stores player posts and offline simulation advances the world'
   assert.equal(advanced, 61);
   assert.equal(state.hour, 9);
   assert.equal(state.minute, 1);
+});
+
+test('OSM query requests mapped building footprints and tagged shop POIs', () => {
+  const query = buildOverpassQuery({ south: 31, west: 48, north: 32, east: 49 });
+  assert.match(query, /way\["building"\]/);
+  assert.match(query, /node\["shop"\]/);
+  assert.match(query, /node\["amenity"\]/);
+  assert.match(query, /way\["highway"\]/);
+});
+
+test('OSM footprint helpers classify and position real buildings', () => {
+  const polygon = [{x:0,z:0},{x:10,z:0},{x:10,z:8},{x:0,z:8}];
+  assert.deepEqual(polygonCentroid(polygon), {x:5,z:4});
+  assert.equal(pointInOsmPolygon({x:4,z:3},polygon), true);
+  assert.equal(pointInOsmPolygon({x:14,z:3},polygon), false);
+  assert.equal(classifyOsmBuilding({building:'detached'}), 'house');
+  assert.equal(classifyOsmBuilding({building:'retail'}), 'commercial');
+  assert.equal(classifyOsmBuilding({building:'apartments'}), 'residential');
 });
