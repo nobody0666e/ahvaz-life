@@ -96,14 +96,14 @@ out body;
 out skel qt;`;
 }
 
-export function pointInOsmPolygon(point, polygon) {
+export function pointInOsmPolygon(point, polygon, boundaryTolerance = 0.8) {
   let inside = false;
   for (let i=0,j=polygon.length-1;i<polygon.length;j=i++) {
     const a=polygon[i], b=polygon[j];
     const dx=b.x-a.x,dz=b.z-a.z,len2=dx*dx+dz*dz;
     if(len2>0){
       const t=Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.z-a.z)*dz)/len2));
-      if(Math.hypot(point.x-(a.x+t*dx),point.z-(a.z+t*dz))<0.8)return true;
+      if(Math.hypot(point.x-(a.x+t*dx),point.z-(a.z+t*dz))<boundaryTolerance)return true;
     }
     const crosses=((a.z>point.z)!==(b.z>point.z)) &&
       (point.x < (b.x-a.x)*(point.z-a.z)/(b.z-a.z+Number.EPSILON)+a.x);
@@ -116,13 +116,14 @@ export function isBlockedByFootprints(point, footprints, clearance = 0.65) {
   for (const footprint of footprints || []) {
     const polygon = footprint.points || footprint;
     if (!Array.isArray(polygon) || polygon.length < 3) continue;
-    if (pointInOsmPolygon(point, polygon)) return true;
+    const safeClearance = Number.isFinite(clearance) ? Math.max(0.05, clearance) : 0.65;
+    if (pointInOsmPolygon(point, polygon, safeClearance)) return true;
     for (let i = 0; i < polygon.length; i++) {
       const a = polygon[i], b = polygon[(i + 1) % polygon.length];
       const dx = b.x-a.x, dz = b.z-a.z, length2 = dx*dx+dz*dz;
       if (length2 < 0.0001) continue;
       const t = Math.max(0, Math.min(1, ((point.x-a.x)*dx+(point.z-a.z)*dz)/length2));
-      if (Math.hypot(point.x-(a.x+t*dx), point.z-(a.z+t*dz)) < clearance) return true;
+      if (Math.hypot(point.x-(a.x+t*dx), point.z-(a.z+t*dz)) < safeClearance) return true;
     }
   }
   return false;
