@@ -24,22 +24,22 @@ function makeAlbedoTexture(THREE, kind, repeatX, repeatY) {
     ctx.globalAlpha = .10 + random()*.30;
     ctx.fillStyle = colors[Math.floor(random()*colors.length)];
     const size = kind === 'asphalt' ? .45 + random()*2.2 : .7 + random()*2.8;
-    ctx.fillRect(random()*1024,random()*512,size,size);
+    ctx.fillRect(random()*1024,random()*1024,size,size);
   }
   ctx.globalAlpha = 1;
   if (kind === 'concrete' || kind === 'plaster') {
     ctx.strokeStyle = kind === 'concrete' ? '#77736b' : '#81786a';
     ctx.globalAlpha = .16;
-    ctx.lineWidth = 1.5;
+    ctx.lineWidth = 2;
     for (let i=1;i<9;i++) {
-      const p=i*64;
+      const p=i*128;
       ctx.beginPath();ctx.moveTo(p,0);ctx.lineTo(p,1024);ctx.moveTo(0,p);ctx.lineTo(1024,p);ctx.stroke();
     }
   }
   if (kind === 'asphalt') {
-    ctx.strokeStyle = '#171b1d';ctx.globalAlpha=.22;ctx.lineWidth=1.2;
+    ctx.strokeStyle = '#171b1d';ctx.globalAlpha=.28;ctx.lineWidth=1.6;
     for(let i=0;i<14;i++){
-      let x=random()*512,y=random()*512;
+      let x=random()*1024,y=random()*1024;
       ctx.beginPath();ctx.moveTo(x,y);
       for(let j=0;j<4;j++){x+=(random()-.5)*24;y+=(random()-.5)*24;ctx.lineTo(x,y);}
       ctx.stroke();
@@ -48,8 +48,8 @@ function makeAlbedoTexture(THREE, kind, repeatX, repeatY) {
   if (kind === 'brick') {
     ctx.globalAlpha=.45;ctx.strokeStyle='#4b342b';ctx.lineWidth=4;
     for(let row=0;row<8;row++){
-      const y=row*64;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(512,y);ctx.stroke();
-      for(let col=0;col<4;col++){const x=col*128+(row%2)*64;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+64);ctx.stroke();}
+      const y=row*128;ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(1024,y);ctx.stroke();
+      for(let col=0;col<4;col++){const x=col*256+(row%2)*64;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+64);ctx.stroke();}
     }
   }
   ctx.globalAlpha=1;
@@ -64,20 +64,20 @@ function makeAlbedoTexture(THREE, kind, repeatX, repeatY) {
 
 function makeHeightTexture(THREE, kind, repeatX, repeatY) {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 512;
+  canvas.width = canvas.height = 1024;
   const ctx = canvas.getContext('2d');
   const random = seededRandom(kind.length * 1877 + 91);
-  ctx.fillStyle = '#888888';ctx.fillRect(0,0,512,512);
-  const count = kind === 'asphalt' ? 11500 : 6200;
+  ctx.fillStyle = '#888888';ctx.fillRect(0,0,1024,1024);
+  const count = kind === 'asphalt' ? 46000 : 24800;
   for(let i=0;i<count;i++){
     const v=Math.floor(92+random()*76);
     ctx.fillStyle='rgb('+v+','+v+','+v+')';
-    const size=kind==='asphalt'?.5+random()*2.3:.7+random()*3;
-    ctx.fillRect(random()*512,random()*512,size,size);
+    const size=kind==='asphalt'?.8+random()*3.2:1+random()*4;
+    ctx.fillRect(random()*1024,random()*1024,size,size);
   }
   if(kind==='asphalt'){
     ctx.strokeStyle='#555555';ctx.globalAlpha=.45;ctx.lineWidth=1;
-    for(let i=0;i<12;i++){let x=random()*512,y=random()*512;ctx.beginPath();ctx.moveTo(x,y);for(let j=0;j<3;j++){x+=(random()-.5)*22;y+=(random()-.5)*22;ctx.lineTo(x,y);}ctx.stroke();}
+    for(let i=0;i<12;i++){let x=random()*1024,y=random()*1024;ctx.beginPath();ctx.moveTo(x,y);for(let j=0;j<3;j++){x+=(random()-.5)*22;y+=(random()-.5)*22;ctx.lineTo(x,y);}ctx.stroke();}
   }
   ctx.globalAlpha=1;
   const texture=new THREE.CanvasTexture(canvas);
