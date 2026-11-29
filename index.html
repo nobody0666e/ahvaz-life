@@ -44,12 +44,13 @@ import { CameraController, getCameraRelativeMovement } from "./src/core/camera-c
 import { createUrbanDetails } from "./src/world/urban-details.js";
 import { loadCommunityVehicleModels } from "./src/world/community-vehicle-assets.js";
 import { loadCommunityEnvironmentAssets } from "./src/world/community-environment-assets.js";
+import { loadAhvazOsmWorld } from "./src/world/ahvaz-osm-world.js";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js";
 window.THREE = THREE;
 (()=>{'use strict';
 const $=s=>document.querySelector(s),fmt=n=>Math.round(n).toLocaleString('fa-IR');
 const saveSystem=createSaveSystem();
-let state=saveSystem.load();
+let state=saveSystem.load();let osmMapStatus='در انتظار دریافت داده‌های نقشه';
 const qualityNames=GRAPHICS_QUALITY_LEVELS;
 const say=t=>$('#notice').textContent=t;
 function update(){ $('#money').textContent=fmt(state.money);$('#energy').textContent=fmt(state.energy)+'٪';$('#time').textContent=String(state.hour).padStart(2,'0')+':'+String(state.minute).padStart(2,'0');$('#coords').textContent=Math.round(state.x)+', '+Math.round(state.z);$('#district').textContent=Math.abs(state.x)>65?'حاشیه کارون':Math.abs(state.z)>65?'محله مسکونی':'کیانپارس'}
@@ -59,7 +60,7 @@ if(a==='work'){if(state.energy<20)say('انرژی‌ات کم است. اول ا�
 if(a==='market'){if(state.money<25000)say('پولت برای خرید کافی نیست.');else{state.money-=25000;state.food++;state.energy=Math.min(100,state.energy+12);say('خرید انجام شد؛ خوراکی به کیف اضافه شد و انرژی کمی برگشت.');}}
 if(a==='house'){if(!state.home){popup('مشاور املاک','برای خرید خانه در کیانپارس به ۸۵٬۰۰۰٬۰۰۰ تومان نیاز داری. هنوز خانه‌ای به نامت نیست.')}else{state.energy=100;state.hour=(state.hour+7)%24;say('در خانه استراحت کردی؛ انرژی کامل شد.')} }
 if(a==='phone')popup('گوشی همراه','شماره: ۰۹۱۲-۰۰۰-۰۰۰۰\nاپراتور: همراه اول (نمونه)\nاعتبار: ۲۰٬۰۰۰ تومان\nپیام‌ها: فعلاً پیامی نداری.\nاین بخش در نسخه‌های بعدی به شبکه اجتماعی و تماس گسترش می‌یابد.');
-if(a==='map')popup('نقشه بازی','محدوده فعلی: '+$('#district').textContent+'\nمختصات: '+Math.round(state.x)+', '+Math.round(state.z)+'\nراهنما: رودخانه کارون در سمت شرقی نقشه قرار دارد.\nتوجه: محیط فعلی شهرسازی سه‌بعدی رویه‌ای است و هنوز نقشه دقیق OSM اهواز وارد نشده.');
+if(a==='map')popup('نقشه واقعی اهواز','محدوده: بخش مرکزی اهواز، حدود ۵۸۰ در ۵۸۰ متر\nمبدأ جغرافیایی: 48.6900°E, 31.3300°N\nموقعیت بازیکن: '+Math.round(state.x)+', '+Math.round(state.z)+' متر\nوضعیت: '+osmMapStatus+'\nداده‌ها: © OpenStreetMap contributors · ODbL 1.0');
 if(a==='people')popup('شهروندان شهر','شهروندان پایه فعال‌اند. مدل‌های سه‌بعدی اضافه از کاتالوگ CC0 بارگذاری می‌شوند و حرکت ساده دارند. حافظه بلندمدت و گفت‌وگوی هوشمند هنوز در حال توسعه است.');
 if(a==='vehicle'){state.inCar=!state.inCar;say(state.inCar?'سوار خودرو شدی؛ سرعت حرکت بیشتر شد.':'از خودرو پیاده شدی.')}
 if(a==='save'){saveGame();say('بازی روی همین مرورگر ذخیره شد.')}if(a==='camera'){state.cameraMode=state.cameraMode==='third'?'first':'third';say(state.cameraMode==='first'?'دوربین اول‌شخص فعال شد.':'دوربین سوم‌شخص فعال شد.');syncTools()}if(a==='quality'){state.quality=qualityNames[(qualityNames.indexOf(state.quality)+1)%qualityNames.length];applyQuality();say('کیفیت گرافیک روی '+state.quality+' قرار گرفت.');saveGame()}if(a==='fullscreen'){if(!document.fullscreenElement){document.documentElement.requestFullscreen?.().catch(()=>say('مرورگر اجازه تمام‌صفحه نداد.'))}else{document.exitFullscreen?.()}}update()}
@@ -81,10 +82,12 @@ const mats={asphalt:mat(0x343b40),sidewalk:mat(0xb9ae9a),sand:mat(0xc5b18d),wate
 function box(w,h,d,x,y,z,m,shadow=true){let o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y+h/2,z);o.castShadow=shadow;o.receiveShadow=true;scene.add(o);return o}
 const floor=new T.Mesh(new T.PlaneGeometry(600,600),mats.sand);floor.rotation.x=-Math.PI/2;floor.position.y=-.12;floor.receiveShadow=true;scene.add(floor);
 // Urban grid, broad avenues and sidewalks
-for(let z=-180;z<=180;z+=40){box(600,.16,12,0,0,z,mats.asphalt,false);box(600,.22,2,0,.03,z-7,mats.sidewalk,false);box(600,.22,2,0,.03,z+7,mats.sidewalk,false)}
-for(let x=-180;x<=180;x+=40){box(12,.16,600,x,0,0,mats.asphalt,false);box(2,.22,600,x-7,.03,0,mats.sidewalk,false);box(2,.22,600,x+7,.03,0,mats.sidewalk,false)}
+const proceduralRoads=[];
+for(let z=-180;z<=180;z+=40){proceduralRoads.push(box(600,.16,12,0,0,z,mats.asphalt,false));proceduralRoads.push(box(600,.22,2,0,.03,z-7,mats.sidewalk,false));proceduralRoads.push(box(600,.22,2,0,.03,z+7,mats.sidewalk,false))}
+for(let x=-180;x<=180;x+=40){proceduralRoads.push(box(12,.16,600,x,0,0,mats.asphalt,false));proceduralRoads.push(box(2,.22,600,x-7,.03,0,mats.sidewalk,false));proceduralRoads.push(box(2,.22,600,x+7,.03,0,mats.sidewalk,false))}
 // River and bridges
-const river=new T.Mesh(new T.PlaneGeometry(56,540),mats.water);river.rotation.x=-Math.PI/2;river.position.set(145,.015,0);scene.add(river);
+const river=new T.Mesh(new T.PlaneGeometry(56,540),mats.water);river.rotation.x=-Math.PI/2;river.position.set(145,.015,0);scene.add(river);const proceduralRiver=river;
+const proceduralBridges=[];for(let z=-120;z<=120;z+=80){proceduralBridges.push(box(78,.65,13,145,.04,z,mat(0x777d7a)));for(let x=112;x<=178;x+=8)proceduralBridges.push(box(.45,1.15,.45,x,.65,z-6,mat(0xd5c8ae),false))}
 for(let z=-120;z<=120;z+=80){box(78,.65,13,145,.04,z,mat(0x777d7a));for(let x=112;x<=178;x+=8)box(.45,1.15,.45,x,.65,z-6,mat(0xd5c8ae),false)}
 // Building blocks with roof details and window grids
 const facades=[0xc9bca6,0xb7b0a2,0xa9b8b8,0xd1c4ad,0x9dacae].map(c=>mat(c));
@@ -97,7 +100,7 @@ for(let yy=3;yy<h-1;yy+=3.2){for(let xx=-w/2+1;xx<w/2-0.7;xx+=2.2){let win=new T
 function tree(x,z){box(.7,3,.7,x,0,z,mats.trunk,false);let crown=new T.Mesh(new T.SphereGeometry(2.2,9,7),mats.leaf);crown.position.set(x,4,z);crown.castShadow=true;scene.add(crown)}
 for(let i=0;i<42;i++){let x=-115+Math.random()*210,z=-145+Math.random()*290;if(Math.abs(x%40)<9||Math.abs(z%40)<9)continue;tree(x,z)}
 // Street lights
-for(let z=-160;z<=160;z+=40)for(let x=-160;x<=160;x+=40){box(.22,5,.22,x+9,0,z+9,mat(0x555b5e),false);let lamp=new T.Mesh(new T.SphereGeometry(.38,8,6),mat(0xffe6a3,0.3));lamp.position.set(x+9,5,z+9);scene.add(lamp)}
+const proceduralStreetLights=[];for(let z=-160;z<=160;z+=40)for(let x=-160;x<=160;x+=40){proceduralStreetLights.push(box(.22,5,.22,x+9,0,z+9,mat(0x555b5e),false));let lamp=new T.Mesh(new T.SphereGeometry(.38,8,6),mat(0xffe6a3,0.3));lamp.position.set(x+9,5,z+9);scene.add(lamp);proceduralStreetLights.push(lamp)}
 // Additional city-scale detail pass: crossings, palms, bus stops, shops and street furniture.
 createUrbanDetails(T,scene,mats,box,mat);
 // Player avatar
@@ -108,13 +111,14 @@ makeCar(-24,17,0x9e3430);makeCar(24,-22,0x263e58,Math.PI/2);makeCar(65,40,0xb8b8
 loadCommunityVehicleModels({THREE:T,scene,cars,GLTFLoader}).then(results=>{const count=results.filter(r=>r.loaded).length;if(count)say(count+" مدل خودروی سه‌بعدی از کتابخانه CC0 بارگذاری شد.");}).catch(()=>say("مدل‌های آنلاین در دسترس نبودند؛ خودروهای جایگزین فعال‌اند."));
 let activeCar=0;
 let environmentAssets={update(){}};
-loadCommunityEnvironmentAssets({THREE:T,scene,GLTFLoader,onProgress:result=>{if(result.loaded){if(result.group==='buildings')proceduralBuildings.forEach(mesh=>mesh.visible=false);say('مدل‌های محیطی '+result.group+' بارگذاری شدند.');}}}).then(result=>{environmentAssets=result;say('مدل‌های محیطی سه‌بعدی: '+result.loaded+' نمونه اضافه شد.');}).catch(()=>say('مدل‌های محیطی آنلاین در دسترس نبودند؛ محیط پایه فعال است.'));
+loadCommunityEnvironmentAssets({THREE:T,scene,GLTFLoader,onProgress:result=>{if(result.loaded)say('جزئیات محیطی '+result.group+' بارگذاری شدند.');}}).then(result=>{environmentAssets=result;say('جزئیات محیطی سه‌بعدی: '+result.loaded+' نمونه اضافه شد.');}).catch(()=>say('جزئیات محیطی آنلاین در دسترس نبودند؛ محیط پایه فعال است.'));
+loadAhvazOsmWorld({THREE:T,scene,onProgress:info=>{if(info.status==='loading'){osmMapStatus='در حال دریافت داده‌های زنده OpenStreetMap';say('در حال بارگذاری نقشه واقعی اهواز...');}}}).then(result=>{if(!result.ok){osmMapStatus='داده زنده در دسترس نبود؛ محیط جایگزین فعال است';say('اتصال به داده نقشه برقرار نشد؛ محیط جایگزین حفظ شد.');return;}if(result.roads>0){proceduralRoads.forEach(mesh=>mesh.visible=false);proceduralBridges.forEach(mesh=>mesh.visible=false);proceduralStreetLights.forEach(mesh=>mesh.visible=false);}if(result.buildings>0){proceduralBuildings.forEach(mesh=>mesh.visible=false);scene.traverse(node=>{if(node.name.startsWith('AHVAZ_CC0_buildings_'))node.visible=false;});}if((result.waterways>0||result.waterAreas>0)&&proceduralRiver)proceduralRiver.visible=false;osmMapStatus='نقشه OSM فعال: '+result.roads+' راه، '+result.buildings+' ساختمان، '+result.parks+' فضای سبز';say(osmMapStatus+' بارگذاری شد.');}).catch(()=>{osmMapStatus='داده زنده در دسترس نبود؛ محیط جایگزین فعال است';say('نقشه زنده بارگذاری نشد؛ محیط جایگزین حفظ شد.');});
 // NPC citizens
 const npcs=[];for(let i=0;i<24;i++){let p=new T.Group(),c=mat([0x8c4f3d,0x385d70,0x65744c,0x80648c][i%4]);let b=new T.Mesh(new T.CapsuleGeometry(.34,.75,3,7),c);b.position.y=.85;p.add(b);p.position.set((Math.random()-.5)*230,0,(Math.random()-.5)*250);scene.add(p);npcs.push({p,a:Math.random()*6.28,s:.25+Math.random()*.55,origin:p.position.clone()})}
 let yaw=0,drag=false,lastX=0;renderer.domElement.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX});addEventListener('pointerup',()=>drag=false);addEventListener('pointermove',e=>{if(drag){yaw-=(e.clientX-lastX)*.004;lastX=e.clientX}});
 const timer=new T.Clock();let elapsed=0,acc=0;
 applyQuality();syncTools();let autosave=0;
-function frame(){requestAnimationFrame(frame);let dt=Math.min(timer.getDelta(),.04);elapsed+=dt;acc+=dt;let f=Math.max(-1,Math.min(1,(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)+touch.y)),s=Math.max(-1,Math.min(1,(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touch.x));let speed=state.inCar?19:8;const movement=getCameraRelativeMovement(f,s,yaw);let dx=movement.x*speed*dt,dz=movement.z*speed*dt;player.position.x=T.MathUtils.clamp(player.position.x+dx,-210,210);player.position.z=T.MathUtils.clamp(player.position.z+dz,-245,245);state.x=player.position.x;state.z=player.position.z;if(f||s){player.rotation.y=Math.atan2(dx,dz);if(!state.inCar)state.energy=Math.max(0,state.energy-dt*.012)}if(state.inCar){const car=cars[activeCar];car.g.position.set(player.position.x,0,player.position.z);car.g.rotation.y=player.rotation.y;if(car.visual){car.visual.position.set(player.position.x,0,player.position.z);car.visual.rotation.y=player.rotation.y}}npcs.forEach(n=>{n.p.position.x=n.origin.x+Math.sin(elapsed*n.s+n.a)*4;n.p.position.z=n.origin.z+Math.cos(elapsed*n.s+n.a)*4});environmentAssets.update(elapsed);cameraController.setMode(state.cameraMode);cameraController.update(yaw);if(acc>1){acc=0;state.minute+=2;if(state.minute>=60){state.minute=0;state.hour=(state.hour+1)%24}let night=state.hour<6||state.hour>=19;sun.intensity=night?.22:2.4;scene.background.set(night?0x17263b:0x9db8c3);scene.fog.color.copy(scene.background);update()}if((autosave+=dt)>30){autosave=0;saveGame()}renderer.render(scene,camera)}
+function frame(){requestAnimationFrame(frame);let dt=Math.min(timer.getDelta(),.04);elapsed+=dt;acc+=dt;let f=Math.max(-1,Math.min(1,(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)+touch.y)),s=Math.max(-1,Math.min(1,(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touch.x));let speed=state.inCar?19:8;const movement=getCameraRelativeMovement(f,s,yaw);let dx=movement.x*speed*dt,dz=movement.z*speed*dt;player.position.x=T.MathUtils.clamp(player.position.x+dx,-280,280);player.position.z=T.MathUtils.clamp(player.position.z+dz,-280,280);state.x=player.position.x;state.z=player.position.z;if(f||s){player.rotation.y=Math.atan2(dx,dz);if(!state.inCar)state.energy=Math.max(0,state.energy-dt*.012)}if(state.inCar){const car=cars[activeCar];car.g.position.set(player.position.x,0,player.position.z);car.g.rotation.y=player.rotation.y;if(car.visual){car.visual.position.set(player.position.x,0,player.position.z);car.visual.rotation.y=player.rotation.y}}npcs.forEach(n=>{n.p.position.x=n.origin.x+Math.sin(elapsed*n.s+n.a)*4;n.p.position.z=n.origin.z+Math.cos(elapsed*n.s+n.a)*4});environmentAssets.update(elapsed);cameraController.setMode(state.cameraMode);cameraController.update(yaw);if(acc>1){acc=0;state.minute+=2;if(state.minute>=60){state.minute=0;state.hour=(state.hour+1)%24}let night=state.hour<6||state.hour>=19;sun.intensity=night?.22:2.4;scene.background.set(night?0x17263b:0x9db8c3);scene.fog.color.copy(scene.background);update()}if((autosave+=dt)>30){autosave=0;saveGame()}renderer.render(scene,camera)}
 frame();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);applyQuality()});
 })();
 </script></body></html>
