@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createSaveSystem } from '../src/core/save-system.js';
+import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-settings.js';
+import { CameraController } from '../src/core/camera-controller.js';
+
+function fakeStorage(initial = {}) {
+  const values = new Map(Object.entries(initial));
+  return {
+    getItem: key => values.has(key) ? values.get(key) : null,
+    setItem: (key, value) => values.set(key, value),
+    values
+  };
+}
+
+test('save system migrates v2 saves and clamps invalid player values', () => {
+  const storage = fakeStorage({
+    'ahvaz-life-save-v2': JSON.stringify({ x: '12', z: -4, money: -50, energy: 140 })
+  });
+  const save = createSaveSystem(storage);
+  const state = save.load();
+  assert.equal(state.x, 12);
+  assert.equal(state.z, -4);
+  assert.equal(state.money, 0);
+  assert.equal(state.energy, 100);
+  assert.equal(state.saveVersion, 3);
+});
+
+test('save system writes a versioned snapshot and reloads it', () => {
+  const storage = fakeStorage();
+  const save = createSaveSystem(storage);
+  const result = save.save({ x: 8, money: 1250 });
+  assert.equal(result.ok, true);
+  const restored = save.load();
+  assert.equal(restored.x, 8);
+  assert.equal(restored.money, 1250);
+  assert.equal(restored.saveVersion, 3);
+});
+
+test('graphics presets configure pixel ratio, shadows and draw distance', () => {
+  const calls = {};
+  const renderer = {
+    shadowMap: {},
+    setPixelRatio: value => { calls.pixel = value; },
+    setSize: (w, h) => { calls.size = [w, h]; }
+  };
+  const sun = { shadow: { mapSize: { set: (w, h) => { calls.shadowMap = [w, h]; } } } };
+  const scene = { fog: {} };
+  const profile = applyGraphicsPreset({
+    renderer, sun, scene, preset: 'Ultra', pixelRatio: 2,
+  });
+  assert.equal(calls.pixel, 1.8);
+  assert.equal(renderer.shadowMap.enabled, true);
+  assert.equal(sun.castShadow, true);
+  assert.deepEqual(calls.shadowMap, [4096, 4096]);
+  assert.equal(scene.fog.far, 420);
+  assert.equal(profile, GRAPHICS_PROFILES.Ultra);
+});
+
+test('camera controller switches between first and third person', () => {
+  const vector = (x = 0, y = 0, z = 0) => ({
+    x, y, z,
+    set(a, b, c) { this.x = a; this.y = b; this.z = c; return this; },
+    clone() { return vector(this.x, this.y, this.z); },
+    lerp(target) { this.x = target.x; this.y = target.y; this.z = target.z; return this; }
+  });
+  const camera = { position: vector(), lookAt(...args) { this.look = args; } };
+  const player = { position: vector(4, 0, 7), visible: true };
+  const controller = new CameraController(camera, player);
+  controller.setMode('first');
+  controller.update(0);
+  assert.equal(player.visible, false);
+  assert.equal(camera.position.y, 1.72);
+  controller.setMode('third');
+  controller.update(0);
+  assert.equal(player.visible, true);
+  assert.equal(camera.position.y, 8);
+});
