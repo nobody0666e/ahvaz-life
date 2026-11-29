@@ -35,8 +35,9 @@ html,body,#game{width:100%;height:100%;height:100dvh}
 <div class="glass help">حرکت: جوی‌استیک در موبایل · WASD در کامپیوتر · چرخش دوربین: کشیدن صفحه</div><div class="tools"><button data-act="fullscreen">⛶ تمام‌صفحه</button><button data-act="camera">🎥 سوم‌شخص</button><button data-act="quality">کیفیت: <span id="qualityLabel" class="quality">High</span></button></div>
 <a class="download" href="https://github.com/nobody0666e/ahvaz-life/archive/refs/heads/main.zip" aria-label="دانلود فایل فشرده بازی AHVAZ LIFE">⬇️ دانلود بازی (ZIP)</a>
 <div class="modal" id="modal"><div class="glass"><b id="mtitle">AHVAZ LIFE</b><p id="mbody"></p><button data-act="close">بستن</button></div></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.1/three.min.js"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js"}}</script>
 <script type="module">
+import * as THREE from "three";
 import { createSaveSystem } from "./src/core/save-system.js";
 import { GRAPHICS_QUALITY_LEVELS, applyGraphicsPreset } from "./src/core/graphics-settings.js";
 import { CameraController, getCameraRelativeMovement } from "./src/core/camera-controller.js";
