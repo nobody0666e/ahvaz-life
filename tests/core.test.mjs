@@ -13,6 +13,7 @@ import { AHVAZ_OSM_CONFIG, buildOverpassQuery, buildRoadNetwork, isBlockedByFoot
 import { reportOffense, payFine, requestCourtReview, resolveCourtCase, getLawSummary } from '../src/systems/law-system.js';
 import { createNpcSocialSimulation } from '../src/systems/npc-social.js';
 import { findRoadRoute } from '../src/systems/citizen-ai.js';
+import { GEMMA_NPC_MODEL, buildNpcMessages, buildNpcSystemPrompt } from '../src/systems/gemma-npc.js';
 import { AHVAZ_GENERATED_STREET_ASSET, normalizeGeneratedAsset } from '../src/world/generated-ahvaz-street.js';
 
 function fakeStorage(initial = {}) {
@@ -175,10 +176,18 @@ test('browser entry point does not add randomly positioned environment buildings
   assert.ok(html.includes('materials:mats'));
   assert.ok(html.includes('materials:mats,cars,render:{roads:false,buildings:false},onProgress:'));
   assert.ok(!html.includes('createSpawnLandmark();'));
-  assert.ok(!html.includes('loadCommunityEnvironmentAssets({'));
+  assert.ok(html.includes('loadCommunityEnvironmentAssets({'));
+  assert.ok(html.includes("groups:['palms','street-props']"));
+  assert.ok(html.includes('isPlacementSafe:({x,z,group})=>!isBlockedByFootprints'));
+  assert.ok(!html.includes("groups:['palms','pedestrians','street-props']"));
   assert.ok(html.includes('loadAhvazOsmWorld({THREE:T,scene,materials:mats,cars,render:{roads:false,buildings:false},onProgress:'));
 });
 
+test('environment assets support collision-safe placement and selected groups', () => {
+  const source=readFileSync(new URL('../src/world/community-environment-assets.js',import.meta.url),'utf8');
+  assert.ok(source.includes('groups = ENVIRONMENT_SEARCHES.map'));assert.ok(source.includes('isPlacementSafe = () => true'));
+  assert.ok(source.includes('if (!isPlacementSafe({ x: px, z: pz, group, index }))'));assert.ok(source.includes('skipped'));
+});
 test('3DAssets API envelope is unwrapped before reading published GLB URLs', () => {
   const cdn = 'https://cdn.3dassets.dev/assets/12345/v1/model.glb';
   assert.deepEqual(recordsFrom({ data: [{ slug: 'palm-tree' }] }), [{ slug: 'palm-tree' }]);
@@ -422,6 +431,28 @@ test('player and vehicle collision checks use mapped building footprints and all
 });
 
 
+test('Gemma 3 1B NPC prompts preserve Ahvaz citizen identity and Persian dialogue', () => {
+  assert.equal(GEMMA_NPC_MODEL.id,'onnx-community/gemma-3-1b-it-ONNX');
+  assert.equal(GEMMA_NPC_MODEL.dtype,'q4');
+  assert.ok(GEMMA_NPC_MODEL.approximateDownloadBytes>800*1024*1024);
+  const npc={id:'npc-arman',name:'آرمان',role:'راننده تاکسی',home:'کیانپارس'};
+  const prompt=buildNpcSystemPrompt(npc,{time:'09:30',district:'گلستان',relationship:20},[{note:'بازیکن قبلاً درباره ترافیک پرسید.'}]);
+  assert.match(prompt,/آرمان/);assert.match(prompt,/راننده تاکسی/);assert.match(prompt,/فارسی/);assert.match(prompt,/ترافیک/);
+  const messages=buildNpcMessages(npc,[{role:'user',content:'سلام'}],'امروز کجا کار می‌کنی؟',{time:'09:30'},[]);
+  assert.equal(messages.at(-2).content,'سلام');assert.equal(messages.at(-1).role,'user');assert.match(messages[0].content,/اهواز/);
+});
+test('Gemma NPC chat is wired to the live people menu and stays in a worker', () => {
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  const worker=readFileSync(new URL('../src/systems/gemma-npc-worker.js',import.meta.url),'utf8');
+  assert.ok(html.includes('createGemmaNpcClient'));assert.ok(html.includes('دانلود و فعال‌سازی Gemma 3 1B'));assert.ok(html.includes('openNpcChat(a.slice(8))'));assert.ok(html.includes('npcChatHistory[id]'));
+  assert.ok(worker.includes('onnx-community/gemma-3-1b-it-ONNX'));assert.ok(worker.includes("device: 'webgpu'"));assert.ok(worker.includes("device: 'wasm'"));assert.ok(worker.includes('max_new_tokens: 112'));
+});
+test('Gemma NPC conversations persist independently for each named citizen', () => {
+  const storage=fakeStorage(),save=createSaveSystem(storage);
+  const state=createLifeState({npcChatHistory:{'npc-arman':[{role:'user',content:'سلام'},{role:'assistant',content:'سلام، خوبی؟'}]}});
+  save.save(state);const restored=save.load();
+  assert.equal(restored.npcChatHistory['npc-arman'].length,2);assert.equal(restored.npcChatHistory['npc-arman'][1].role,'assistant');
+});
 test('NPC conversations build persistent memories, relationships and mood', () => {
   const makeCitizen = (id, x) => ({
     id, p: { position: { x, z: 0 } }, rand: () => 0.8

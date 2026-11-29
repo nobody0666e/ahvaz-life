@@ -8,7 +8,7 @@ export const DEFAULT_STATE = Object.freeze({
   phone: Object.freeze({ number: '0912-000-0000', carrier: 'ایرانسل (شماره نمایشی)', credit: 20000, dataGb: 5, dataExpiryDay: 30 }),
   job: Object.freeze({ title: 'فروشنده فروشگاه', level: 1, xp: 0 }),
   vehicle: Object.freeze({ owned: false, model: 'خودروی شهری', fuel: 100 }),
-  relationships: Object.freeze({}), npcMemory: Object.freeze({}),
+  relationships: Object.freeze({}), npcMemory: Object.freeze({}), npcChatHistory: Object.freeze({}),
   socialPosts: Object.freeze([]), eventHistory: Object.freeze([]),
   cityDay: 1, activeEvent: null, investedCapital: 0, cityFine: 0,
   lastSimulatedAt: 0,
@@ -30,6 +30,7 @@ export function createSaveSystem(storage = null) {
       state.vehicle = { ...DEFAULT_STATE.vehicle, ...(saved.vehicle || {}) };
       state.relationships = { ...(saved.relationships || {}) };
       state.npcMemory = { ...(saved.npcMemory || {}) };
+      state.npcChatHistory = Object.fromEntries(Object.entries(saved.npcChatHistory || {}).map(([id, messages]) => [id, Array.isArray(messages) ? messages.filter(message => ['user','assistant'].includes(message?.role)).slice(-12) : []]));
       state.socialPosts = Array.isArray(saved.socialPosts) ? saved.socialPosts.slice(-30) : [];
       state.eventHistory = Array.isArray(saved.eventHistory) ? saved.eventHistory.slice(-20) : [];
       state.x = Number.isFinite(Number(state.x)) ? Number(state.x) : 0;

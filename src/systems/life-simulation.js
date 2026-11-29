@@ -64,6 +64,7 @@ export function createLifeState(input = {}, now = Date.now()) {
   state.vehicle.fuel = Math.max(0, Math.min(100, Number(state.vehicle.fuel) || 0));
   state.relationships = { ...(state.relationships || {}) };
   state.npcMemory = { ...(state.npcMemory || {}) };
+  state.npcChatHistory = Object.fromEntries(Object.entries(state.npcChatHistory || {}).map(([id, messages]) => [id, Array.isArray(messages) ? messages.filter(message => ['user','assistant'].includes(message?.role)).slice(-12) : []]));
   state.socialPosts = Array.isArray(state.socialPosts) ? state.socialPosts.slice(-30) : [];
   state.eventHistory = Array.isArray(state.eventHistory) ? state.eventHistory.slice(-20) : [];
   const savedHour = Number(state.hour), savedMinute = Number(state.minute);

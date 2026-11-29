@@ -75,13 +75,13 @@ function seededOffset(index, spread) {
   return ((index * 37) % (spread * 2 + 1)) - spread;
 }
 
-export async function loadCommunityEnvironmentAssets({ THREE, scene, GLTFLoader, origin = { x: 0, z: 0 }, onProgress = () => {} }) {
+export async function loadCommunityEnvironmentAssets({ THREE, scene, GLTFLoader, origin = { x: 0, z: 0 }, groups = ENVIRONMENT_SEARCHES.map(group => group.id), isPlacementSafe = () => true, onProgress = () => {} }) {
   if (!THREE || !scene || typeof GLTFLoader !== 'function') return { loaded: 0, update() {} };
   const loader = new GLTFLoader();
   const movingPedestrians = [];
   let loaded = 0;
 
-  for (const group of ENVIRONMENT_SEARCHES) {
+  for (const group of ENVIRONMENT_SEARCHES.filter(item => groups.includes(item.id))) {
     let assets = [];
     try { assets = await discover(group.query); }
     catch (error) {
@@ -109,23 +109,27 @@ export async function loadCommunityEnvironmentAssets({ THREE, scene, GLTFLoader,
       continue;
     }
 
+    let placed = 0, skipped = 0;
     group.placements.forEach(([x,z], index) => {
+      const px = origin.x + x + seededOffset(index, group.id === 'buildings' ? 3 : 1);
+      const pz = origin.z + z + seededOffset(index + 11, group.id === 'buildings' ? 3 : 1);
+      if (!isPlacementSafe({ x: px, z: pz, group, index })) { skipped++; return; }
       const source = models[index % models.length];
       const model = source.clone(true);
-      model.position.x = origin.x + x + seededOffset(index, group.id === 'buildings' ? 3 : 1);
-      model.position.z = origin.z + z + seededOffset(index + 11, group.id === 'buildings' ? 3 : 1);
+      model.position.x = px;
+      model.position.z = pz;
       if (group.id === 'buildings') {
         model.rotation.y = (index % 4) * Math.PI / 2;
       } else {
         model.rotation.y = ((index * 73) % 360) * Math.PI / 180;
       }
       scene.add(model);
-      loaded++;
+      loaded++; placed++;
       if (group.id === 'pedestrians') {
         movingPedestrians.push({ model, x: model.position.x, z: model.position.z, phase: index * 0.83, speed: 0.45 + (index % 3) * 0.12 });
       }
     });
-    onProgress({ group: group.id, loaded: group.placements.length, models: models.length });
+    onProgress({ group: group.id, loaded: placed, skipped, models: models.length });
   }
 
   return {

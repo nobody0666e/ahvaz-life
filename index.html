@@ -35,6 +35,7 @@ html,body,#game{width:100%;height:100%;height:100dvh}
 .maplibregl-ctrl-group{border-radius:9px!important;overflow:hidden}
 @media(max-width:600px){.city-map-modal{padding:0}.city-map-shell{height:100%;border-radius:0}.city-map-head,.city-map-foot{padding:9px 11px;font-size:10px}#cityMap{min-height:220px}}
 .sprint{display:none;position:fixed;z-index:5;right:20px;bottom:76px;min-width:92px;height:52px;border:1px solid #ffffff75;border-radius:14px;background:#172b3deF;color:#fff;font:inherit;font-size:12px;font-weight:bold;box-shadow:0 5px 18px #0007;touch-action:none;user-select:none}.sprint.active{background:#a36b31;border-color:#ffe0a0;transform:scale(.97)}@media(max-width:849px){.sprint{display:grid;place-items:center}}@media(max-width:600px) and (orientation:portrait){.sprint{right:18px;bottom:70px;min-width:84px;height:48px;font-size:11px}}
+.npc-chat{display:none;flex-direction:column;gap:9px;margin-top:12px;text-align:right}.npc-chat-log{display:flex;flex-direction:column;gap:7px;max-height:230px;overflow:auto;padding:8px;border:1px solid #ffffff25;border-radius:12px;background:#071521a8}.npc-message{max-width:92%;padding:8px 10px;border-radius:11px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;line-height:1.65}.npc-message.user{align-self:flex-start;background:#315b78}.npc-message.assistant{align-self:flex-end;background:#24483e}.npc-chat textarea{width:100%;min-height:66px;resize:vertical;border:1px solid #ffffff40;border-radius:10px;padding:9px;background:#0c1d2b;color:#fff;font:inherit}.npc-chat button{font:inherit;padding:9px 12px;border:1px solid #ffffff35;border-radius:10px;background:#315b78;color:#fff}.npc-chat button:disabled,.npc-chat textarea:disabled{opacity:.5}.npc-chat-status{font-size:12px;color:#f3d79a;line-height:1.5}.npc-chat-links{font-size:11px;color:#c5d3dd}.npc-chat-links a{color:#a9d5ff}#npcChatLoad{background:#70572e}.npc-chat-actions{display:flex;gap:8px}.npc-chat-actions button{flex:1}
 </style></head><body>
 <div id="game"></div>
 <div class="hud"><div class="glass"><div class="brand">AHVAZ LIFE</div><div class="sub">شبیه‌ساز زندگی شهری · نسخه توسعه‌ای 1.1</div></div><div class="glass stats">💰 <b id="money">۵۰۰٬۰۰۰</b> تومان<br>⚡ <b id="energy">۱۰۰٪</b>　🕒 <b id="time">08:00</b><br>📅 روز <b id="day">۱</b></div></div>
@@ -45,7 +46,7 @@ html,body,#game{width:100%;height:100%;height:100dvh}
 <div class="joystick" id="joystick" aria-label="جوی‌استیک حرکت"><div class="stick" id="stick"></div><div class="joyhint">حرکت</div></div><button class="sprint" id="sprintButton" type="button" aria-label="دویدن">⇧ دویدن</button>
 <div class="glass help">حرکت: جوی‌استیک در موبایل · WASD در کامپیوتر · چرخش دوربین: کشیدن صفحه</div><div class="tools"><button data-act="fullscreen">⛶ تمام‌صفحه</button><button data-act="camera">🎥 سوم‌شخص</button><button data-act="quality">کیفیت: <span id="qualityLabel" class="quality">High</span></button></div>
 <a class="download" href="https://github.com/nobody0666e/ahvaz-life/archive/refs/heads/main.zip" aria-label="دانلود فایل فشرده بازی AHVAZ LIFE">⬇️ دانلود بازی (ZIP)</a>
-<div class="modal" id="modal"><div class="glass"><b id="mtitle">AHVAZ LIFE</b><p id="mbody"></p><div id="modalActions"></div><button data-act="close">بستن</button></div></div>
+<div class="modal" id="modal"><div class="glass"><b id="mtitle">AHVAZ LIFE</b><p id="mbody"></p><div id="modalActions"></div><div id="npcChatPanel" class="npc-chat" style="display:none"><div id="npcChatLog" class="npc-chat-log" aria-live="polite"></div><div id="npcChatStatus" class="npc-chat-status">برای فعال‌سازی گفت‌وگوی هوشمند، مدل را بارگذاری کن.</div><button id="npcChatLoad" type="button">دانلود و فعال‌سازی Gemma 3 1B · حدود ۸۶۰ مگابایت</button><textarea id="npcChatInput" maxlength="500" placeholder="با شهروند صحبت کن..." disabled></textarea><div class="npc-chat-actions"><button id="npcChatSend" type="button" disabled>ارسال پیام</button></div><div class="npc-chat-links">مدل روی دستگاه خودت اجرا می‌شود؛ پیام‌ها به سرور گفت‌وگو ارسال نمی‌شوند. <a href="https://huggingface.co/onnx-community/gemma-3-1b-it-ONNX" target="_blank" rel="noopener">صفحه مدل</a> · <a href="https://ai.google.dev/gemma/terms" target="_blank" rel="noopener">شرایط استفاده Gemma</a></div></div><button data-act="close">بستن</button></div></div>
 <div class="city-map-modal" id="cityMapModal" aria-hidden="true"><div class="city-map-shell"><div class="city-map-head"><b>🗺️ نقشهٔ سه‌بعدی اهواز</b><button data-act="closeMap" aria-label="بستن نقشه">✕ بستن</button></div><div id="cityMap"></div><div class="city-map-foot"><span>ساختمان‌های سه‌بعدی و خیابان‌های نقشهٔ واقعی</span><span>© OpenStreetMap contributors · OpenFreeMap</span></div></div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js"}}</script>
 <script type="module">
@@ -66,12 +67,29 @@ import { createRealisticCityMaterials } from "./src/world/realistic-city-materia
 import { loadGeneratedAhvazStreet } from "./src/world/generated-ahvaz-street.js";
 import { createHumanoid, Locomotion } from "https://esm.sh/anima3d@0.70.0?external=three";
 import { createCitizenAI } from "./src/systems/citizen-ai.js";
+import { createGemmaNpcClient } from "./src/systems/gemma-npc.js";
+import { loadCommunityEnvironmentAssets } from "./src/world/community-environment-assets.js";
 import { createTrafficSimulation } from "./src/systems/traffic-ai.js";
 import { getLawSummary, reportOffense, payFine, requestCourtReview, resolveCourtCase } from "./src/systems/law-system.js";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js";
 window.THREE = THREE;
 (()=>{'use strict';
 const $=s=>document.querySelector(s),fmt=n=>Math.round(n).toLocaleString('fa-IR');
+let activeChatNpc=null;
+const gemmaNpcClient=createGemmaNpcClient({onStatus:info=>{
+ const label=$('#npcChatStatus');
+ if(label){
+  if(info.status==='loading'){
+   const pct=Number.isFinite(info.progress)?' · '+Math.round(info.progress)+'٪':'';
+   label.textContent=(info.file?'دریافت '+info.file.split('/').pop():'در حال بارگذاری مدل Gemma 3 1B')+pct;
+  }else if(info.status==='fallback')label.textContent=info.message||'در حال تغییر به اجرای CPU…';
+  else if(info.status==='ready')label.textContent='Gemma 3 1B آماده است · '+(info.device==='webgpu'?'شتاب‌دهی GPU':'اجرای CPU، کندتر');
+  else if(info.status==='error')label.textContent='بارگذاری مدل ناموفق بود: '+(info.message||'خطای ناشناخته');
+ }
+ window.__AHVAZ_GEMMA_NPC__={status:info.status,model:'onnx-community/gemma-3-1b-it-ONNX',device:info.device||null};
+}});
+window.__AHVAZ_GEMMA_NPC__={status:'idle',model:'onnx-community/gemma-3-1b-it-ONNX'};
+
 const saveSystem=createSaveSystem();
 let state=createLifeState(saveSystem.load());simulateOfflineProgress(state);let osmMapStatus='در انتظار دریافت داده‌های نقشه';
 const qualityNames=GRAPHICS_QUALITY_LEVELS;
@@ -79,8 +97,76 @@ const say=t=>$('#notice').textContent=t;
 function update(){ $('#money').textContent=fmt(state.money);$('#energy').textContent=fmt(state.energy)+'٪';$('#time').textContent=String(state.hour).padStart(2,'0')+':'+String(state.minute).padStart(2,'0');$('#day').textContent=fmt(state.cityDay);$('#coords').textContent=Math.round(state.x)+', '+Math.round(state.z);$('#district').textContent=Math.abs(state.x)>65?'حاشیه کارون':Math.abs(state.z)>65?'محله مسکونی':'کیانپارس'}
 function nearestMappedPoi(){let best=null;for(const poi of cityPois){const distance=Math.hypot(poi.x-state.x,poi.z-state.z);if(!best||distance<best.distance)best={poi,distance}}return best}
 function mappedPoiTitle(poi){const tags=poi.tags||{};const named=tags['name:fa']||tags.name;if(named)return named;const value=tags.shop||tags.amenity||tags.office||tags.craft||tags.leisure||tags.tourism||tags.healthcare||'مکان شهری';const labels={supermarket:'سوپرمارکت',convenience:'فروشگاه محلی',bakery:'نانوایی',pharmacy:'داروخانه',restaurant:'رستوران',cafe:'کافه',fast_food:'فست‌فود',bank:'بانک',fuel:'جایگاه سوخت',school:'مدرسه',university:'دانشگاه',hospital:'بیمارستان',clinic:'درمانگاه',park:'پارک',hairdresser:'آرایشگاه',clothes:'فروشگاه پوشاک',books:'کتاب‌فروشی'};return labels[value]||'مکان شهری'}
-function popup(t,b,actions=[]){$('#mtitle').textContent=t;$('#mbody').textContent=b;const area=$('#modalActions');area.replaceChildren();actions.forEach(item=>{const button=document.createElement('button');button.textContent=item.label;button.addEventListener('click',()=>{$('#modal').classList.remove('show');action(item.action)});area.appendChild(button)});$('#modal').classList.add('show')}
+function popup(t,b,actions=[]){$('#mtitle').textContent=t;$('#mbody').textContent=b;$('#npcChatPanel').style.display='none';const area=$('#modalActions');area.replaceChildren();actions.forEach(item=>{const button=document.createElement('button');button.textContent=item.label;button.addEventListener('click',()=>{$('#modal').classList.remove('show');action(item.action)});area.appendChild(button)});$('#modal').classList.add('show')}
 let cityMapView=null;
+function renderNpcChat(){
+ const log=$('#npcChatLog');log.replaceChildren();
+ const history=state.npcChatHistory?.[activeChatNpc?.id]||[];
+ if(!history.length){const empty=document.createElement('div');empty.className='npc-chat-status';empty.textContent='گفت‌وگو را شروع کن؛ هر چیزی دوست داری از این شهروند بپرس.';log.appendChild(empty);}
+ for(const message of history){
+  const bubble=document.createElement('div');bubble.className='npc-message '+(message.role==='user'?'user':'assistant');bubble.textContent=message.content;log.appendChild(bubble);
+ }
+ log.scrollTop=log.scrollHeight;
+}
+function openNpcChat(npcId){
+ const npc=CITY_NPCS.find(person=>person.id===npcId);if(!npc){say('این شهروند پیدا نشد.');return}
+ activeChatNpc=npc;
+ if(!state.npcChatHistory)state.npcChatHistory={};
+ const result=interactWithNpc(state,npcId,Date.now());
+ popup('گفت‌وگو با '+npc.name,result.message,[]);
+ $('#npcChatPanel').style.display='flex';
+ $('#npcChatInput').disabled=gemmaNpcClient.status!=='ready';
+ $('#npcChatSend').disabled=gemmaNpcClient.status!=='ready';
+ $('#npcChatLoad').disabled=gemmaNpcClient.status==='loading'||gemmaNpcClient.status==='ready';
+ $('#npcChatLoad').textContent=gemmaNpcClient.status==='ready'?'مدل Gemma آماده است':'دانلود و فعال‌سازی Gemma 3 1B · حدود ۸۶۰ مگابایت';
+ if(gemmaNpcClient.status==='ready')$('#npcChatStatus').textContent='مدل آماده است؛ گفت‌وگوها روی دستگاه اجرا می‌شوند.';
+ else $('#npcChatStatus').textContent='بار اول حدود ۸۶۰ مگابایت مدل دریافت می‌شود. برای شروع، دکمهٔ فعال‌سازی را بزن.';
+ renderNpcChat();update();saveGame();
+}
+async function loadGemmaForNpc(){
+ const button=$('#npcChatLoad');button.disabled=true;button.textContent='در حال آماده‌سازی Gemma…';
+ try{
+  await gemmaNpcClient.load();
+  $('#npcChatInput').disabled=false;$('#npcChatSend').disabled=false;
+  $('#npcChatStatus').textContent='مدل آماده است؛ گفت‌وگوها به‌صورت محلی اجرا می‌شوند.';
+  button.textContent='Gemma 3 1B آماده است';
+ }catch(error){
+  $('#npcChatStatus').textContent='مدل بارگذاری نشد: '+(error?.message||error);
+  button.disabled=false;button.textContent='تلاش دوباره برای بارگذاری مدل';
+ }
+}
+async function sendNpcMessage(){
+ if(!activeChatNpc||gemmaNpcClient.status!=='ready')return;
+ const input=$('#npcChatInput'),message=input.value.trim().slice(0,500);if(!message)return;
+ const npc=activeChatNpc,id=npc.id;
+ if(!state.npcChatHistory)state.npcChatHistory={};
+ const history=state.npcChatHistory[id]||[];
+ history.push({role:'user',content:message,at:Date.now()});
+ state.npcChatHistory[id]=history.slice(-12);input.value='';
+ $('#npcChatInput').disabled=true;$('#npcChatSend').disabled=true;$('#npcChatStatus').textContent=npc.name+' دارد فکر می‌کند…';renderNpcChat();saveGame();
+ try{
+  const district=Math.abs(state.x)>65?'حاشیه کارون':Math.abs(state.z)>65?'محله مسکونی':'کیانپارس';
+  const memories=state.npcMemory?.[id]||[];
+  const reply=await gemmaNpcClient.chat({
+   npc,history:history.slice(0,-1),message,
+   world:{time:String(state.hour).padStart(2,'0')+':'+String(state.minute).padStart(2,'0'),district,relationship:state.relationships?.[id]||0},
+   memories
+  });
+  history.push({role:'assistant',content:reply,at:Date.now()});
+  state.npcChatHistory[id]=history.slice(-12);
+  state.relationships[id]=Math.min(100,(Number(state.relationships[id])||0)+1);
+  const notes=Array.isArray(state.npcMemory[id])?state.npcMemory[id]:[];
+  notes.push({at:Date.now(),note:'گفت‌وگو درباره: '+message.slice(0,90)});
+  state.npcMemory[id]=notes.slice(-5);
+  $('#npcChatStatus').textContent='گفت‌وگو با '+npc.name+' · رابطه: '+state.relationships[id]+'/100';
+ }catch(error){
+  history.push({role:'assistant',content:'الان نتونستم جواب بدم. چند لحظه بعد دوباره امتحان کن.',at:Date.now()});
+  state.npcChatHistory[id]=history.slice(-12);
+  $('#npcChatStatus').textContent='خطای گفت‌وگو: '+(error?.message||error);
+ }
+ $('#npcChatInput').disabled=false;$('#npcChatSend').disabled=false;renderNpcChat();saveGame();update();input.focus();
+}
+
 async function openCityMap(){
  const modal=$('#cityMapModal');modal.classList.add('show');modal.setAttribute('aria-hidden','false');
  if(cityMapView){cityMapView.resize();cityMapView.setPlayerPosition(state.x,state.z);return;}
@@ -97,7 +183,7 @@ if(typeof a==='string'&&a.startsWith('courtDismiss:')){const result=resolveCourt
 if(typeof a==='string'&&a.startsWith('courtUphold:')){const result=resolveCourtCase(state,a.slice(12),'upheld');say(result.message);update();return}
 if(typeof a==='string'&&a.startsWith('buyProperty:')){const result=purchaseProperty(state,a.slice(12));say(result.message);update();return}
 if(typeof a==='string'&&a.startsWith('investBusiness:')){const result=investInBusiness(state,a.slice(15));say(result.message);update();return}
-if(typeof a==='string'&&a.startsWith('meetNpc:')){const result=interactWithNpc(state,a.slice(8));popup('گفت‌وگو با شهروند',result.message);update();return}
+if(typeof a==='string'&&a.startsWith('meetNpc:')){openNpcChat(a.slice(8));return}
 if(a==='close'){$('#modal').classList.remove('show');return}
 if(a==='closeMap'){$('#cityMapModal').classList.remove('show');$('#cityMapModal').setAttribute('aria-hidden','true');return}
 if(a==='interact'){const nearest=nearestMappedPoi();if(!nearest||nearest.distance>8){say('برای تعامل، به یک مغازه یا مکان عمومی نزدیک‌تر شو.');return}const tags=nearest.poi.tags||{},title=mappedPoiTitle(nearest.poi);const actions=[];if(tags.amenity==='bank')actions.push({label:'بازکردن خدمات بانک',action:'bank'});if(tags.amenity==='fuel')actions.push({label:'سوخت‌گیری خودرو',action:'refuelVehicle'});if(tags.amenity==='school'||tags.amenity==='university')actions.push({label:'مطالعه و یادگیری',action:'study'});if(tags.leisure==='park')actions.push({label:'استراحت در پارک',action:'parkRest'});if(tags.shop||['restaurant','cafe','fast_food'].includes(tags.amenity)){actions.push({label:'خرید خوراکی',action:'market'});actions.push({label:'خرید آب',action:'buyMappedWater'})}if(!actions.length)actions.push({label:'خرید از فروشگاه',action:'market'});popup(title,'در فاصلهٔ '+nearest.distance.toFixed(1)+' متر از این مکان هستی.',actions)}
@@ -133,6 +219,10 @@ function saveGame(){state.lastSimulatedAt=Date.now();if(citizenAI)state.citizenW
 function syncTools(){const q=$('#qualityLabel');if(q)q.textContent=state.quality;document.querySelectorAll('[data-act="camera"]').forEach(b=>b.textContent='🎥 '+(state.cameraMode==='first'?'اول‌شخص':'سوم‌شخص'))}
 function applyQuality(){if(!window.renderer)return;applyGraphicsPreset({renderer,sun,scene,preset:state.quality});syncTools()}
 document.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',()=>action(b.dataset.act)));
+$('#npcChatLoad').addEventListener('click',loadGemmaForNpc);
+$('#npcChatSend').addEventListener('click',sendNpcMessage);
+$('#npcChatInput').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendNpcMessage();}});
+
 const keys={},touch={x:0,y:0};addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 const joy=$('#joystick'),knob=$('#stick');let joyPointer=null;function setJoy(e){const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,limit=r.width*.34;let dx=e.clientX-cx,dy=e.clientY-cy,len=Math.hypot(dx,dy);if(len>limit){dx=dx/len*limit;dy=dy/len*limit}touch.x=dx/limit;touch.y=-dy/limit;knob.style.transform=`translate(${dx}px,${dy}px)`}function resetJoy(){joyPointer=null;touch.x=0;touch.y=0;knob.style.transform='translate(0,0)'}joy.addEventListener('pointerdown',e=>{e.preventDefault();joyPointer=e.pointerId;joy.setPointerCapture(e.pointerId);setJoy(e)});joy.addEventListener('pointermove',e=>{if(e.pointerId===joyPointer){e.preventDefault();setJoy(e)}});joy.addEventListener('pointerup',e=>{if(e.pointerId===joyPointer)resetJoy()});joy.addEventListener('pointercancel',resetJoy);
 const sprintButton=$('#sprintButton');let touchSprint=false;
@@ -251,6 +341,24 @@ let trafficAI=null;
 let ahvazRoadStream=null;
 let ahvazBuildingStream=null;
 let ahvazPlaceStream=null;
+let environmentAssets=null,environmentAssetsStarted=false;
+function maybeLoadEnvironmentAssets(){
+ if(environmentAssetsStarted||!ahvazRoadStream||!ahvazBuildingStream)return;
+ environmentAssetsStarted=true;
+ window.__AHVAZ_ENVIRONMENT_ASSETS__={status:'loading'};
+ loadCommunityEnvironmentAssets({
+  THREE:T,scene,GLTFLoader,origin:{x:state.x,z:state.z},groups:['palms','street-props'],
+  isPlacementSafe:({x,z,group})=>!isBlockedByFootprints({x,z},cityBuildingFootprints,group.id==='palms'?2.6:2.0),
+  onProgress:info=>{window.__AHVAZ_ENVIRONMENT_ASSETS__={status:'loading',...info};}
+ }).then(result=>{
+  environmentAssets=result;
+  window.__AHVAZ_ENVIRONMENT_ASSETS__={status:'ready',loaded:result.loaded,groups:['palms','street-props']};
+ }).catch(error=>{
+  window.__AHVAZ_ENVIRONMENT_ASSETS__={status:'fallback',error:error?.message||'asset-load-failed'};
+  console.info('AHVAZ environment assets kept procedural fallback:',error);
+ });
+}
+
 function refreshCityPois(){
   const merged=new Map();
   for(const poi of [...offlineCityPois,...liveCityPois])if(poi&&poi.id!==undefined)merged.set(String(poi.id),poi);
@@ -273,6 +381,7 @@ createAhvazRoadStreaming({THREE:T,scene,materials:mats,visibleRadiusChunks:1,cac
   proceduralRoads.forEach(mesh=>mesh.visible=false);
   hideOverlappingLocalRoads();
   window.__AHVAZ_ROAD_NETWORK__={status:'ready',...stream.stats,centerChunk:stream.centerChunk};
+  maybeLoadEnvironmentAssets();
   say('شبکهٔ جاده‌های واقعی اهواز آماده شد؛ قطعه‌های نزدیک بازیکن بارگذاری می‌شوند.');
 }).catch(error=>{
   window.__AHVAZ_ROAD_NETWORK__={status:'unavailable',error:error?.message||'road-data-unavailable'};
@@ -287,6 +396,7 @@ createAhvazBuildingStreaming({THREE:T,scene,visibleRadiusChunks:1,cacheRadiusChu
   cityBuildingFootprints=ahvazBuildingStream.footprints;
   window.__AHVAZ_COLLISION_WORLD__={status:'ready',source:'offline-osm-building-chunks',footprints:cityBuildingFootprints.length};
   window.__AHVAZ_BUILDING_NETWORK__={status:'ready',...stream.stats,centerChunk:stream.centerChunk,collisionFootprints:cityBuildingFootprints.length};
+  maybeLoadEnvironmentAssets();
   say('ساختمان‌های ثبت‌شدهٔ اهواز بارگذاری شدند؛ محله‌ها به‌صورت قطعه‌ای نمایش داده می‌شوند.');
 }).catch(error=>{
   window.__AHVAZ_BUILDING_NETWORK__={status:'unavailable',error:error?.message||'building-data-unavailable'};
@@ -360,6 +470,7 @@ function frame(){
  dx=player.position.x-oldX;dz=player.position.z-oldZ;
  state.x=player.position.x;state.z=player.position.z;
  if(ahvazRoadStream)ahvazRoadStream.update(state.x,state.z);
+ if(environmentAssets)environmentAssets.update(elapsed);
  if(ahvazBuildingStream&&ahvazBuildingStream.update(state.x,state.z)){
   cityBuildingFootprints=ahvazBuildingStream.footprints;
   window.__AHVAZ_COLLISION_WORLD__={status:'ready',source:'offline-osm-building-chunks',footprints:cityBuildingFootprints.length};
