@@ -1,75 +1,91 @@
 <!doctype html>
-<html lang="fa" dir="rtl">
-<head>
+<html lang="fa" dir="rtl"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>AHVAZ LIFE | Open City</title>
+<meta name="theme-color" content="#101c29"><title>AHVAZ LIFE | شبیه‌ساز زندگی شهری</title>
 <style>
-*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#142332;color:#fff;font-family:Tahoma,Arial}#game{position:fixed;inset:0}#hud{position:fixed;top:10px;right:10px;left:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}.panel{background:#101b2be8;border:1px solid #ffffff30;border-radius:13px;padding:10px;backdrop-filter:blur(10px)}#info{position:fixed;right:10px;top:78px;width:175px;font-size:13px}#actions{position:fixed;left:10px;top:78px;display:grid;gap:6px;width:145px}button{background:#263c50;color:white;border:1px solid #ffffff45;border-radius:10px;padding:10px 7px;font:inherit;font-size:13px;cursor:pointer;touch-action:manipulation}button:active{background:#52728b;transform:scale(.97)}#hint{position:fixed;bottom:10px;right:10px;left:10px;text-align:center;font-size:11px}#msg{color:#f3cb82;margin-top:8px;font-size:12px;line-height:1.7}#touch{position:fixed;bottom:64px;left:12px;display:grid;grid-template-columns:repeat(3,44px);gap:5px}#touch button{height:42px;padding:0;font-size:18px;background:#172b3bdc}#touch .empty{visibility:hidden}#modal{position:fixed;inset:0;background:#0009;display:none;place-items:center;padding:20px}#modal.open{display:grid}#modal .panel{width:min(330px,100%);line-height:1.9}#modal button{width:100%;margin-top:8px}
-@media(min-width:800px){#touch{display:none}#actions{width:165px}button{font-size:14px}}
-</style></head>
-<body><div id="game"></div>
-<div id="hud"><div class="panel"><b style="color:#e7bd72">AHVAZ LIFE</b><div style="font-size:10px">OPEN CITY · WEB v0.9</div></div><div class="panel">پول: <b id="money">۵۰۰٬۰۰۰</b><br>انرژی: <b id="energy">۹۰٪</b> | <span id="clock">08:00</span></div></div>
-<div id="info" class="panel"><b>موقعیت</b><div id="zone">کیانپارس</div><div id="msg">به اهواز خوش آمدی!</div></div>
-<div id="actions">
-<button data-action="work">💼 کار روزانه</button><button data-action="shop">🛒 فروشگاه</button><button data-action="home">🏠 خانه</button><button data-action="phone">📱 گوشی</button><button data-action="map">🗺️ نقشه</button><button data-action="people">👥 شهروندان</button><button data-action="save">💾 ذخیره</button>
-</div>
-<div id="touch">
-<button class="empty"> </button><button data-move="up">▲</button><button class="empty"> </button>
-<button data-move="left">◀</button><button data-move="down">▼</button><button data-move="right">▶</button>
-</div>
-<div id="hint" class="panel">حرکت: WASD یا جهت‌ها | موبایل: دکمه‌های حرکت | چرخش دوربین: کشیدن صفحه</div>
-<div id="modal"><div class="panel"><b id="modalTitle">گوشی</b><div id="modalBody"></div><button data-action="close">بستن</button></div></div>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#182735;color:#fff;font-family:Tahoma,Arial}#game{position:fixed;inset:0}canvas{display:block}.hud{position:fixed;z-index:3;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}.glass{background:#101b2be8;border:1px solid #ffffff30;border-radius:13px;padding:9px 12px;backdrop-filter:blur(9px);box-shadow:0 5px 22px #0003}.brand{font-weight:bold;color:#f0c77e}.sub{font-size:10px;color:#c1d0d8;margin-top:3px}.stats{font-size:12px;line-height:1.9;text-align:right}.side{position:fixed;z-index:3;right:10px;top:83px;width:166px}.side button,.modal button{display:block;width:100%;margin-bottom:6px;border:1px solid #ffffff32;background:#172b3deF;color:white;border-radius:10px;padding:10px 8px;font:inherit;font-size:12px;text-align:right;cursor:pointer;touch-action:manipulation}.side button:active,.modal button:active{background:#47677d}.location{position:fixed;z-index:3;left:10px;top:83px;width:160px;font-size:12px;line-height:1.8}.notice{color:#f3cb82;font-size:11px;margin-top:5px;line-height:1.7}.help{position:fixed;z-index:3;bottom:9px;left:10px;right:10px;text-align:center;font-size:10px;color:#dbe5e8}.pad{position:fixed;z-index:4;bottom:55px;left:12px;display:grid;grid-template-columns:repeat(3,43px);gap:5px}.pad button{width:43px;height:42px;border:1px solid #ffffff45;border-radius:11px;background:#172b3de8;color:#fff;font-size:17px;touch-action:none}.pad .blank{visibility:hidden}.modal{position:fixed;z-index:8;inset:0;display:none;place-items:center;padding:20px;background:#0009}.modal.show{display:grid}.modal .glass{width:min(340px,100%);line-height:1.9}.modal p{white-space:pre-line;font-size:13px;color:#e5edf1}.modal button{text-align:center}.tag{display:inline-block;background:#29445a;border-radius:7px;padding:3px 7px;font-size:10px;margin:2px}
+@media(min-width:850px){.side{width:185px}.side button{font-size:13px}.pad{display:none}.location{width:185px}}
+</style></head><body>
+<div id="game"></div>
+<div class="hud"><div class="glass"><div class="brand">AHVAZ LIFE</div><div class="sub">شبیه‌ساز زندگی شهری · نسخه توسعه‌ای 0.9</div></div><div class="glass stats">💰 <b id="money">۵۰۰٬۰۰۰</b> تومان<br>⚡ <b id="energy">۱۰۰٪</b>　🕒 <b id="time">08:00</b></div></div>
+<div class="glass location"><b>📍 <span id="district">کیانپارس</span></b><div>مختصات: <span id="coords">0, 0</span></div><div class="notice" id="notice">شهر زنده است؛ آزادانه بگرد.</div></div>
+<nav class="side glass">
+<button data-act="work">💼 انجام کار روزانه</button><button data-act="market">🛒 خرید از فروشگاه</button><button data-act="house">🏠 خانه و استراحت</button><button data-act="phone">📱 گوشی و سیم‌کارت</button><button data-act="map">🗺️ نقشه شهر</button><button data-act="people">👥 شهروندان</button><button data-act="vehicle">🚗 سوار / پیاده خودرو</button><button data-act="save">💾 ذخیره بازی</button>
+</nav>
+<div class="pad"><button class="blank"> </button><button data-dir="up">▲</button><button class="blank"> </button><button data-dir="left">◀</button><button data-dir="down">▼</button><button data-dir="right">▶</button></div>
+<div class="glass help">حرکت: WASD یا کلیدهای جهت‌نما · چرخش دوربین: کشیدن صفحه · موبایل: دکمه‌های جهت</div>
+<div class="modal" id="modal"><div class="glass"><b id="mtitle">AHVAZ LIFE</b><p id="mbody"></p><button data-act="close">بستن</button></div></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.164.1/build/three.min.js"></script>
 <script>
-(()=>{
-const $=s=>document.querySelector(s);let money=500000,energy=90,hour=8,minute=0,homeOwned=false,playerPos={x:0,z:0};
-function msg(t){$('#msg').textContent=t}
-function hud(){ $('#money').textContent=Math.round(money).toLocaleString('fa-IR');$('#energy').textContent=Math.round(energy)+'٪';$('#clock').textContent=String(hour).padStart(2,'0')+':'+String(minute).padStart(2,'0');$('#zone').textContent=Math.abs(playerPos.x)>65?'کنار کارون':Math.abs(playerPos.z)>65?'محله مسکونی':'کیانپارس'}
-function modal(title,body){$('#modalTitle').textContent=title;$('#modalBody').textContent=body;$('#modal').classList.add('open')}
-function act(a){
-if(a==='close'){$('#modal').classList.remove('open');return}
-if(a==='work'){if(energy<15){msg('انرژی کافی برای کار نداری. کمی استراحت کن.')}else{money+=150000;energy-=15;msg('شیفت کاری تمام شد. ۱۵۰٬۰۰۰ تومان دریافت کردی.')} }
-if(a==='shop'){if(money<30000)msg('موجودی کافی نیست.');else{money-=30000;energy=Math.min(100,energy+20);msg('خرید خوراکی انجام شد؛ انرژی ۲۰٪ بیشتر شد.')} }
-if(a==='home'){if(homeOwned)modal('خانه','خانه‌ات در محله کیانپارس است. اینجا می‌توانی استراحت کنی.');else if(money>=85000000){money-=85000000;homeOwned=true;msg('تبریک! خانه‌ای در کیانپارس خریدی.')}else modal('املاک','قیمت خانه: ۸۵٬۰۰۰٬۰۰۰ تومان. موجودی فعلی تو: '+money.toLocaleString('fa-IR')+' تومان.');}
-if(a==='phone')modal('گوشی همراه','سیم‌کارت: فعال\nاعتبار: ۲۰٬۰۰۰ تومان\nپیام‌ها: هنوز پیامی نداری.\nفروشگاه و شبکه اجتماعی در نسخه‌های بعدی گسترش پیدا می‌کنند.');
-if(a==='map')modal('نقشه شهر','موقعیت فعلی: '+$('#zone').textContent+'\nمختصات بازی: '+Math.round(playerPos.x)+', '+Math.round(playerPos.z)+'\nاین نقشه فعلاً نمونه سه‌بعدی است و هنوز نقشه دقیق OSM اهواز به آن متصل نشده.');
-if(a==='people')modal('شهروندان','در شهر شهروندان NPC حضور دارند و حرکت می‌کنند. سیستم گفت‌وگوی هوشمند و حافظه اجتماعی هنوز در حال توسعه است.');
-if(a==='save'){try{localStorage.setItem('ahvaz-life-save',JSON.stringify({x:playerPos.x,z:playerPos.z,money,energy,hour,minute,homeOwned}));msg('ذخیره شد. دفعه بعد با همین مرورگر ادامه می‌دهی.')}catch(e){msg('ذخیره‌سازی در این مرورگر در دسترس نیست.')} }
-hud();
+(()=>{'use strict';
+const $=s=>document.querySelector(s),fmt=n=>Math.round(n).toLocaleString('fa-IR');
+let state={x:0,z:0,money:500000,energy:100,hour:8,minute:0,home:false,inCar:false,food:2};
+try{const old=JSON.parse(localStorage.getItem('ahvaz-life-save-v2'));if(old)state={...state,...old}}catch(e){}
+const say=t=>$('#notice').textContent=t;
+function update(){ $('#money').textContent=fmt(state.money);$('#energy').textContent=fmt(state.energy)+'٪';$('#time').textContent=String(state.hour).padStart(2,'0')+':'+String(state.minute).padStart(2,'0');$('#coords').textContent=Math.round(state.x)+', '+Math.round(state.z);$('#district').textContent=Math.abs(state.x)>65?'حاشیه کارون':Math.abs(state.z)>65?'محله مسکونی':'کیانپارس'}
+function popup(t,b){$('#mtitle').textContent=t;$('#mbody').textContent=b;$('#modal').classList.add('show')}
+function action(a){if(a==='close'){$('#modal').classList.remove('show');return}
+if(a==='work'){if(state.energy<20)say('انرژی‌ات کم است. اول استراحت کن.');else{state.money+=180000;state.energy-=20;state.minute+=30;say('کار انجام شد؛ ۱۸۰ هزار تومان دستمزد گرفتی.');}}
+if(a==='market'){if(state.money<25000)say('پولت برای خرید کافی نیست.');else{state.money-=25000;state.food++;state.energy=Math.min(100,state.energy+12);say('خرید انجام شد؛ خوراکی به کیف اضافه شد و انرژی کمی برگشت.');}}
+if(a==='house'){if(!state.home){popup('مشاور املاک','برای خرید خانه در کیانپارس به ۸۵٬۰۰۰٬۰۰۰ تومان نیاز داری. هنوز خانه‌ای به نامت نیست.')}else{state.energy=100;state.hour=(state.hour+7)%24;say('در خانه استراحت کردی؛ انرژی کامل شد.')} }
+if(a==='phone')popup('گوشی همراه','شماره: ۰۹۱۲-۰۰۰-۰۰۰۰\nاپراتور: همراه اول (نمونه)\nاعتبار: ۲۰٬۰۰۰ تومان\nپیام‌ها: فعلاً پیامی نداری.\nاین بخش در نسخه‌های بعدی به شبکه اجتماعی و تماس گسترش می‌یابد.');
+if(a==='map')popup('نقشه بازی','محدوده فعلی: '+$('#district').textContent+'\nمختصات: '+Math.round(state.x)+', '+Math.round(state.z)+'\nراهنما: رودخانه کارون در سمت شرقی نقشه قرار دارد.\nتوجه: محیط فعلی شهرسازی سه‌بعدی رویه‌ای است و هنوز نقشه دقیق OSM اهواز وارد نشده.');
+if(a==='people')popup('شهروندان شهر','تعدادی شهروند در خیابان‌ها در رفت‌وآمدند. فعلاً رفتار و مسیر حرکتشان ساده است؛ حافظه بلندمدت و گفت‌وگوی هوشمند هنوز پیاده‌سازی نشده.');
+if(a==='vehicle'){state.inCar=!state.inCar;say(state.inCar?'سوار خودرو شدی؛ سرعت حرکت بیشتر شد.':'از خودرو پیاده شدی.')}
+if(a==='save'){try{localStorage.setItem('ahvaz-life-save-v2',JSON.stringify(state));say('بازی روی همین مرورگر ذخیره شد.')}catch(e){say('مرورگر اجازه ذخیره‌سازی نداد.')}}update()}
+document.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',()=>action(b.dataset.act)));
+const keys={},touch={up:false,down:false,left:false,right:false};addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+document.querySelectorAll('[data-dir]').forEach(b=>{let k=b.dataset.dir;const down=e=>{e.preventDefault();touch[k]=true},up=e=>{e.preventDefault();touch[k]=false};b.addEventListener('pointerdown',down);b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('pointerleave',up)});
+update();
+const host=$('#game');
+if(!window.THREE){host.innerHTML='<div style="padding:30vh 25px;text-align:center;color:white">موتور سه‌بعدی بارگذاری نشد. اینترنت را بررسی و صفحه را دوباره بارگذاری کن.<br>منوهای بازی در دسترس‌اند.</div>';say('اتصال به موتور سه‌بعدی برقرار نشد.');return}
+const T=THREE,scene=new T.Scene();scene.background=new T.Color(0x9db8c3);scene.fog=new T.Fog(0x9db8c3,100,310);
+const camera=new T.PerspectiveCamera(58,innerWidth/innerHeight,.1,600);
+const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;host.appendChild(renderer.domElement);
+scene.add(new T.HemisphereLight(0xdcecff,0x645b48,1.9));const sun=new T.DirectionalLight(0xffdfb1,2.4);sun.position.set(-65,100,55);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-140;sun.shadow.camera.right=140;sun.shadow.camera.top=140;sun.shadow.camera.bottom=-140;scene.add(sun);
+const mat=(c,r=.85)=>new T.MeshStandardMaterial({color:c,roughness:r});
+const mats={asphalt:mat(0x343b40),sidewalk:mat(0xb9ae9a),sand:mat(0xc5b18d),water:mat(0x277f91,.28),glass:mat(0x6b9ba8,.35),trunk:mat(0x705038),leaf:mat(0x526d49),white:mat(0xe5dfcf),yellow:mat(0xd8b45e),dark:mat(0x28333a)};
+function box(w,h,d,x,y,z,m,shadow=true){let o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y+h/2,z);o.castShadow=shadow;o.receiveShadow=true;scene.add(o);return o}
+const floor=new T.Mesh(new T.PlaneGeometry(600,600),mats.sand);floor.rotation.x=-Math.PI/2;floor.position.y=-.12;floor.receiveShadow=true;scene.add(floor);
+// Urban grid, broad avenues and sidewalks
+for(let z=-180;z<=180;z+=40){box(600,.16,12,0,0,z,mats.asphalt,false);box(600,.22,2,0,.03,z-7,mats.sidewalk,false);box(600,.22,2,0,.03,z+7,mats.sidewalk,false)}
+for(let x=-180;x<=180;x+=40){box(12,.16,600,x,0,0,mats.asphalt,false);box(2,.22,600,x-7,.03,0,mats.sidewalk,false);box(2,.22,600,x+7,.03,0,mats.sidewalk,false)}
+// River and bridges
+const river=new T.Mesh(new T.PlaneGeometry(56,540),mats.water);river.rotation.x=-Math.PI/2;river.position.set(145,.015,0);scene.add(river);
+for(let z=-120;z<=120;z+=80){box(78,.65,13,145,.04,z,mat(0x777d7a));for(let x=112;x<=178;x+=8)box(.45,1.15,.45,x,.65,z-6,mat(0xd5c8ae),false)}
+// Building blocks with roof details and window grids
+const facades=[0xc9bca6,0xb7b0a2,0xa9b8b8,0xd1c4ad,0x9dacae].map(c=>mat(c));
+const windowMat=mat(0x547987,.32),roofMat=mat(0x77766f);
+for(let gx=-160;gx<=120;gx+=40)for(let gz=-160;gz<=160;gz+=40){if(Math.abs(gx)<22&&Math.abs(gz)<22)continue;if(gx>105)continue;
+for(let j=0;j<3;j++){let x=gx+(j-1)*10+(Math.random()-.5)*2,z=gz+(Math.random()-.5)*15,w=7+Math.random()*3,d=7+Math.random()*4,h=9+Math.random()*25;
+let b=box(w,h,d,x,0,z,facades[Math.floor(Math.random()*facades.length)]);box(w+.25,.35,d+.25,x,h,z,roofMat,false);
+for(let yy=3;yy<h-1;yy+=3.2){for(let xx=-w/2+1;xx<w/2-0.7;xx+=2.2){let win=new T.Mesh(new T.BoxGeometry(.95,1.25,.09),windowMat);win.position.set(x+xx,yy,z+d/2+.055);scene.add(win);let win2=win.clone();win2.position.z=z-d/2-.055;scene.add(win2)}}}}
 }
-document.querySelectorAll('[data-action]').forEach(b=>b.addEventListener('click',()=>act(b.dataset.action)));
-const keys={};let touch={up:false,down:false,left:false,right:false};
-addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true});addEventListener('keyup',e=>{keys[e.key.toLowerCase()]=false});
-document.querySelectorAll('[data-move]').forEach(b=>{const k=b.dataset.move;const on=e=>{e.preventDefault();touch[k]=true};const off=e=>{e.preventDefault();touch[k]=false};b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointercancel',off);b.addEventListener('pointerleave',off)});
-try{const s=JSON.parse(localStorage.getItem('ahvaz-life-save'));if(s){playerPos={x:s.x||0,z:s.z||0};money=s.money??money;energy=s.energy??energy;hour=s.hour??hour;minute=s.minute??minute;homeOwned=!!s.homeOwned}}catch(e){}
-hud();
-const root=$('#game');
-if(!window.THREE){root.innerHTML='<div style="padding:25vh 20px;text-align:center">برای نمایش شهر سه‌بعدی اتصال اینترنت لازم است.<br>اما منوها و سیستم‌های بازی همچنان کار می‌کنند.</div>';msg('موتور سه‌بعدی بارگذاری نشد؛ منوها فعال‌اند.');return}
-const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bb7c4);scene.fog=new THREE.Fog(0x9bb7c4,90,280);
-const camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,500);
-const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;renderer.toneMapping=THREE.ACESFilmicToneMapping;root.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xdceeff,0x59604b,2));const sun=new THREE.DirectionalLight(0xffe2b9,2.7);sun.position.set(-50,90,40);sun.castShadow=true;scene.add(sun);
-const mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.85});
-function block(w,h,d,x,z,m){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,h/2,z);o.castShadow=true;o.receiveShadow=true;scene.add(o);return o}
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(500,500),mat(0xb7a27f));ground.rotation.x=-Math.PI/2;ground.position.y=-.1;scene.add(ground);
-const road=mat(0x303a40),building=[0xc9bca8,0xb5b0a5,0x9eaaa9,0xd3c6b0].map(mat);
-for(let z=-100;z<=100;z+=40)block(250,.12,10,0,z,road);
-for(let x=-100;x<=100;x+=40)block(10,.12,250,x,0,road);
-for(let x=-90;x<=90;x+=40)for(let z=-90;z<=90;z+=40){if(Math.abs(x)<20&&Math.abs(z)<20)continue;for(let n=0;n<4;n++){let bx=x+(Math.random()-.5)*18,bz=z+(Math.random()-.5)*18,h=7+Math.random()*22;block(5+Math.random()*5,h,5+Math.random()*5,bx,bz,building[n%4])}}
-const river=new THREE.Mesh(new THREE.PlaneGeometry(48,280),new THREE.MeshStandardMaterial({color:0x267d91,roughness:.25}));river.rotation.x=-Math.PI/2;river.position.set(140,.02,0);scene.add(river);
-for(let z=-60;z<=60;z+=60)block(68,.7,9,140,z,mat(0x777e7c));
-const player=new THREE.Group(),body=new THREE.Mesh(new THREE.CapsuleGeometry(.55,1.1,4,8),mat(0x263e58)),head=new THREE.Mesh(new THREE.SphereGeometry(.34,12,10),mat(0xd5a47f));body.position.y=1;head.position.y=2;player.add(body,head);scene.add(player);player.position.set(playerPos.x,0,playerPos.z);
-const npcs=[];for(let i=0;i<18;i++){let p=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.8,4,8),mat([0x8c4f3d,0x385d70,0x65744c][i%3]));p.position.set((Math.random()-.5)*180,.8,(Math.random()-.5)*180);scene.add(p);npcs.push({p,a:Math.random()*6,s:.3+Math.random()*.5})}
+// Park gardens and trees
+function tree(x,z){box(.7,3,.7,x,0,z,mats.trunk,false);let crown=new T.Mesh(new T.SphereGeometry(2.2,9,7),mats.leaf);crown.position.set(x,4,z);crown.castShadow=true;scene.add(crown)}
+for(let i=0;i<42;i++){let x=-115+Math.random()*210,z=-145+Math.random()*290;if(Math.abs(x%40)<9||Math.abs(z%40)<9)continue;tree(x,z)}
+// Street lights
+for(let z=-160;z<=160;z+=40)for(let x=-160;x<=160;x+=40){box(.22,5,.22,x+9,0,z+9,mat(0x555b5e),false);let lamp=new T.Mesh(new T.SphereGeometry(.38,8,6),mat(0xffe6a3,0.3));lamp.position.set(x+9,5,z+9);scene.add(lamp)}
+// Player avatar
+const player=new T.Group();const shirt=mat(0x31516a),skin=mat(0xc99776),pants=mat(0x252b35);let torso=new T.Mesh(new T.CapsuleGeometry(.52,.9,4,8),shirt);torso.position.y=1.25;torso.castShadow=true;player.add(torso);let head=new T.Mesh(new T.SphereGeometry(.34,12,10),skin);head.position.y=2.15;player.add(head);let legs=new T.Mesh(new T.BoxGeometry(.72,.8,.42),pants);legs.position.y=.4;player.add(legs);scene.add(player);player.position.set(state.x,0,state.z);
+// Vehicles, parked and moving
+const cars=[];function makeCar(x,z,color,angle=0){let g=new T.Group();let base=new T.Mesh(new T.BoxGeometry(3.8,1.05,1.9),mat(color));base.position.y=.85;base.castShadow=true;g.add(base);let cabin=new T.Mesh(new T.BoxGeometry(2,1,1.55),mat(0x71909b,.35));cabin.position.set(-.2,1.8,0);g.add(cabin);for(let wx of [-1.25,1.25])for(let wz of [-1,1]){let wh=new T.Mesh(new T.CylinderGeometry(.42,.42,.24,12),mat(0x171b1e));wh.rotation.x=Math.PI/2;wh.position.set(wx,.48,wz);g.add(wh)}g.position.set(x,0,z);g.rotation.y=angle;scene.add(g);cars.push({g,x,z,angle,drive:false})}
+makeCar(-24,17,0x9e3430);makeCar(24,-22,0x263e58,Math.PI/2);makeCar(65,40,0xb8b8b0);
+let activeCar=0;
+// NPC citizens
+const npcs=[];for(let i=0;i<24;i++){let p=new T.Group(),c=mat([0x8c4f3d,0x385d70,0x65744c,0x80648c][i%4]);let b=new T.Mesh(new T.CapsuleGeometry(.34,.75,3,7),c);b.position.y=.85;p.add(b);p.position.set((Math.random()-.5)*230,0,(Math.random()-.5)*250);scene.add(p);npcs.push({p,a:Math.random()*6.28,s:.25+Math.random()*.55,origin:p.position.clone()})}
 let yaw=0,drag=false,lastX=0;renderer.domElement.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX});addEventListener('pointerup',()=>drag=false);addEventListener('pointermove',e=>{if(drag){yaw-=(e.clientX-lastX)*.004;lastX=e.clientX}});
-const clock3=new THREE.Clock();let elapsed=0;
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock3.getDelta(),.04);elapsed+=dt;
-let f=(keys.w||keys.arrowup||touch.up?1:0)-(keys.s||keys.arrowdown||touch.down?1:0),s=(keys.d||keys.arrowright||touch.right?1:0)-(keys.a||keys.arrowleft||touch.left?1:0);
-let dx=(Math.sin(yaw)*f+Math.cos(yaw)*s)*8*dt,dz=(Math.cos(yaw)*f-Math.sin(yaw)*s)*8*dt;
-player.position.x=THREE.MathUtils.clamp(player.position.x+dx,-120,120);player.position.z=THREE.MathUtils.clamp(player.position.z+dz,-130,130);playerPos={x:player.position.x,z:player.position.z};
-if(f||s){player.rotation.y=Math.atan2(dx,dz);energy=Math.max(0,energy-dt*.025)}
-npcs.forEach(n=>{n.p.position.x+=Math.sin(elapsed*n.s+n.a)*dt;n.p.position.z+=Math.cos(elapsed*n.s+n.a)*dt*.7});
-camera.position.lerp(new THREE.Vector3(player.position.x-Math.sin(yaw)*12,9,player.position.z-Math.cos(yaw)*12),.09);camera.lookAt(player.position.x,1.5,player.position.z);
-minute+=dt*3;if(minute>=60){minute=0;hour=(hour+1)%24}const night=hour<6||hour>18;sun.intensity=night?.3:2.7;scene.background.set(night?0x111d35:0x9bb7c4);scene.fog.color.copy(scene.background);hud();renderer.render(scene,camera)}
-animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+const timer=new T.Clock();let elapsed=0,acc=0;
+function frame(){requestAnimationFrame(frame);let dt=Math.min(timer.getDelta(),.04);elapsed+=dt;acc+=dt;
+let f=(keys.w||keys.arrowup||touch.up?1:0)-(keys.s||keys.arrowdown||touch.down?1:0),s=(keys.d||keys.arrowright||touch.right?1:0)-(keys.a||keys.arrowleft||touch.left?1:0);let speed=state.inCar?19:8;
+let dx=(Math.sin(yaw)*f+Math.cos(yaw)*s)*speed*dt,dz=(Math.cos(yaw)*f-Math.sin(yaw)*s)*speed*dt;
+player.position.x=T.MathUtils.clamp(player.position.x+dx,-210,210);player.position.z=T.MathUtils.clamp(player.position.z+dz,-245,245);state.x=player.position.x;state.z=player.position.z;
+if(f||s){player.rotation.y=Math.atan2(dx,dz);if(!state.inCar)state.energy=Math.max(0,state.energy-dt*.012)}
+if(state.inCar){cars[activeCar].g.position.set(player.position.x,0,player.position.z);cars[activeCar].g.rotation.y=player.rotation.y}
+npcs.forEach(n=>{n.p.position.x=n.origin.x+Math.sin(elapsed*n.s+n.a)*4;n.p.position.z=n.origin.z+Math.cos(elapsed*n.s+n.a)*4});
+let target=new T.Vector3(player.position.x-Math.sin(yaw)*13,8,player.position.z-Math.cos(yaw)*13);camera.position.lerp(target,.09);camera.lookAt(player.position.x,1.1,player.position.z);
+if(acc>1){acc=0;state.minute+=2;if(state.minute>=60){state.minute=0;state.hour=(state.hour+1)%24}let night=state.hour<6||state.hour>=19;sun.intensity=night?.22:2.4;scene.background.set(night?0x17263b:0x9db8c3);scene.fog.color.copy(scene.background);update()}
+renderer.render(scene,camera)}
+frame();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 })();
 </script></body></html>
