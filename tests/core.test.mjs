@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createSaveSystem } from '../src/core/save-system.js';
 import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-settings.js';
 import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
+import { COMMUNITY_VEHICLE_ASSETS } from '../src/world/community-vehicle-assets.js';
 
 function fakeStorage(initial = {}) {
   const values = new Map(Object.entries(initial));
@@ -107,4 +108,21 @@ test('browser entry point has valid module JavaScript and all core imports', () 
   }
   const parseable = moduleSource.replace(/^import .*;\s*$/gm, '');
   assert.doesNotThrow(() => new Function(parseable));
+});
+
+test('community vehicle assets use verified CC0 GLB sources', () => {
+  assert.equal(COMMUNITY_VEHICLE_ASSETS.length, 2);
+  for (const asset of COMMUNITY_VEHICLE_ASSETS) {
+    assert.equal(asset.license, 'CC0-1.0');
+    assert.match(asset.url, /^https:\/\/cdn\.3dassets\.dev\/assets\/\d+\/v1\/model\.glb$/);
+    assert.ok(asset.source.startsWith('https://3dassets.dev/packs/'));
+  }
+});
+
+test('browser entry point wires the community GLB loader', () => {
+  const indexPath = fileURLToPath(new URL('../index.html', import.meta.url));
+  const html = readFileSync(indexPath, 'utf8');
+  assert.ok(html.includes('community-vehicle-assets.js'));
+  assert.ok(html.includes('GLTFLoader'));
+  assert.ok(html.includes('three.module.js'));
 });
