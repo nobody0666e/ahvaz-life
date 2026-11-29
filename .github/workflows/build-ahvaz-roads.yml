@@ -1,4 +1,5 @@
 name: Build and deploy AHVAZ LIFE road network
+# The pipeline builds both road and building geometry from one versioned OSM extract.
 
 on:
   push:
