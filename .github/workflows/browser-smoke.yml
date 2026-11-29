@@ -2,22 +2,18 @@ name: AHVAZ LIFE browser smoke test
 on:
   push:
     branches: [main]
-  workflow_run:
-    workflows: ["Deploy AHVAZ LIFE to GitHub Pages", "Build and deploy AHVAZ LIFE road network"]
-    types: [completed]
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
 jobs:
   browser-smoke:
-    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout deployed source
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+          ref: ${{ github.sha }}
       - name: Set up Node
         uses: actions/setup-node@v4
         with:

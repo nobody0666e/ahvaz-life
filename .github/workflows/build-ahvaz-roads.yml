@@ -8,6 +8,10 @@ on:
       - '.github/workflows/build-ahvaz-roads.yml'
       - 'scripts/pack-ahvaz-roads.mjs'
       - 'scripts/pack-ahvaz-buildings.mjs'
+      - 'scripts/pack-ahvaz-places.mjs'
+      - 'src/world/ahvaz-place-data.js'
+      - 'src/world/ahvaz-place-streaming.js'
+      - 'tests/ahvaz-places.test.mjs'
       - 'src/world/ahvaz-road-data.js'
       - 'src/world/ahvaz-road-streaming.js'
       - 'src/world/ahvaz-building-data.js'
@@ -46,14 +50,25 @@ jobs:
 
       - name: Download current Iran OpenStreetMap extract
         run: |
-          curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 \
+          if curl --fail --location --retry 5 --retry-all-errors --connect-timeout 30 \
             --output /tmp/iran-latest.osm.pbf \
-            https://download.geofabrik.de/asia/iran-latest.osm.pbf
-          test -s /tmp/iran-latest.osm.pbf
-          sha256sum /tmp/iran-latest.osm.pbf | tee /tmp/iran-pbf.sha256
-          osmium fileinfo -e /tmp/iran-latest.osm.pbf
+            https://download.geofabrik.de/asia/iran-latest.osm.pbf; then
+            test -s /tmp/iran-latest.osm.pbf
+            sha256sum /tmp/iran-latest.osm.pbf | tee /tmp/iran-pbf.sha256
+            osmium fileinfo -e /tmp/iran-latest.osm.pbf
+            echo "OSM_REFRESH_AVAILABLE=true" >> "$GITHUB_ENV"
+          else
+            if [ -s data/ahvaz-roads.json ] && [ -s data/ahvaz-buildings.json ]; then
+              echo "OSM_REFRESH_AVAILABLE=false" >> "$GITHUB_ENV"
+              echo "::warning::Geofabrik is unreachable. Keeping the last validated OSM datasets; project tests still run."
+            else
+              echo "::error::Geofabrik is unreachable and no validated OSM cache exists."
+              exit 1
+            fi
+          fi
 
       - name: Extract the 20km by 20km game boundary
+        if: env.OSM_REFRESH_AVAILABLE == 'true'
         run: |
           osmium extract \
             --bbox=48.5795,31.2292,48.7889,31.4088 \
@@ -64,6 +79,7 @@ jobs:
           osmium fileinfo -e /tmp/ahvaz-20km.osm.pbf
 
       - name: Keep mapped highway ways and referenced nodes
+        if: env.OSM_REFRESH_AVAILABLE == 'true'
         run: |
           osmium tags-filter \
             /tmp/ahvaz-20km.osm.pbf \
@@ -72,6 +88,7 @@ jobs:
           osmium check-refs /tmp/ahvaz-roads.osm.pbf
 
       - name: Keep mapped building footprints and referenced nodes
+        if: env.OSM_REFRESH_AVAILABLE == 'true'
         run: |
           osmium tags-filter \
             /tmp/ahvaz-20km.osm.pbf \
@@ -80,25 +97,46 @@ jobs:
           osmium check-refs /tmp/ahvaz-buildings.osm.pbf
 
       - name: Export road geometry and pack 1km chunks
+        if: env.OSM_REFRESH_AVAILABLE == 'true'
         run: |
           osmium export --add-unique-id=type_id /tmp/ahvaz-roads.osm.pbf --output=/tmp/ahvaz-roads.geojson
           node scripts/pack-ahvaz-roads.mjs /tmp/ahvaz-roads.geojson data/ahvaz-roads.json
           node --input-type=module -e "import fs from 'node:fs'; const d=JSON.parse(fs.readFileSync('data/ahvaz-roads.json','utf8')); if(d.stats.ways<20 || d.stats.segments<50) process.exit(1); console.log('Validated OSM road chunks:',d.stats);"
 
       - name: Export building geometry and pack 1km chunks
+        if: env.OSM_REFRESH_AVAILABLE == 'true'
         run: |
           osmium export --add-unique-id=type_id /tmp/ahvaz-buildings.osm.pbf --output=/tmp/ahvaz-buildings.geojson
           node scripts/pack-ahvaz-buildings.mjs /tmp/ahvaz-buildings.geojson data/ahvaz-buildings.json
           node --input-type=module -e "import fs from 'node:fs'; const d=JSON.parse(fs.readFileSync('data/ahvaz-buildings.json','utf8')); if(d.stats.footprints<20 || d.stats.vertices<100) process.exit(1); console.log('Validated OSM building chunks:',d.stats);"
 
+      - name: Keep mapped business and public-service POIs with referenced geometry
+        if: env.OSM_REFRESH_AVAILABLE == 'true'
+        run: |
+          osmium tags-filter \
+            /tmp/ahvaz-20km.osm.pbf \
+            n/shop n/amenity n/office n/craft n/tourism n/healthcare n/public_transport n/emergency \
+            w/shop w/amenity w/office w/craft w/tourism w/healthcare w/public_transport w/emergency \
+            r/shop r/amenity r/office r/craft r/tourism r/healthcare r/public_transport r/emergency \
+            --output=/tmp/ahvaz-places.osm.pbf
+          osmium check-refs /tmp/ahvaz-places.osm.pbf
+
+      - name: Export place geometry and pack 1km chunks
+        if: env.OSM_REFRESH_AVAILABLE == 'true'
+        run: |
+          osmium export --add-unique-id=type_id /tmp/ahvaz-places.osm.pbf --output=/tmp/ahvaz-places.geojson
+          node scripts/pack-ahvaz-places.mjs /tmp/ahvaz-places.geojson data/ahvaz-places.json
+          node --input-type=module -e "import fs from 'node:fs'; const d=JSON.parse(fs.readFileSync('data/ahvaz-places.json','utf8')); if(d.stats.pois<10 || d.stats.chunks<1) process.exit(1); console.log('Validated OSM place chunks:',d.stats);"
+
       - name: Run project tests
         run: npm test
 
       - name: Commit refreshed OSM road data
+        if: env.OSM_REFRESH_AVAILABLE == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/ahvaz-roads.json data/ahvaz-buildings.json
+          git add data/ahvaz-roads.json data/ahvaz-buildings.json data/ahvaz-places.json
           if git diff --cached --quiet; then
             echo "The current OSM road geometry is unchanged."
           else

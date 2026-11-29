@@ -27,6 +27,11 @@ try {
   }, null, { timeout: 90000 });
 
   await page.waitForFunction(() => {
+    const places = window.__AHVAZ_PLACE_NETWORK__;
+    return places?.status === 'ready' || places?.status === 'unavailable';
+  }, null, { timeout: 30000 });
+
+  await page.waitForFunction(() => {
     const buildings = window.__AHVAZ_BUILDING_NETWORK__;
     return buildings?.status === 'ready'
       && buildings.worldSizeMeters === 20000
@@ -54,7 +59,8 @@ try {
     mapLoaded: window.__AHVAZ_CITY_MAP__?.loaded() === true,
     mapCenter: window.__AHVAZ_CITY_MAP__?.getCenter().toArray(),
     roadNetwork: window.__AHVAZ_ROAD_NETWORK__ || null,
-    buildingNetwork: window.__AHVAZ_BUILDING_NETWORK__ || null
+    buildingNetwork: window.__AHVAZ_BUILDING_NETWORK__ || null,
+    placeNetwork: window.__AHVAZ_PLACE_NETWORK__ || null
   }));
 
   if (!state.gameCanvas || !state.mapCanvas || !state.mapLoaded
@@ -67,6 +73,10 @@ try {
       || state.buildingNetwork?.footprints < 1000
       || state.buildingNetwork?.centerChunk !== '0:0') {
     throw new Error('Game, road network, or interactive map did not become ready: ' + JSON.stringify(state));
+  }
+
+  if (state.placeNetwork?.status === 'ready' && state.placeNetwork.pois < 10) {
+    throw new Error('Offline place dataset was marked ready but contains too few POIs: ' + JSON.stringify(state.placeNetwork));
   }
 
   await page.screenshot({ path: 'artifacts/ahvaz-life-smoke.png' });

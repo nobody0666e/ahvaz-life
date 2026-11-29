@@ -453,7 +453,7 @@ async function fetchOsmData(query) {
   throw lastError||new Error('OpenStreetMap data is unavailable.');
 }
 
-export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds=getAhvazOsmBounds(),onProgress=()=>{}}) {
+export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds=getAhvazOsmBounds(),onProgress=()=>{},render={}}) {
   if(!THREE||!scene)return {ok:false,roads:0,buildings:0,houses:0,shops:0,parks:0,waterways:0};
   onProgress({status:'loading',bounds});
   const elements=await fetchOsmData(buildOverpassQuery(bounds));
@@ -510,18 +510,18 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
     materials.roof||new THREE.MeshStandardMaterial({color:0xa9b8b8,roughness:.9})
   ];
   const windowMaterial=materials.window||new THREE.MeshStandardMaterial({color:0x263f4c,roughness:.2,metalness:.15,side:THREE.DoubleSide});
-  const roadSegments=makeRibbon(THREE,scene,roads,nodes,asphalt,way=>roadWidthForWay(way),'AHVAZ_OSM_ROADS',.035);
-  const sidewalkSegments=makeRibbon(THREE,scene,roads.filter(way=>roadWidthForWay(way)>=4.5),nodes,sidewalk,
+  const roadSegments=render.roads===false?0:makeRibbon(THREE,scene,roads,nodes,asphalt,way=>roadWidthForWay(way),'AHVAZ_OSM_ROADS',.035);
+  const sidewalkSegments=render.roads===false?0:makeRibbon(THREE,scene,roads.filter(way=>roadWidthForWay(way)>=4.5),nodes,sidewalk,
     way=>1.35,'AHVAZ_OSM_SIDEWALKS',.018,way=>roadWidthForWay(way)/2+.78);
   const roadLineMaterial=materials.roadLine||new THREE.MeshStandardMaterial({color:0xe6dfc9,roughness:.8});
-  const roadMarkings=makeRoadMarkings(THREE,scene,roads,nodes,roadLineMaterial);
-  const crosswalks=makeCrossingMarkings(THREE,scene,crossings,roads,nodes,roadLineMaterial);
-  const waterSegments=makeRibbon(THREE,scene,waterways.filter(way=>way.tags?.waterway),nodes,water,way=>{
+  const roadMarkings=render.roads===false?0:makeRoadMarkings(THREE,scene,roads,nodes,roadLineMaterial);
+  const crosswalks=render.roads===false?0:makeCrossingMarkings(THREE,scene,crossings,roads,nodes,roadLineMaterial);
+  const waterSegments=render.waterways===false?0:makeRibbon(THREE,scene,waterways.filter(way=>way.tags?.waterway),nodes,water,way=>{
     const width=Number.parseFloat(way.tags?.width||'');return Number.isFinite(width)?Math.min(24,Math.max(2,width)):5.5;
   },'AHVAZ_OSM_WATERWAYS',.02);
   let buildingCount=0,houseCount=0,shopCount=0,parkCount=0,waterAreaCount=0,windowCount=0;
   const roofAcUnits=[],roofWaterTanks=[],balconyPlacements=[];
-  buildingRecords.forEach((record,index)=>{
+  if(render.buildings!==false)buildingRecords.forEach((record,index)=>{
     const {way,points,tags,id}=record;
     const kind=classifyOsmBuilding(tags),height=parseBuildingHeight(tags);
     const material=kind==='house'?buildingMaterials[0]:kind==='commercial'?buildingMaterials[1]:buildingMaterials[index%buildingMaterials.length];
@@ -563,14 +563,14 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
     floors.name='AHVAZ_OSM_BALCONY_FLOORS';rails.name='AHVAZ_OSM_BALCONY_RAILS';
     floors.castShadow=true;rails.castShadow=true;scene.add(floors,rails);
   }
-  parks.forEach(way=>{const points=wayCoordinates(way,nodes);if(addPolygon(THREE,scene,points,green,'AHVAZ_OSM_PARK_'+way.id))parkCount++;});
-  waterways.filter(way=>way.tags?.natural==='water').forEach(way=>{
+  if(render.parks!==false)parks.forEach(way=>{const points=wayCoordinates(way,nodes);if(addPolygon(THREE,scene,points,green,'AHVAZ_OSM_PARK_'+way.id))parkCount++;});
+  if(render.waterAreas!==false)waterways.filter(way=>way.tags?.natural==='water').forEach(way=>{
     const points=wayCoordinates(way,nodes);if(addPolygon(THREE,scene,points,water,'AHVAZ_OSM_WATER_AREA_'+way.id))waterAreaCount++;
   });
   const snappedVehicles=snapVehiclesToRoads(cars,roads,nodes);
-  const result={ok:roadSegments>0||buildingCount>0||parkCount>0||waterSegments>0||waterAreaCount>0,
-    roads:roads.length,roadSegments,roadMarkings,sidewalkSegments,buildings:buildingCount,houses:houseCount,
-    shops:shopCount,shopPois:pois.length,crossings:crosswalks,windows:windowCount,parks:parkCount,waterways:waterSegments,
+  const result={ok:roads.length>0||buildingRecords.length>0||parkCount>0||waterways.length>0||waterAreaCount>0,
+    roads:roads.length,roadSegments,roadMarkings,sidewalkSegments,buildings:render.buildings===false?buildingRecords.length:buildingCount,houses:render.buildings===false?buildingRecords.filter(record=>classifyOsmBuilding(record.tags)==='house').length:houseCount,
+    shops:render.buildings===false?shopByBuilding.size:shopCount,shopPois:pois.length,crossings:crosswalks,windows:windowCount,parks:parkCount,waterways:waterSegments,
     waterAreas:waterAreaCount,snappedVehicles,nodes:nodes.size,elements:elements.length,bounds,roadNetwork,
     buildingFootprints:buildingRecords.map(record=>({id:String(record.id),points:record.points}))};
   onProgress({status:'ready',...result});
