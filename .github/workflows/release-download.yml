@@ -29,7 +29,7 @@ jobs:
           body: |
             بسته قابل دانلود بازی AHVAZ LIFE.
 
-            برای اجرا، فایل ZIP را استخراج کنید و index.html را با مرورگر باز کنید.
+            برای اجرا، فایل ZIP را استخراج کنید و پوشه را با یک وب‌سرور محلی اجرا کنید (مثلاً python -m http.server 8000)؛ سپس http://localhost:8000 را باز کنید.
             برای بارگذاری موتور سه‌بعدی، اتصال اینترنت لازم است.
           files: dist/AHVAZ_LIFE_WEB.zip
           make_latest: true
