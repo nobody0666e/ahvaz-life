@@ -457,3 +457,14 @@ test('investment interface is available in the live game menu', () => {
   assert.ok(html.includes('purchaseProperty(state,a.slice(12))'));
   assert.ok(html.includes('investInBusiness(state,a.slice(15))'));
 });
+
+
+test('mapped OSM shops and public places support proximity-based player interactions', () => {
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  assert.ok(html.includes('cityPois=result.roadNetwork.pois'));
+  assert.ok(html.includes('function nearestMappedPoi()'));
+  assert.ok(html.includes('data-act="interact"'));
+  assert.ok(html.includes("if(a==='interact')"));
+  assert.ok(html.includes("if(a==='parkRest')"));
+  assert.ok(html.includes("if(a==='buyMappedWater')"));
+});
