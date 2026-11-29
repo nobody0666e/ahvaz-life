@@ -1,5 +1,7 @@
 name: AHVAZ LIFE browser smoke test
 on:
+  push:
+    branches: [main]
   workflow_run:
     workflows: ["Deploy AHVAZ LIFE to GitHub Pages", "Build and deploy AHVAZ LIFE road network"]
     types: [completed]
@@ -9,7 +11,7 @@ permissions:
   actions: read
 jobs:
   browser-smoke:
-    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout deployed source
