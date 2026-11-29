@@ -1,4 +1,4 @@
-import { createNpcSocialSimulation } from './npc-social.js';
+import { createNpcSocialSimulation, getNpcActivity } from './npc-social.js';
 // Yuka-backed pedestrian AI: OSM-road routing, daily routines and crowd separation.
 // Yuka is MIT licensed. ANIMA remains responsible for humanoid rigs and animation.
 const YUKA_MODULE_URL = 'https://esm.sh/yuka@0.7.8';
@@ -64,16 +64,6 @@ export function findRoadRoute(network, fromPoint, toPoint) {
   }
   route.reverse();
   return route;
-}
-
-function activityFor(hour, role) {
-  if (hour < 6 || hour >= 21) return 'home';
-  if (hour < 8) return 'morning';
-  if (hour < 12) return 'work';
-  if (hour < 14) return 'meal';
-  if (hour < 18) return 'work';
-  if (hour < 21) return 'leisure';
-  return 'home';
 }
 
 function poiMatches(poi, activity, role) {
@@ -153,7 +143,7 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     for (const agent of agents) {
       if (agent.slot === slot) continue;
       agent.slot = slot;
-      const activity = activityFor(clock.hour, agent.citizen.role);
+      const activity = getNpcActivity(clock.hour, agent.citizen.role, agent.citizen.social?.routine);
       if (!routeAgent(agent, activity)) {
         agent.vehicle.steering.clear();
         agent.vehicle.steering.add(new YUKA.WanderBehavior(1.2, 4, 2.4));
