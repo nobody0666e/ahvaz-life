@@ -12,6 +12,8 @@ page.on('pageerror', error => pageErrors.push(error.message));
 try {
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.waitForSelector('#game canvas', { timeout: 60000 });
+  await page.waitForFunction(() => window.__AHVAZ_GENERATED_ASSET__?.status === 'loaded', null, { timeout: 45000 });
+  await page.screenshot({ path: 'artifacts/ahvaz-life-game-world.png' });
   await page.locator('[data-act="map"]').first().click();
   await page.waitForSelector('#cityMapModal.show', { timeout: 15000 });
   await page.waitForSelector('#cityMap canvas.maplibregl-canvas', { timeout: 45000 });
@@ -25,7 +27,7 @@ try {
     mapCenter: window.__AHVAZ_CITY_MAP__?.getCenter().toArray()
     ,generatedStreetAsset: window.__AHVAZ_GENERATED_ASSET__?.status || 'not-started'
   }));
-  if (!state.gameCanvas || !state.mapCanvas || !state.mapLoaded) {
+  if (!state.gameCanvas || !state.mapCanvas || !state.mapLoaded || state.generatedStreetAsset !== 'loaded') {
     throw new Error('The game or interactive 3D map did not become ready: ' + JSON.stringify(state));
   }
   await mkdir('artifacts', { recursive: true });
