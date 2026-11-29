@@ -1,6 +1,7 @@
 import { AHVAZ_ROAD_DATA_CONFIG, classifyAhvazRoad, getAhvazRoadChunkKey } from './ahvaz-road-data.js';
 import { getAhvazRoadsideOffsets } from './roadside-geometry.js';
 import { buildAhvazStreetLightTransforms } from './street-furniture.js';
+import { buildAhvazBridgeTransforms } from './bridge-structures.js';
 
 function makeRoadMesh(THREE,vertices,indices,material,name){
   if(!indices.length)return null;
@@ -35,11 +36,32 @@ function makeStreetLights(THREE,transforms,key){
   pole.castShadow=true;arm.castShadow=true;head.castShadow=false;
   group.add(pole,arm,head);group.userData={count:transforms.length};return group;
 }
+function makeBridgeStructures(THREE,segments,key){
+  const transforms=buildAhvazBridgeTransforms(segments,{maxTotal:1600});
+  if(!transforms.rails.length&&!transforms.piers.length)return null;
+  const group=new THREE.Group();group.name='AHVAZ_BRIDGE_STRUCTURES_'+key;
+  const railMaterial=new THREE.MeshStandardMaterial({color:0x858d91,metalness:.62,roughness:.42});
+  const pierMaterial=new THREE.MeshStandardMaterial({color:0x777b78,roughness:.9});
+  railMaterial.userData.ownedByChunk=true;pierMaterial.userData.ownedByChunk=true;
+  if(transforms.rails.length){
+    const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),railMaterial,transforms.rails.length);
+    const dummy=new THREE.Object3D();
+    transforms.rails.forEach((t,i)=>{dummy.position.set(t.x,.92,t.z);dummy.rotation.set(0,t.yaw,0);dummy.scale.set(t.length,.12,.12);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
+    mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;mesh.name='AHVAZ_BRIDGE_RAILS';group.add(mesh);
+  }
+  if(transforms.piers.length){
+    const mesh=new THREE.InstancedMesh(new THREE.CylinderGeometry(.42,.58,1,8),pierMaterial,transforms.piers.length);
+    const dummy=new THREE.Object3D();
+    transforms.piers.forEach((t,i)=>{dummy.position.set(t.x,-.65,t.z);dummy.scale.set(1,t.height,1);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
+    mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;mesh.name='AHVAZ_BRIDGE_PIERS';group.add(mesh);
+  }
+  group.userData={bridgeRails:transforms.rails.length,bridgePiers:transforms.piers.length};return group;
+}
 function buildChunkGroup(THREE,scene,key,chunk,materials){
-  const asphaltVertices=[],asphaltIndices=[],pathVertices=[],pathIndices=[],markingVertices=[],markingIndices=[],sidewalkVertices=[],sidewalkIndices=[],curbVertices=[],curbIndices=[],streetSegments=[];
+  const asphaltVertices=[],asphaltIndices=[],pathVertices=[],pathIndices=[],markingVertices=[],markingIndices=[],sidewalkVertices=[],sidewalkIndices=[],curbVertices=[],curbIndices=[],streetSegments=[],bridgeSegments=[];
   for(const segment of chunk.segments||[]){
     const [wayIndex,ax,az,bx,bz]=segment,way=chunk.ways[wayIndex];if(!way)continue;
-    const a={x:ax,z:az},b={x:bx,z:bz},category=classifyAhvazRoad(way.highway),width=Math.max(1,Math.min(45,Number(way.width)||3.5)),elevation=roadElevation(way);
+    const a={x:ax,z:az},b={x:bx,z:bz},category=classifyAhvazRoad(way.highway),width=Math.max(1,Math.min(45,Number(way.width)||3.5)),elevation=roadElevation(way);\n    if(way.bridge)bridgeSegments.push({way,a,b});
     if(category==='path')pushRoadQuad(pathVertices,pathIndices,a,b,width/2,elevation+.012);
     else{
       pushRoadQuad(asphaltVertices,asphaltIndices,a,b,width/2,elevation);
@@ -75,7 +97,7 @@ export async function createAhvazRoadStreaming({THREE,scene,materials={},url='./
       let group=cache.get(key);if(!group){group=buildChunkGroup(THREE,scene,key,chunk,materials);cache.set(key,group);}group.visible=true;
     }
     for(const [key,group] of cache){if(wanted.has(key))continue;group.visible=false;const coords=key.split(':').map(Number);if(Math.abs(coords[0]-chunkX)>cacheRadiusChunks||Math.abs(coords[1]-chunkZ)>cacheRadiusChunks){disposeGroup(group);cache.delete(key);}}
-    const visible=[...cache.values()];onProgress({status:'ready',centerChunk:nextCenterKey,visibleChunks:wanted.size,cachedChunks:cache.size,sidewalkQuads:visible.reduce((sum,g)=>sum+(g.userData.sidewalkQuads||0),0),curbQuads:visible.reduce((sum,g)=>sum+(g.userData.curbQuads||0),0),streetLights:visible.reduce((sum,g)=>sum+(g.userData.streetLights||0),0)});return true;
+    const visible=[...cache.values()];onProgress({status:'ready',centerChunk:nextCenterKey,visibleChunks:wanted.size,cachedChunks:cache.size,sidewalkQuads:visible.reduce((sum,g)=>sum+(g.userData.sidewalkQuads||0),0),curbQuads:visible.reduce((sum,g)=>sum+(g.userData.curbQuads||0),0),streetLights:visible.reduce((sum,g)=>sum+(g.userData.streetLights||0),0),bridgeRails:visible.reduce((sum,g)=>sum+(g.userData.bridgeRails||0),0),bridgePiers:visible.reduce((sum,g)=>sum+(g.userData.bridgePiers||0),0)});return true;
   }
   function destroy(){for(const group of cache.values())disposeGroup(group);cache.clear();}
   onProgress({status:'loaded',...stats});return {stats,update,destroy,get centerChunk(){return centerKey;},get cachedChunkCount(){return cache.size;}};
