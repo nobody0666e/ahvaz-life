@@ -26,7 +26,7 @@ const chunks=Object.create(null);
 const wayIndexes=new Map();
 const wayIds=new Set();
 const roadTypeCounts=Object.create(null);
-let segmentCount=0,syntheticId=1;
+let segmentCount=0;
 
 function lineStrings(geometry,tags){
   if(!geometry)return [];
@@ -36,12 +36,12 @@ function lineStrings(geometry,tags){
   if(geometry.type==='MultiPolygon'&&tags.area!=='yes')return geometry.coordinates.flat();
   return [];
 }
-function featureId(feature){
-  const props=feature.properties||{};
-  const raw=props['@id']??props.osm_id??feature.id;
-  if(raw!==undefined&&raw!==null)return String(raw).replace(/^(way|node|relation)\//,'');
-  return 'synthetic-'+syntheticId++;
+export function getAhvazOsmFeatureId(feature){
+  const raw=feature?.id??feature?.properties?.['@id']??feature?.properties?.osm_id;
+  if(raw===undefined||raw===null||String(raw).trim()==='')throw new Error('OSM export feature is missing its stable unique ID; export with --add-unique-id=type_id.');
+  return String(raw);
 }
+function featureId(feature){return getAhvazOsmFeatureId(feature);}
 function cleanWay(id,tags){
   const way={id,highway:String(tags.highway),width:Math.round(inferAhvazRoadWidth(tags)*100)/100};
   const fields=['name','ref','oneway','lanes','maxspeed','surface','access','motor_vehicle','service','junction','lit','sidewalk','smoothness','construction'];
