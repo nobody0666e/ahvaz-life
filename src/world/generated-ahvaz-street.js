@@ -3,8 +3,9 @@
 export const AHVAZ_GENERATED_STREET_ASSET = Object.freeze({
   url: 'https://storage.to3d.app/generated-3d/models/2026-11-29/task_835cf278-6e2d-4c63-a7e1-dca266f8b46d_model.glb',
   name: 'AHVAZ_AI_GENERATED_STREET',
-  targetSizeMeters: 20,
-  position: Object.freeze({ x: 36, z: -34 })
+  targetSizeMeters: 24,
+  position: Object.freeze({ x: -10, z: 22 }),
+  rotationY: 0
 });
 
 export function normalizeGeneratedAsset(model, THREE, config = AHVAZ_GENERATED_STREET_ASSET) {
@@ -27,6 +28,7 @@ export function normalizeGeneratedAsset(model, THREE, config = AHVAZ_GENERATED_S
     -scaledBounds.min.y || 0,
     config.position.z - center.z
   );
+  model.rotation.y = config.rotationY ?? 0;
   model.name = config.name;
   model.traverse(node => {
     if (!node.isMesh) return;
