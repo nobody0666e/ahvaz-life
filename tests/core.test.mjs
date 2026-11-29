@@ -11,7 +11,7 @@ import { COMMUNITY_VEHICLE_ASSETS } from '../src/world/community-vehicle-assets.
 import { ENVIRONMENT_SEARCHES, assetUrl, recordsFrom, unwrapAssetPayload } from '../src/world/community-environment-assets.js';
 import { AHVAZ_OSM_CONFIG, buildOverpassQuery, buildRoadNetwork, isBlockedByFootprints, localizeOsmCoordinate, roadWidthForClass, roadWidthForWay, pointInOsmPolygon, polygonCentroid, classifyOsmBuilding } from '../src/world/ahvaz-osm-world.js';
 import { reportOffense, payFine, requestCourtReview, resolveCourtCase, getLawSummary } from '../src/systems/law-system.js';
-import { createNpcSocialSimulation } from '../src/systems/npc-social.js';
+import { createNpcSocialSimulation, getNpcActivity } from '../src/systems/npc-social.js';
 import { findRoadRoute } from '../src/systems/citizen-ai.js';
 import { GEMMA_NPC_MODEL, buildNpcMessages, buildNpcSystemPrompt } from '../src/systems/gemma-npc.js';
 import { AHVAZ_GENERATED_STREET_ASSET, normalizeGeneratedAsset } from '../src/world/generated-ahvaz-street.js';
