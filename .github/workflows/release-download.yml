@@ -1,0 +1,36 @@
+name: Build downloadable AHVAZ LIFE release
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  package-and-release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Package playable web game
+        run: |
+          mkdir -p dist
+          zip -j dist/AHVAZ_LIFE_WEB.zip index.html README.md
+
+      - name: Publish downloadable GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          target_commitish: main
+          name: "آخرین نسخه قابل دانلود AHVAZ LIFE"
+          body: |
+            بسته قابل دانلود بازی AHVAZ LIFE.
+
+            برای اجرا، فایل ZIP را استخراج کنید و index.html را با مرورگر باز کنید.
+            برای بارگذاری موتور سه‌بعدی، اتصال اینترنت لازم است.
+          files: dist/AHVAZ_LIFE_WEB.zip
+          overwrite_files: true
+          make_latest: true
