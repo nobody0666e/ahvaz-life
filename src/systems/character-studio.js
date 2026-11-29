@@ -49,8 +49,8 @@ export function deriveCharacterFromPrompt(prompt, base = DEFAULT_CHARACTER_PROFI
   if (/(درشت|تنومند|قوی هیکل|stocky|broad)/i.test(normalized)) profile.build = 1.18;
   if (/(ظریف|لاغر|باریک|slim|slender)/i.test(normalized)) profile.build = 0.88;
 
-  const cm = normalized.match(/(?:قد\s*)?(1[5-9]\d|200)\s*(?:سانت|cm)/i);
-  const metres = normalized.match(/(?:قد\s*)?(1\.[5-9]\d?)\s*(?:متر|m)(?![a-z])/i);
+  const cm = asciiDigits.match(/(?:قد\s*)?(1[5-9]\d|200)\s*(?:سانت|cm)/i);
+  const metres = asciiDigits.match(/(?:قد\s*)?(1\.[5-9]\d?)\s*(?:متر|m)(?![a-z])/i);
   if (cm) profile.height = clamp(Number(cm[1]) / 100, 1.5, 2);
   else if (metres) profile.height = clamp(Number(metres[1]), 1.5, 2);
 
