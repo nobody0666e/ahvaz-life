@@ -82,7 +82,7 @@ test('camera controller switches between first and third person', () => {
 test('browser entry point has valid module JavaScript and all core imports', () => {
   const indexPath = fileURLToPath(new URL('../index.html', import.meta.url));
   const html = readFileSync(indexPath, 'utf8');
-  const match = html.match(/<script type="module">([\s\\S]*?)<\/script>/);
+  const match = html.match(/<script type="module">([\s\S]*?)<\/script>/);
   assert.ok(match, 'module entry point exists');
   const moduleSource = match[1];
   for (const path of ['./src/core/save-system.js', './src/core/graphics-settings.js', './src/core/camera-controller.js']) {
