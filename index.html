@@ -46,6 +46,7 @@ import { createUrbanDetails } from "./src/world/urban-details.js";
 import { loadCommunityVehicleModels } from "./src/world/community-vehicle-assets.js";
 import { loadCommunityEnvironmentAssets } from "./src/world/community-environment-assets.js";
 import { loadAhvazOsmWorld } from "./src/world/ahvaz-osm-world.js";
+import { createRealisticCityMaterials } from "./src/world/realistic-city-materials.js";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js";
 window.THREE = THREE;
 (()=>{'use strict';
@@ -92,23 +93,27 @@ const host=$('#game');
 if(!window.THREE){host.innerHTML='<div style="padding:30vh 25px;text-align:center;color:white">موتور سه‌بعدی بارگذاری نشد. اینترنت را بررسی و صفحه را دوباره بارگذاری کن.<br>منوهای بازی در دسترس‌اند.</div>';say('اتصال به موتور سه‌بعدی برقرار نشد.');return}
 const T=THREE,scene=new T.Scene();scene.background=new T.Color(0x9db8c3);scene.fog=new T.Fog(0x9db8c3,100,310);window.scene=scene;
 const camera=new T.PerspectiveCamera(58,innerWidth/innerHeight,.1,600);
-const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;host.appendChild(renderer.domElement);window.renderer=renderer;
+const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.outputColorSpace=T.SRGBColorSpace;host.appendChild(renderer.domElement);window.renderer=renderer;
 scene.add(new T.HemisphereLight(0xdcecff,0x645b48,1.9));const sun=new T.DirectionalLight(0xffdfb1,2.4);sun.position.set(-65,100,55);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-140;sun.shadow.camera.right=140;sun.shadow.camera.top=140;sun.shadow.camera.bottom=-140;scene.add(sun);window.sun=sun;
 const mat=(c,r=.85)=>new T.MeshStandardMaterial({color:c,roughness:r});
-const mats={asphalt:mat(0x343b40),sidewalk:mat(0xb9ae9a),sand:mat(0xc5b18d),water:mat(0x277f91,.28),glass:mat(0x6b9ba8,.35),trunk:mat(0x705038),leaf:mat(0x526d49),white:mat(0xe5dfcf),yellow:mat(0xd8b45e),dark:mat(0x28333a)};
+const mats=createRealisticCityMaterials(T);
 function box(w,h,d,x,y,z,m,shadow=true){let o=new T.Mesh(new T.BoxGeometry(w,h,d),m);o.position.set(x,y+h/2,z);o.castShadow=shadow;o.receiveShadow=true;scene.add(o);return o}
 const floor=new T.Mesh(new T.PlaneGeometry(600,600),mats.sand);floor.rotation.x=-Math.PI/2;floor.position.y=-.12;floor.receiveShadow=true;scene.add(floor);
 // Urban grid, broad avenues and sidewalks
 const proceduralRoads=[];
 for(let z=-180;z<=180;z+=40){proceduralRoads.push(box(600,.16,12,0,0,z,mats.asphalt,false));proceduralRoads.push(box(600,.22,2,0,.03,z-7,mats.sidewalk,false));proceduralRoads.push(box(600,.22,2,0,.03,z+7,mats.sidewalk,false))}
 for(let x=-180;x<=180;x+=40){proceduralRoads.push(box(12,.16,600,x,0,0,mats.asphalt,false));proceduralRoads.push(box(2,.22,600,x-7,.03,0,mats.sidewalk,false));proceduralRoads.push(box(2,.22,600,x+7,.03,0,mats.sidewalk,false))}
+// Lane dashes and crosswalks add readable street scale.
+const roadMarkings=[];
+for(let z=-180;z<=180;z+=40){for(let x=-285;x<=285;x+=18)roadMarkings.push(box(7,.025,.18,x,.095,z,mats.roadLine,false));}
+for(let x=-180;x<=180;x+=40){for(let z=-285;z<=285;z+=18)roadMarkings.push(box(.18,.025,7,x,.095,z,mats.roadLine,false));}
+for(let z=-180;z<=180;z+=40){for(let k=-3;k<=3;k++)roadMarkings.push(box(1.2,.03,7,-8+k*2.1,.105,z-7,mats.white,false));}
 // River and bridges
 const river=new T.Mesh(new T.PlaneGeometry(56,540),mats.water);river.rotation.x=-Math.PI/2;river.position.set(145,.015,0);scene.add(river);const proceduralRiver=river;
 const proceduralBridges=[];for(let z=-120;z<=120;z+=80){proceduralBridges.push(box(78,.65,13,145,.04,z,mat(0x777d7a)));for(let x=112;x<=178;x+=8)proceduralBridges.push(box(.45,1.15,.45,x,.65,z-6,mat(0xd5c8ae),false))}
 for(let z=-120;z<=120;z+=80){box(78,.65,13,145,.04,z,mat(0x777d7a));for(let x=112;x<=178;x+=8)box(.45,1.15,.45,x,.65,z-6,mat(0xd5c8ae),false)}
 // Building blocks with roof details and window grids
-const facades=[0xc9bca6,0xb7b0a2,0xa9b8b8,0xd1c4ad,0x9dacae].map(c=>mat(c));
-const windowMat=mat(0x547987,.32),roofMat=mat(0x77766f),proceduralBuildings=[];
+const facades=[mats.facade,mat(0xb9b09f),mat(0xa6b2b1),mat(0xd0c3ad),mat(0x9da9ad)],windowMat=mats.window,roofMat=mats.roof,proceduralBuildings=[];
 for(let gx=-160;gx<=120;gx+=40)for(let gz=-160;gz<=160;gz+=40){if(Math.abs(gx)<22&&Math.abs(gz)<22)continue;if(gx>105)continue;
 for(let j=0;j<3;j++){let x=gx+(j-1)*10+(Math.random()-.5)*2,z=gz+(Math.random()-.5)*15,w=7+Math.random()*3,d=7+Math.random()*4,h=9+Math.random()*25;
 let b=box(w,h,d,x,0,z,facades[Math.floor(Math.random()*facades.length)]);proceduralBuildings.push(b);let roof=box(w+.25,.35,d+.25,x,h,z,roofMat,false);proceduralBuildings.push(roof);
