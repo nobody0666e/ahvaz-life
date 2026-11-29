@@ -325,3 +325,19 @@ test('mapped buildings receive roof materials, rooftop equipment and residential
   assert.match(world, /AHVAZ_OSM_BALCONY_FLOORS/);
   assert.match(world, /AHVAZ_OSM_BALCONY_RAILS/);
 });
+
+
+test('Yuka autonomous steering is integrated for citizens with a roaming fallback', () => {
+  const aiPath = fileURLToPath(new URL('../src/systems/citizen-ai.js', import.meta.url));
+  const ai = readFileSync(aiPath, 'utf8');
+  const indexPath = fileURLToPath(new URL('../index.html', import.meta.url));
+  const html = readFileSync(indexPath, 'utf8');
+  assert.ok(ai.includes('https://esm.sh/yuka@0.7.8'));
+  assert.ok(ai.includes('new YUKA.EntityManager()'));
+  assert.ok(ai.includes('new YUKA.Vehicle()'));
+  assert.ok(ai.includes('new YUKA.WanderBehavior()'));
+  assert.ok(ai.includes('manager.update('));
+  assert.ok(html.includes('createCitizenAI(npcs)'));
+  assert.ok(html.includes('ANIMA 0.70.0 + Yuka 0.7.8'));
+  assert.ok(html.includes('built-in-fallback'));
+});
