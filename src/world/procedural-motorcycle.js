@@ -24,17 +24,17 @@ export function createProceduralMotorcycle(THREE) {
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,.19,12),metal);
     hub.rotation.z = Math.PI/2; hub.position.copy(wheel.position); bike.add(hub);
   }
-  addRod([0,.5,-.95],[0,1.08,-.28],.055,metal);
-  addRod([0,.5,.95],[0,1.05,.25],.055,metal);
-  addRod([0,1.05,-.28],[0,.66,.48],.075,frame);
-  addRod([0,.66,.48],[0,.52,-.72],.06,frame);
+  addRod([0,.5,-.95],[0,1.05,-.25],.055,metal);
+  addRod([0,.5,.95],[0,1.08,.28],.055,metal);
+  addRod([0,1.08,.28],[0,.66,-.48],.075,frame);
+  addRod([0,.66,-.48],[0,.52,.72],.06,frame);
   addBox(.48,.35,.72,0,1.12,-.05,frame);
-  addBox(.42,.18,.68,0,1.42,.5,dark);
-  addBox(.34,.13,.34,0,1.55,-.52,metal);
-  addRod([-.42,1.18,-.34],[.42,1.18,-.34],.035,metal);
-  addRod([0,1.18,-.34],[0,1.02,-.52],.035,dark);
-  addBox(.1,.12,.12,-.24,.98,.72,metal);
-  addBox(.1,.12,.12,.24,.98,.72,metal);
+  addBox(.42,.18,.68,0,1.42,-.5,dark);
+  addBox(.34,.13,.34,0,1.55,.52,metal);
+  addRod([-.42,1.18,.34],[.42,1.18,.34],.035,metal);
+  addRod([0,1.18,.34],[0,1.02,.52],.035,dark);
+  addBox(.1,.12,.12,-.24,.98,-.72,metal);
+  addBox(.1,.12,.12,.24,.98,-.72,metal);
   bike.position.y = 0;
   bike.visible = false;
   return bike;
