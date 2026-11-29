@@ -1,4 +1,5 @@
 import {AHVAZ_BUILDING_CONFIG,getAhvazBuildingChunkKey} from './ahvaz-building-data.js';
+import { buildFacadeWindowTransforms } from './building-facades.js';
 
 function makeBuildingMesh(THREE,building,material){
   const points=building.points||[];if(points.length<4)return null;
@@ -7,9 +8,32 @@ function makeBuildingMesh(THREE,building,material){
   shape.closePath();
   const geometry=new THREE.ExtrudeGeometry(shape,{depth:Math.max(2.5,Number(building.height)||3.4),bevelEnabled:false,curveSegments:1});
   geometry.rotateX(-Math.PI/2);geometry.computeVertexNormals();
+  const hash=String(building.id||'').split('').reduce((value,char)=>(value*31+char.charCodeAt(0))>>>0,2166136261);
+  const variation=.88+((hash>>>8)%1000)/1000*.16;
+  const colors=new Float32Array(geometry.attributes.position.count*3);
+  for(let i=0;i<colors.length;i+=3){colors[i]=variation;colors[i+1]=variation*(.97+((hash>>>4)%7)/100);colors[i+2]=variation*(.92+((hash>>>12)%9)/100);}
+  geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
   const mesh=new THREE.Mesh(geometry,material);mesh.name='AHVAZ_OSM_BUILDING_'+building.id;
   mesh.castShadow=true;mesh.receiveShadow=true;
   mesh.userData={osmId:building.id,heightEstimated:!!building.heightEstimated,tags:building.tags||{}};
+  return mesh;
+}
+
+function makeFacadeWindows(THREE,buildings,material){
+  const transforms=buildFacadeWindowTransforms(buildings,{maxTotal:6000});
+  if(!transforms.length||!THREE.InstancedMesh)return null;
+  const geometry=new THREE.BoxGeometry(1.05,1.18,.12);
+  const mesh=new THREE.InstancedMesh(geometry,material,transforms.length);
+  mesh.name='AHVAZ_OSM_FACADE_WINDOWS';
+  const dummy=new THREE.Object3D();
+  transforms.forEach((window,index)=>{
+    dummy.position.set(window.x,window.y,window.z);
+    dummy.rotation.set(0,window.yaw,0);
+    dummy.scale.set(1,1,1);
+    dummy.updateMatrix();mesh.setMatrixAt(index,dummy.matrix);
+  });
+  mesh.instanceMatrix.needsUpdate=true;
+  mesh.castShadow=false;mesh.receiveShadow=false;
   return mesh;
 }
 
@@ -23,7 +47,8 @@ export async function createAhvazBuildingStreaming({THREE,scene,url='./data/ahva
   if(data?.schema!==AHVAZ_BUILDING_CONFIG.schema||!data.chunks||!data.stats)throw new Error('AHVAZ OSM building dataset has an unsupported schema.');
   const size=Number(data.chunkSizeMeters)||AHVAZ_BUILDING_CONFIG.chunkSizeMeters;
   const half=Number(data.worldSizeMeters||AHVAZ_BUILDING_CONFIG.worldSizeMeters)/2;
-  const material=new THREE.MeshStandardMaterial({color:0xc8bba6,roughness:.88,metalness:.02});
+  const material=new THREE.MeshStandardMaterial({color:0xc8bba6,roughness:.88,metalness:.02,vertexColors:true});
+  const windowMaterial=new THREE.MeshStandardMaterial({color:0x476b7b,roughness:.22,metalness:.12,emissive:0x132b36,emissiveIntensity:.12});
   const cache=new Map();let centerKey=null;
   const stats=Object.freeze({...data.stats,worldSizeMeters:half*2,chunkSizeMeters:size});
   let activeFootprints=[];
@@ -44,6 +69,7 @@ export async function createAhvazBuildingStreaming({THREE,scene,url='./data/ahva
       if(!group){
         group=new THREE.Group();group.name='AHVAZ_BUILDING_CHUNK_'+key;
         for(const building of chunk.buildings||[]){const mesh=makeBuildingMesh(THREE,building,material);if(mesh)group.add(mesh);}
+        const windows=makeFacadeWindows(THREE,chunk.buildings||[],windowMaterial);if(windows)group.add(windows);
         scene.add(group);cache.set(key,group);
       }
       group.visible=true;
@@ -57,7 +83,7 @@ export async function createAhvazBuildingStreaming({THREE,scene,url='./data/ahva
     onProgress({status:'ready',centerChunk:next,visibleChunks:wanted.size,cachedChunks:cache.size,collisionFootprints:activeFootprints.length});
     return true;
   }
-  function destroy(){for(const group of cache.values()){group.traverse(o=>{if(o.geometry)o.geometry.dispose();});group.parent?.remove(group);}cache.clear();material.dispose();}
+  function destroy(){for(const group of cache.values()){group.traverse(o=>{if(o.geometry)o.geometry.dispose();});group.parent?.remove(group);}cache.clear();material.dispose();windowMaterial.dispose();}
   onProgress({status:'loaded',...stats});
   return {stats,update,destroy,get centerChunk(){return centerKey;},get cachedChunkCount(){return cache.size;},get footprints(){return activeFootprints;}};
 }
