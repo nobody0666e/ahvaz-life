@@ -339,7 +339,7 @@ test('Yuka autonomous steering is integrated for citizens with a roaming fallbac
   assert.ok(ai.includes('new YUKA.Vehicle()'));
   assert.ok(ai.includes('new YUKA.WanderBehavior(1.2, 4, 2.4)'));
   assert.ok(ai.includes('manager.update('));
-  assert.ok(html.includes('createCitizenAI(npcs)'));
+  assert.ok(html.includes('createCitizenAI(npcs,{savedState:state.citizenWorld||{}})'));
   assert.ok(html.includes('ANIMA 0.70.0 + Yuka 0.7.8'));
   assert.ok(html.includes('built-in-fallback'));
 });
