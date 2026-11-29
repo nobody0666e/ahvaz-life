@@ -122,7 +122,7 @@ function makeMesh(THREE,scene,geometry,material,name) {
   mesh.name=name;mesh.receiveShadow=true;mesh.castShadow=true;scene.add(mesh);return mesh;
 }
 function makeRibbon(THREE,scene,ways,nodes,material,widthForWay,name,elevation=0.045,offsetForWay=()=>0) {
-  const vertices=[],indices=[];
+  const vertices=[],uvs=[],indices=[];
   for(const way of ways){
     const points=wayCoordinates(way,nodes);
     if(points.length<2)continue;
@@ -134,12 +134,15 @@ function makeRibbon(THREE,scene,ways,nodes,material,widthForWay,name,elevation=0
       const ox=nx*offset,oz=nz*offset,px=nx*half,pz=nz*half,base=vertices.length/3;
       vertices.push(a.x+ox+px,elevation,a.z+oz+pz,a.x+ox-px,elevation,a.z+oz-pz,
         b.x+ox-px,elevation,b.z+oz-pz,b.x+ox+px,elevation,b.z+oz+pz);
+      const tileLength=len/6,tileWidth=Math.max(.15,(half*2)/6);
+      uvs.push(0,0,0,tileWidth,tileLength,tileWidth,tileLength,0);
       indices.push(base,base+1,base+2,base,base+2,base+3);
     }
   }
   if(!indices.length)return 0;
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));
   geometry.setIndex(indices);geometry.computeVertexNormals();
   const mesh=new THREE.Mesh(geometry,material);mesh.name=name;mesh.receiveShadow=true;scene.add(mesh);
   return indices.length/6;
@@ -423,7 +426,7 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],onProg
     const {way,points,tags,id}=record;
     const kind=classifyOsmBuilding(tags),height=parseBuildingHeight(tags);
     const material=kind==='house'?buildingMaterials[0]:kind==='commercial'?buildingMaterials[1]:buildingMaterials[index%buildingMaterials.length];
-    if(addPolygon(THREE,scene,points,material,'AHVAZ_OSM_BUILDING_'+id,height)){
+    if(addPolygon(THREE,scene,points,[material,materials.roof||buildingMaterials[2]],'AHVAZ_OSM_BUILDING_'+id,height)){
       buildingCount++;if(kind==='house')houseCount++;
       windowCount+=addBuildingWindows(THREE,scene,points,height,id,windowMaterial);
       const shopTags=shopByBuilding.get(id);
