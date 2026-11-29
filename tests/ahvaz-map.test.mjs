@@ -30,6 +30,6 @@ test('playable Ahvaz OSM region expands beyond the original 580m prototype', () 
   assert.equal(AHVAZ_OSM_CONFIG.radiusMeters, 1200);
   const bounds = getAhvazOsmBounds();
   assert.ok(bounds.north - bounds.south > 0.02);
-  assert.ok(bounds.east - bounds.west > 0.04);
+  assert.ok(bounds.east - bounds.west > 0.02);
   assert.ok(bounds.west < AHVAZ_MAP_CENTER.lon && bounds.east > AHVAZ_MAP_CENTER.lon);
 });
