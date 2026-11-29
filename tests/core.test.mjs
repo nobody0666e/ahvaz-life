@@ -132,7 +132,7 @@ test('browser entry point wires the community GLB loader', () => {
 });
 
 test('environment asset streaming covers buildings, palms, pedestrians and street props', () => {
-  assert.deepEqual(ENVIRONMENT_SEARCHES.map(group => group.id), ['buildings', 'palms', 'pedestrians', 'street-props']);
+  assert.deepEqual(ENVIRONMENT_SEARCHES.map(group => group.id), ['buildings', 'houses', 'shops', 'palms', 'pedestrians', 'street-props']);
   for (const group of ENVIRONMENT_SEARCHES) {
     assert.ok(group.query.length > 3);
     assert.ok(group.count >= 1);
@@ -157,6 +157,8 @@ test('browser entry point wires the CC0 environment streamer', () => {
   assert.ok(html.includes('data-act="bank"'));
   assert.ok(html.includes('data-act="social"'));
   assert.ok(html.includes('loadAhvazOsmWorld'));
+  assert.ok(html.includes('materials:mats'));
+  assert.ok(html.includes('origin:{x:state.x,z:state.z}'));
   assert.ok(html.includes('loadCommunityEnvironmentAssets'));
 });
 
