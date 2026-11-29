@@ -23,7 +23,9 @@ try {
       && roads.ways >= 1000
       && roads.segments >= 1000
       && roads.chunks >= 1
-      && roads.centerChunk === '0:0';
+      && roads.centerChunk === '0:0'
+      && roads.sidewalkQuads > 0
+      && roads.curbQuads > 0;
   }, null, { timeout: 90000 });
 
   await page.waitForFunction(() => {
@@ -43,7 +45,9 @@ try {
       && buildings.chunkSizeMeters === 1000
       && buildings.footprints >= 1000
       && buildings.chunks >= 1
-      && buildings.centerChunk === '0:0';
+      && buildings.centerChunk === '0:0'
+      && buildings.facadeWindowInstances > 0
+      && buildings.buildingMeshes > 0;
   }, null, { timeout: 90000 });
 
   await mkdir('artifacts', { recursive: true });
@@ -97,9 +101,11 @@ try {
       || state.roadNetwork?.ways < 1000
       || state.roadNetwork?.segments < 1000
       || state.roadNetwork?.centerChunk !== '0:0'
+      || state.roadNetwork?.sidewalkQuads < 1 || state.roadNetwork?.curbQuads < 1
       || state.buildingNetwork?.status !== 'ready'
       || state.buildingNetwork?.footprints < 1000
-      || state.buildingNetwork?.centerChunk !== '0:0') {
+      || state.buildingNetwork?.centerChunk !== '0:0'
+      || state.buildingNetwork?.facadeWindowInstances < 1 || state.buildingNetwork?.buildingMeshes < 1) {
     throw new Error('Game, road network, or interactive map did not become ready: ' + JSON.stringify(state));
   }
 
