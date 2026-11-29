@@ -38,6 +38,7 @@ export const SHOP_CATALOG = Object.freeze({
   data: { title: 'بسته اینترنت', price: 50000 },
   home: { title: 'آپارتمان کوچک', price: 85000000 },
   vehicle: { title: 'خودروی شهری', price: 18000000 },
+  motorcycle: { title: 'موتورسیکلت شهری', price: 4500000 },
   console: { title: 'کنسول بازی', price: 18000000 },
   laptop: { title: 'لپ‌تاپ', price: 32000000 },
   pc: { title: 'کامپیوتر رومیزی', price: 45000000 }
@@ -60,7 +61,10 @@ export function createLifeState(input = {}, now = Date.now()) {
   state.phone.credit = Math.max(0, Number(state.phone.credit) || 0);
   state.phone.dataGb = Math.max(0, Number(state.phone.dataGb) || 0);
   state.job = { title: 'فروشنده فروشگاه', level: 1, xp: 0, ...(state.job || {}) };
-  state.vehicle = { owned: false, model: 'خودروی شهری', fuel: 100, ...(state.vehicle || {}) };
+  state.vehicle = { owned: false, model: 'خودروی شهری', fuel: 100, motorcycleOwned: false, motorcycleFuel: 100, ...(state.vehicle || {}) };
+  state.vehicle.motorcycleFuel = Math.max(0, Math.min(100, Number(state.vehicle.motorcycleFuel) || 0));
+  if (typeof state.vehicle.motorcycleOwned !== 'boolean') state.vehicle.motorcycleOwned = false;
+  if (typeof state.inMotorcycle !== 'boolean') state.inMotorcycle = false;
   state.vehicle.fuel = Math.max(0, Math.min(100, Number(state.vehicle.fuel) || 0));
   state.relationships = { ...(state.relationships || {}) };
   state.npcMemory = { ...(state.npcMemory || {}) };
@@ -80,6 +84,7 @@ export function createLifeState(input = {}, now = Date.now()) {
   state.lastSimulatedAt = Math.max(0, Number(state.lastSimulatedAt) || now);
   if (typeof state.home !== 'boolean') state.home = false;
   if (typeof state.inCar !== 'boolean') state.inCar = false;
+  if (typeof state.inMotorcycle !== 'boolean') state.inMotorcycle = false;
   return state;
 }
 
@@ -155,6 +160,7 @@ export function purchaseItem(state, itemId) {
   if (!item) return { ok: false, message: 'این کالا در فروشگاه موجود نیست.' };
   if (itemId === 'home' && state.home) return { ok: false, message: 'از قبل خانه داری.' };
   if (itemId === 'vehicle' && state.vehicle.owned) return { ok: false, message: 'از قبل خودرو داری.' };
+  if (itemId === 'motorcycle' && state.vehicle.motorcycleOwned) return { ok: false, message: 'از قبل موتورسیکلت داری.' };
   const discount = state.activeEvent?.id === 'market-sale' && ['food', 'water'].includes(itemId) ? 0.8 : 1;
   const price = Math.round(item.price * discount);
   if (state.money < price) return { ok: false, message: 'موجودی نقدی برای خرید کافی نیست.' };
@@ -164,6 +170,7 @@ export function purchaseItem(state, itemId) {
   if (itemId === 'data') { state.phone.dataGb += 10; state.phone.dataExpiryDay = state.cityDay + 30; }
   if (itemId === 'home') state.home = true;
   if (itemId === 'vehicle') state.vehicle.owned = true;
+  if (itemId === 'motorcycle') { state.vehicle.motorcycleOwned = true; state.vehicle.motorcycleFuel = 100; }
   if (itemId === 'console') state.inventory.console = true;
   if (itemId === 'laptop') state.inventory.laptop = true;
   if (itemId === 'pc') state.inventory.pc = true;
