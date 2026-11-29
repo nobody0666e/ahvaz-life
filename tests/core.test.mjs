@@ -59,11 +59,11 @@ test('graphics presets configure pixel ratio, shadows and draw distance', () => 
   const profile = applyGraphicsPreset({
     renderer, sun, scene, preset: 'Ultra', pixelRatio: 2,
   });
-  assert.equal(calls.pixel, 1.6);
+  assert.equal(calls.pixel, 2);
   assert.equal(renderer.shadowMap.enabled, true);
   assert.equal(sun.castShadow, true);
   assert.deepEqual(calls.shadowMap, [4096, 4096]);
-  assert.equal(scene.fog.far, 410);
+  assert.equal(scene.fog.far, 520);
   assert.equal(profile, GRAPHICS_PROFILES.Ultra);
 });
 
