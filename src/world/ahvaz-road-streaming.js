@@ -46,13 +46,13 @@ function makeBridgeStructures(THREE,segments,key){
   if(transforms.rails.length){
     const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),railMaterial,transforms.rails.length);
     const dummy=new THREE.Object3D();
-    transforms.rails.forEach((t,i)=>{dummy.position.set(t.x,.92,t.z);dummy.rotation.set(0,t.yaw,0);dummy.scale.set(t.length,.12,.12);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
+    transforms.rails.forEach((t,i)=>{dummy.position.set(t.x,t.deckY+t.height/2,t.z);dummy.rotation.set(0,t.yaw,0);dummy.scale.set(t.length,t.height,.12);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
     mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;mesh.name='AHVAZ_BRIDGE_RAILS';group.add(mesh);
   }
   if(transforms.piers.length){
     const mesh=new THREE.InstancedMesh(new THREE.CylinderGeometry(.42,.58,1,8),pierMaterial,transforms.piers.length);
     const dummy=new THREE.Object3D();
-    transforms.piers.forEach((t,i)=>{dummy.position.set(t.x,-.65,t.z);dummy.scale.set(1,t.height,1);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
+    transforms.piers.forEach((t,i)=>{dummy.position.set(t.x,t.deckY-t.height/2,t.z);dummy.scale.set(1,t.height,1);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
     mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;mesh.name='AHVAZ_BRIDGE_PIERS';group.add(mesh);
   }
   group.userData={bridgeRails:transforms.rails.length,bridgePiers:transforms.piers.length};return group;
@@ -75,7 +75,8 @@ function buildChunkGroup(THREE,scene,key,chunk,materials){
   const add=(vertices,indices,material,name)=>{const mesh=makeRoadMesh(THREE,vertices,indices,material,name+'_'+key);if(mesh)group.add(mesh);};
   add(asphaltVertices,asphaltIndices,materials.asphalt,'AHVAZ_ROAD_SURFACE');add(pathVertices,pathIndices,materials.sidewalk||materials.asphalt,'AHVAZ_PATH_SURFACE');add(sidewalkVertices,sidewalkIndices,materials.sidewalk||materials.asphalt,'AHVAZ_SIDEWALK_SURFACE');add(curbVertices,curbIndices,materials.white||materials.sidewalk||materials.asphalt,'AHVAZ_CURB_SURFACE');add(markingVertices,markingIndices,materials.roadLine,'AHVAZ_ROAD_MARKINGS');
   const lights=makeStreetLights(THREE,buildAhvazStreetLightTransforms(streetSegments,{maxTotal:500}),key);if(lights)group.add(lights);
-  group.userData={sidewalkQuads:sidewalkIndices.length/6,curbQuads:curbIndices.length/6,streetLights:lights?.userData.count||0};
+  const bridges=makeBridgeStructures(THREE,bridgeSegments,key);if(bridges)group.add(bridges);
+  group.userData={sidewalkQuads:sidewalkIndices.length/6,curbQuads:curbIndices.length/6,streetLights:lights?.userData.count||0,bridgeRails:bridges?.userData.bridgeRails||0,bridgePiers:bridges?.userData.bridgePiers||0};
   scene.add(group);return group;
 }
 function disposeGroup(group){if(!group)return;group.traverse(object=>{if(object.geometry)object.geometry.dispose();if(object.material){if(Array.isArray(object.material))object.material.forEach(material=>material.dispose());else if(object.material!==undefined&&object.material.userData?.ownedByChunk)object.material.dispose();}});group.parent?.remove(group);}
