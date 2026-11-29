@@ -537,8 +537,8 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
   const buildings=ways.filter(way=>isMappedBuildingFootprint(way)&&isClosedFootprint(way));
   const waterways=ways.filter(way=>way.tags?.waterway||way.tags?.natural==='water');
   const parks=ways.filter(way=>way.tags?.leisure==='park'||/^(grass|forest|recreation_ground)$/.test(way.tags?.landuse||''));
-  const pois=[...nodes.values()].filter(node=>node.tags&&(node.tags.shop||node.tags.amenity||node.tags.office||node.tags.craft||node.tags.highway==='bus_stop'||node.tags.public_transport==='platform'));
-  const busStopNodes=pois.filter(node=>node.tags?.highway==='bus_stop'||node.tags?.public_transport==='platform');
+  const pois=[...nodes.values()].filter(node=>node.tags&&(node.tags.shop||node.tags.amenity||node.tags.office||node.tags.craft));
+  const busStopNodes=[...nodes.values()].filter(node=>node.tags&&(node.tags.highway==='bus_stop'||node.tags.public_transport==='platform'));
   const crossings=[...nodes.values()].filter(node=>node.tags?.highway==='crossing');
   const buildingRecords=buildings.map(way=>({way,points:wayCoordinates(way,nodes),tags:{...way.tags},id:way.id}));
   for (const record of buildingRecords) {
@@ -634,7 +634,8 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
     floors.castShadow=true;rails.castShadow=true;scene.add(floors,rails);
   }
   let parkTrees=0,busStops=0;
-  if(render.parks!==false){parks.forEach(way=>{const points=wayCoordinates(way,nodes);if(addPolygon(THREE,scene,points,green,'AHVAZ_OSM_PARK_'+way.id))parkCount++;});parkTrees=addParkPalmTrees(THREE,scene,parks,nodes,buildingRecords);busStops=addBusStopShelters(THREE,scene,busStopNodes,roads,nodes);}
+  if(render.parks!==false){parks.forEach(way=>{const points=wayCoordinates(way,nodes);if(addPolygon(THREE,scene,points,green,'AHVAZ_OSM_PARK_'+way.id))parkCount++;});parkTrees=addParkPalmTrees(THREE,scene,parks,nodes,buildingRecords);}
+  if(render.busStops!==false)busStops=addBusStopShelters(THREE,scene,busStopNodes,roads,nodes);
   if(render.waterAreas!==false)waterways.filter(way=>way.tags?.natural==='water').forEach(way=>{
     const points=wayCoordinates(way,nodes);if(addPolygon(THREE,scene,points,water,'AHVAZ_OSM_WATER_AREA_'+way.id))waterAreaCount++;
   });
