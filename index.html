@@ -429,7 +429,8 @@ for(let i=0;i<npcCount;i++){
  p.position.set(state.x+Math.cos(angle)*radius,0,state.z+Math.sin(angle)*radius);
  scene.add(p);
  const locomotion=new Locomotion(rig);
- const citizen={id:'citizen-'+(i+1),p,rig,locomotion,rand,origin:p.position.clone(),target:new T.Vector3(),velocity:new T.Vector3(),speed:getNpcWalkingSpeed(rand),wait:rand()*2,role:['مغازه‌دار','دانشجو','راننده','کارمند','شهروند'][i%5]};
+ const profile=CITY_NPCS[i]||null;
+ const citizen={id:profile?.id||'citizen-'+(i+1),name:profile?.name||'شهروند '+(i+1),profileId:profile?.id||null,home:profile?.home||'اهواز',p,rig,locomotion,rand,origin:p.position.clone(),target:new T.Vector3(),velocity:new T.Vector3(),speed:getNpcWalkingSpeed(rand),wait:rand()*2,role:profile?.role||['مغازه‌دار','دانشجو','راننده','کارمند','شهروند'][i%5]};
  citizen.target.set(citizen.origin.x+(rand()-.5)*34,0,citizen.origin.z+(rand()-.5)*34);
  npcs.push(citizen);
 }
@@ -448,7 +449,23 @@ createCitizenAI(npcs,{savedState:state.citizenWorld||{}}).then(ai => {
  console.warn('Yuka citizen AI unavailable; built-in roaming remains active:', error);
  window.__AHVAZ_CITIZENS__.ai = 'built-in-fallback';
 });
-let yaw=0,drag=false,lastX=0;renderer.domElement.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX});addEventListener('pointerup',()=>drag=false);addEventListener('pointermove',e=>{if(drag){yaw-=(e.clientX-lastX)*.004;lastX=e.clientX}});
+let yaw=0,drag=false,lastX=0,lastY=0,pointerMoved=false;
+const npcRaycaster=new T.Raycaster();
+renderer.domElement.addEventListener('pointerdown',e=>{drag=true;pointerMoved=false;lastX=e.clientX;lastY=e.clientY});
+addEventListener('pointerup',e=>{
+ if(drag&&!pointerMoved&&e.target===renderer.domElement){
+  const rect=renderer.domElement.getBoundingClientRect();
+  const point=new T.Vector2((e.clientX-rect.left)/rect.width*2-1,-((e.clientY-rect.top)/rect.height)*2+1);
+  npcRaycaster.setFromCamera(point,camera);
+  const hit=npcRaycaster.intersectObjects(npcs.map(n=>n.p),true)[0];
+  let root=hit?.object;
+  while(root&&!npcs.some(n=>n.p===root))root=root.parent;
+  const citizen=npcs.find(n=>n.p===root);
+  if(citizen?.profileId)openNpcChat(citizen.profileId);
+ }
+ drag=false;
+});
+addEventListener('pointermove',e=>{if(drag){if(Math.hypot(e.clientX-lastX,e.clientY-lastY)>3)pointerMoved=true;yaw-=(e.clientX-lastX)*.004;lastX=e.clientX;lastY=e.clientY}});
 const timer=new T.Clock();let elapsed=0,acc=0;
 applyQuality();syncTools();let autosave=0;
 function frame(){

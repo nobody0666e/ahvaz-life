@@ -441,6 +441,17 @@ test('Gemma 3 1B NPC prompts preserve Ahvaz citizen identity and Persian dialogu
   const messages=buildNpcMessages(npc,[{role:'user',content:'سلام'}],'امروز کجا کار می‌کنی؟',{time:'09:30'},[]);
   assert.equal(messages.at(-2).content,'سلام');assert.equal(messages.at(-1).role,'user');assert.match(messages[0].content,/اهواز/);
 });
+test('the ten named Gemma citizens are attached to visible walking NPC agents', () => {
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  const ai=readFileSync(new URL('../src/systems/citizen-ai.js',import.meta.url),'utf8');
+  assert.ok(html.includes('const profile=CITY_NPCS[i]||null'));
+  assert.ok(html.includes("id:profile?.id||'citizen-'+(i+1)"));
+  assert.ok(html.includes('npcRaycaster.intersectObjects(npcs.map(n=>n.p),true)'));
+  assert.ok(html.includes('if(citizen?.profileId)openNpcChat(citizen.profileId)'));
+  assert.ok(ai.includes("role.includes('راننده')"));
+  assert.ok(ai.includes("role.includes('فروشنده')"));
+});
+
 test('Gemma NPC chat is wired to the live people menu and stays in a worker', () => {
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
   const worker=readFileSync(new URL('../src/systems/gemma-npc-worker.js',import.meta.url),'utf8');

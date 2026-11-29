@@ -84,10 +84,10 @@ function poiMatches(poi, activity, role) {
   if (activity === 'meal') return ['restaurant','cafe','fast_food','food_court'].includes(amenity) || ['bakery','convenience'].includes(shop);
   if (activity === 'leisure') return ['park','cafe','cinema','sports_centre','library'].includes(amenity) || ['books','clothes','mall'].includes(shop);
   if (activity === 'work') {
-    if (role === 'دانشجو') return ['university','college','school'].includes(amenity);
-    if (role === 'راننده') return ['taxi','bus_station','fuel'].includes(amenity);
-    if (role === 'مغازه‌دار') return !!shop || ['marketplace','retail'].includes(amenity);
-    if (role === 'کارمند') return !!office || ['bank','townhall'].includes(amenity);
+    if (role.includes('دانشجو')) return ['university','college','school'].includes(amenity);
+    if (role.includes('راننده')) return ['taxi','bus_station','fuel'].includes(amenity);
+    if (role.includes('فروشنده') || role.includes('مغازه‌دار') || role.includes('کافه')) return !!shop || ['marketplace','retail','cafe','restaurant'].includes(amenity);
+    if (role.includes('کارمند') || role.includes('برنامه‌نویس') || role.includes('طراح')) return !!office || ['bank','townhall','office'].includes(amenity);
     return !!shop || !!office || ['school','hospital','clinic','university'].includes(amenity);
   }
   if (activity === 'morning') return ['cafe','bakery'].includes(amenity) || ['bakery','convenience'].includes(shop);
