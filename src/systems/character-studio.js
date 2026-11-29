@@ -39,6 +39,7 @@ export function normalizeCharacterProfile(input = {}) {
 export function deriveCharacterFromPrompt(prompt, base = DEFAULT_CHARACTER_PROFILE) {
   const text = String(prompt || '').trim().slice(0, 500);
   const normalized = text.toLocaleLowerCase('fa');
+  const asciiDigits = normalized.replace(/[۰-۹٠-٩]/g, digit => String('۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩'.indexOf(digit) % 10));
   const profile = normalizeCharacterProfile({ ...base, prompt: text, seed: hashText(text || 'ahvaz-life-character') });
 
   if (/(زن|دختر|مونث|female|woman)/i.test(normalized)) profile.bodyType = 'feminine';
