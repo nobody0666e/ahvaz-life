@@ -20,8 +20,16 @@ jobs:
           mkdir -p dist
           zip -j dist/AHVAZ_LIFE_WEB.zip index.html README.md
 
-      - name: Update downloadable asset in the stable release
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release upload latest dist/AHVAZ_LIFE_WEB.zip --clobber
+      - name: Publish a versioned downloadable release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: "build-${{ github.run_number }}"
+          target_commitish: main
+          name: "AHVAZ LIFE build ${{ github.run_number }}"
+          body: |
+            بسته قابل دانلود بازی AHVAZ LIFE.
+
+            برای اجرا، فایل ZIP را استخراج کنید و index.html را با مرورگر باز کنید.
+            برای بارگذاری موتور سه‌بعدی، اتصال اینترنت لازم است.
+          files: dist/AHVAZ_LIFE_WEB.zip
+          make_latest: true
