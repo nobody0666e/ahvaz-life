@@ -1,4 +1,5 @@
 import { AHVAZ_ROAD_DATA_CONFIG, classifyAhvazRoad, getAhvazRoadChunkKey } from './ahvaz-road-data.js';
+import { getAhvazRoadsideOffsets } from './roadside-geometry.js';
 
 function makeRoadMesh(THREE,vertices,indices,material,name){
   if(!indices.length)return null;
@@ -26,6 +27,7 @@ function roadElevation(way){
 }
 function buildChunkGroup(THREE,scene,key,chunk,materials){
   const asphaltVertices=[],asphaltIndices=[],pathVertices=[],pathIndices=[],markingVertices=[],markingIndices=[];
+  const sidewalkVertices=[],sidewalkIndices=[],curbVertices=[],curbIndices=[];
   for(const segment of chunk.segments||[]){
     const [wayIndex,ax,az,bx,bz]=segment,way=chunk.ways[wayIndex];
     if(!way)continue;
@@ -37,6 +39,12 @@ function buildChunkGroup(THREE,scene,key,chunk,materials){
       pushRoadQuad(pathVertices,pathIndices,a,b,width/2,elevation+.012);
     }else{
       pushRoadQuad(asphaltVertices,asphaltIndices,a,b,width/2,elevation);
+      if(category!=='service'&&!way.tunnel){
+        for(const edge of getAhvazRoadsideOffsets(a,b,width)){
+          pushRoadQuad(sidewalkVertices,sidewalkIndices,edge.sidewalk.a,edge.sidewalk.b,edge.sidewalk.width/2,elevation+.025);
+          pushRoadQuad(curbVertices,curbIndices,edge.curb.a,edge.curb.b,edge.curb.width/2,elevation+.105);
+        }
+      }
       const length=Math.hypot(b.x-a.x,b.z-a.z);
       if(['arterial','collector'].includes(category)&&width>=6.2&&length>=7){
         const dx=b.x-a.x,dz=b.z-a.z,ux=dx/length,uz=dz/length;
@@ -53,8 +61,10 @@ function buildChunkGroup(THREE,scene,key,chunk,materials){
   const group=new THREE.Group();group.name='AHVAZ_ROAD_CHUNK_'+key;
   const road=makeRoadMesh(THREE,asphaltVertices,asphaltIndices,materials.asphalt,'AHVAZ_ROAD_SURFACE_'+key);
   const paths=makeRoadMesh(THREE,pathVertices,pathIndices,materials.sidewalk||materials.asphalt,'AHVAZ_PATH_SURFACE_'+key);
+  const sidewalks=makeRoadMesh(THREE,sidewalkVertices,sidewalkIndices,materials.sidewalk||materials.asphalt,'AHVAZ_SIDEWALK_SURFACE_'+key);
+  const curbs=makeRoadMesh(THREE,curbVertices,curbIndices,materials.white||materials.sidewalk||materials.asphalt,'AHVAZ_CURB_SURFACE_'+key);
   const markings=makeRoadMesh(THREE,markingVertices,markingIndices,materials.roadLine,'AHVAZ_ROAD_MARKINGS_'+key);
-  if(road)group.add(road);if(paths)group.add(paths);if(markings)group.add(markings);
+  if(road)group.add(road);if(paths)group.add(paths);if(sidewalks)group.add(sidewalks);if(curbs)group.add(curbs);if(markings)group.add(markings);
   scene.add(group);return group;
 }
 function disposeGroup(group){
