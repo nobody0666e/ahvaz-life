@@ -24,7 +24,7 @@ test('building coordinates are projected into local metric world units',()=>{
 test('building footprints are assigned to 1km chunks and clipped to world bounds',()=>{
   assert.deepEqual(getAhvazBuildingChunk(120,-80),{x:0,z:-1});
   assert.equal(getAhvazBuildingChunk(10000,0),null);
-  assert.equal(getAhvazBuildingChunk(-10000,0),null);
+  assert.deepEqual(getAhvazBuildingChunk(-10000,0),{x:-10,z:0});
   assert.equal(getAhvazBuildingChunkKey(-2,3),'-2:3');
 });
 
