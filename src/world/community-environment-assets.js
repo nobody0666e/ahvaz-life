@@ -1,9 +1,7 @@
 // Runtime discovery and streaming of CC0 environment models for AHVAZ LIFE.
 // Catalogue: 3DAssets.dev public REST API. Models are streamed as self-contained GLB files.
 export const ENVIRONMENT_SEARCHES = Object.freeze([
-  { id: 'buildings', query: 'urban building apartment house', count: 4, height: 22, placements: [[-95,-95],[-95,-45],[-95,45],[-95,95],[95,-95],[95,-45],[95,45],[95,95],[-145,-20],[145,20]] },
-  { id: 'houses', query: 'small residential house low rise home', count: 4, height: 8.5, placements: [[-42,-58],[-42,58],[42,-58],[42,58],[-70,-18],[70,18]] },
-  { id: 'shops', query: 'small urban shop storefront commercial building', count: 3, height: 6.5, placements: [[-30,-26],[30,-26],[-30,26],[30,26]] },
+  // Decorative assets only. Buildings and storefronts must come from OSM footprints.
   { id: 'palms', query: 'palm tree', count: 3, height: 7, placements: [[-22,-125],[-22,-85],[-22,-45],[-22,45],[-22,85],[-22,125],[22,-125],[22,-85],[22,-45],[22,45],[22,85],[22,125],[92,-90],[92,-30],[92,30],[92,90]] },
   { id: 'pedestrians', query: 'human pedestrian person', count: 3, height: 1.75, placements: [[-8,-18],[8,-18],[-18,18],[18,18],[-30,55],[30,55],[-30,-55],[30,-55],[-48,8],[48,8]] },
   { id: 'street-props', query: 'urban street furniture bus stop bench street lamp', count: 4, height: 2.8, placements: [[-35,-35],[35,-35],[-35,35],[35,35],[-75,0],[75,0],[0,-75],[0,75]] }
