@@ -422,6 +422,7 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],onProg
     const width=Number.parseFloat(way.tags?.width||'');return Number.isFinite(width)?Math.min(24,Math.max(2,width)):5.5;
   },'AHVAZ_OSM_WATERWAYS',.02);
   let buildingCount=0,houseCount=0,shopCount=0,parkCount=0,waterAreaCount=0,windowCount=0;
+  const roofAcUnits=[],roofWaterTanks=[],balconyPlacements=[];
   buildingRecords.forEach((record,index)=>{
     const {way,points,tags,id}=record;
     const kind=classifyOsmBuilding(tags),height=parseBuildingHeight(tags);
@@ -429,10 +430,41 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],onProg
     if(addPolygon(THREE,scene,points,[material,materials.roof||buildingMaterials[2]],'AHVAZ_OSM_BUILDING_'+id,height)){
       buildingCount++;if(kind==='house')houseCount++;
       windowCount+=addBuildingWindows(THREE,scene,points,height,id,windowMaterial);
+      const center=polygonCentroid(points);
+      if(index%2===0&&height>=4.5)roofAcUnits.push({x:center.x+(index%3-1)*1.1,z:center.z+(index%5-2)*.55,y:height+.38});
+      if(index%6===0&&height>=4.5)roofWaterTanks.push({x:center.x-1.25,z:center.z+.8,y:height+.62});
+      if(kind==='residential'&&height>=7&&index%3===0){
+        const frontage=nearestRoadFrontage(points,roads,nodes);
+        if(frontage&&frontage.length>=5)balconyPlacements.push({x:frontage.mid.x+frontage.nx*.58,y:1.55,z:frontage.mid.z+frontage.nz*.58,angle:frontage.angle});
+      }
       const shopTags=shopByBuilding.get(id);
       if(shopTags&&addShopFront(THREE,scene,points,roads,nodes,shopTags,id,materials))shopCount++;
     }
   });
+  if(roofAcUnits.length){
+    const geometry=new THREE.BoxGeometry(1.05,.62,.82);
+    const material=materials.metal||materials.dark;
+    const mesh=new THREE.InstancedMesh(geometry,material,roofAcUnits.length),dummy=new THREE.Object3D();
+    roofAcUnits.forEach((p,i)=>{dummy.position.set(p.x,p.y,p.z);dummy.rotation.y=(i%4)*Math.PI/2;dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
+    mesh.name='AHVAZ_OSM_ROOFTOP_AC_UNITS';mesh.castShadow=true;scene.add(mesh);
+  }
+  if(roofWaterTanks.length){
+    const geometry=new THREE.CylinderGeometry(.48,.52,1.12,12);
+    const mesh=new THREE.InstancedMesh(geometry,materials.dark||buildingMaterials[2],roofWaterTanks.length),dummy=new THREE.Object3D();
+    roofWaterTanks.forEach((p,i)=>{dummy.position.set(p.x,p.y,p.z);dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);});
+    mesh.name='AHVAZ_OSM_ROOFTOP_WATER_TANKS';mesh.castShadow=true;scene.add(mesh);
+  }
+  if(balconyPlacements.length){
+    const dummy=new THREE.Object3D();
+    const floors=new THREE.InstancedMesh(new THREE.BoxGeometry(2.6,.16,.95),materials.roof||buildingMaterials[2],balconyPlacements.length);
+    const rails=new THREE.InstancedMesh(new THREE.BoxGeometry(2.55,.09,.09),materials.metal||materials.dark,balconyPlacements.length);
+    balconyPlacements.forEach((p,i)=>{
+      dummy.position.set(p.x,p.y,p.z);dummy.rotation.y=p.angle;dummy.updateMatrix();floors.setMatrixAt(i,dummy.matrix);
+      dummy.position.set(p.x,p.y+.48,p.z);dummy.rotation.y=p.angle;dummy.updateMatrix();rails.setMatrixAt(i,dummy.matrix);
+    });
+    floors.name='AHVAZ_OSM_BALCONY_FLOORS';rails.name='AHVAZ_OSM_BALCONY_RAILS';
+    floors.castShadow=true;rails.castShadow=true;scene.add(floors,rails);
+  }
   parks.forEach(way=>{const points=wayCoordinates(way,nodes);if(addPolygon(THREE,scene,points,green,'AHVAZ_OSM_PARK_'+way.id))parkCount++;});
   waterways.filter(way=>way.tags?.natural==='water').forEach(way=>{
     const points=wayCoordinates(way,nodes);if(addPolygon(THREE,scene,points,water,'AHVAZ_OSM_WATER_AREA_'+way.id))waterAreaCount++;
