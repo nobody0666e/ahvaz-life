@@ -8,7 +8,7 @@ import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-set
 import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
 import { COMMUNITY_VEHICLE_ASSETS } from '../src/world/community-vehicle-assets.js';
 import { ENVIRONMENT_SEARCHES, assetUrl, recordsFrom, unwrapAssetPayload } from '../src/world/community-environment-assets.js';
-import { AHVAZ_OSM_CONFIG, buildOverpassQuery, localizeOsmCoordinate, roadWidthForClass, pointInOsmPolygon, polygonCentroid, classifyOsmBuilding } from '../src/world/ahvaz-osm-world.js';
+import { AHVAZ_OSM_CONFIG, buildOverpassQuery, localizeOsmCoordinate, roadWidthForClass, roadWidthForWay, pointInOsmPolygon, polygonCentroid, classifyOsmBuilding } from '../src/world/ahvaz-osm-world.js';
 import { AHVAZ_GENERATED_STREET_ASSET, normalizeGeneratedAsset } from '../src/world/generated-ahvaz-street.js';
 
 function fakeStorage(initial = {}) {
@@ -289,4 +289,10 @@ test('OSM footprint helpers classify and position real buildings', () => {
   assert.equal(classifyOsmBuilding({building:'detached'}), 'house');
   assert.equal(classifyOsmBuilding({building:'retail'}), 'commercial');
   assert.equal(classifyOsmBuilding({building:'apartments'}), 'residential');
+});
+
+test('OSM tagged road width and lane count override generic road classes', () => {
+  assert.equal(roadWidthForWay({tags:{highway:'residential',width:'7.2'}}),7.2);
+  assert.equal(roadWidthForWay({tags:{highway:'primary',lanes:'3'}}),9.45);
+  assert.equal(roadWidthForWay({tags:{highway:'residential'}}),4.5);
 });
