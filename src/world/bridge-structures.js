@@ -11,7 +11,7 @@ export function buildAhvazBridgeTransforms(segments, options = {}) {
     const dx=b.x-a.x,dz=b.z-a.z,length=Math.hypot(dx,dz);
     if (length < 8) continue;
     const width=Math.max(2.5,Math.min(40,Number(way.width)||6));
-    const yaw=Math.atan2(dx,dz),nx=-dz/length,nz=dx/length;
+    const yaw=Math.atan2(-dz,dx),nx=-dz/length,nz=dx/length;
     for (const side of [-1,1]) {
       rails.push({x:(a.x+b.x)/2+nx*(width/2+railOffset)*side,z:(a.z+b.z)/2+nz*(width/2+railOffset)*side,yaw,length,height:1.05});
       if(rails.length>=maxTotal)return {rails:rails.slice(0,maxTotal),piers};
