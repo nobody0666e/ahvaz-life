@@ -1,13 +1,13 @@
-// Yuka-backed autonomous steering for AHVAZ LIFE citizens.
-// Yuka is MIT-licensed and runs independently from the Three.js render layer.
+// Yuka-backed pedestrian AI: OSM-road routing, daily routines and crowd separation.
+// Yuka is MIT licensed. ANIMA remains responsible for humanoid rigs and animation.
 const YUKA_MODULE_URL = 'https://esm.sh/yuka@0.7.8';
 let yukaPromise;
 
 function loadYuka() {
   if (!yukaPromise) {
     yukaPromise = import(YUKA_MODULE_URL).then(module => {
-      if (!module.EntityManager || !module.Vehicle || !module.WanderBehavior) {
-        throw new Error('Yuka steering exports are unavailable');
+      for (const name of ['EntityManager','Vehicle','WanderBehavior','Path','Vector3','FollowPathBehavior','SeparationBehavior']) {
+        if (!module[name]) throw new Error('Yuka export unavailable: ' + name);
       }
       return module;
     });
@@ -15,39 +15,193 @@ function loadYuka() {
   return yukaPromise;
 }
 
-export async function createCitizenAI(citizens, { roamRadius = 30 } = {}) {
+function nearestNode(point, nodes) {
+  let best = null, bestDistance = Infinity;
+  for (const node of nodes) {
+    const distance = (node.x-point.x)**2 + (node.z-point.z)**2;
+    if (distance < bestDistance) { best = node; bestDistance = distance; }
+  }
+  return best;
+}
+
+export function findRoadRoute(network, fromPoint, toPoint) {
+  const nodes = network?.nodes || [];
+  if (nodes.length < 2) return [];
+  const byId = new Map(nodes.map(node => [String(node.id), node]));
+  const start = nearestNode(fromPoint, nodes), goal = nearestNode(toPoint, nodes);
+  if (!start || !goal) return [];
+  const distances = new Map([[start.id, 0]]);
+  const previous = new Map();
+  const open = new Set([start.id]);
+  while (open.size) {
+    let currentId = null, currentDistance = Infinity;
+    for (const id of open) {
+      const distance = distances.get(id) ?? Infinity;
+      if (distance < currentDistance) { currentDistance = distance; currentId = id; }
+    }
+    if (currentId === null || currentId === goal.id) break;
+    open.delete(currentId);
+    const current = byId.get(currentId);
+    for (const edge of current?.edges || []) {
+      const next = String(edge.id);
+      if (!byId.has(next)) continue;
+      const candidate = currentDistance + Math.max(0.01, Number(edge.cost) || 1);
+      if (candidate < (distances.get(next) ?? Infinity)) {
+        distances.set(next, candidate);
+        previous.set(next, currentId);
+        open.add(next);
+      }
+    }
+  }
+  if (start.id !== goal.id && !previous.has(goal.id)) return [];
+  const route = [goal];
+  let cursor = goal.id;
+  while (cursor !== start.id) {
+    cursor = previous.get(cursor);
+    if (!cursor) return [];
+    route.push(byId.get(cursor));
+  }
+  route.reverse();
+  return route;
+}
+
+function activityFor(hour, role) {
+  if (hour < 6 || hour >= 21) return 'home';
+  if (hour < 8) return 'morning';
+  if (hour < 12) return 'work';
+  if (hour < 14) return 'meal';
+  if (hour < 18) return 'work';
+  if (hour < 21) return 'leisure';
+  return 'home';
+}
+
+function poiMatches(poi, activity, role) {
+  const tags = poi.tags || {};
+  const shop = String(tags.shop || '');
+  const amenity = String(tags.amenity || '');
+  const office = String(tags.office || '');
+  if (activity === 'meal') return ['restaurant','cafe','fast_food','food_court'].includes(amenity) || ['bakery','convenience'].includes(shop);
+  if (activity === 'leisure') return ['park','cafe','cinema','sports_centre','library'].includes(amenity) || ['books','clothes','mall'].includes(shop);
+  if (activity === 'work') {
+    if (role === 'دانشجو') return ['university','college','school'].includes(amenity);
+    if (role === 'راننده') return ['taxi','bus_station','fuel'].includes(amenity);
+    if (role === 'مغازه‌دار') return !!shop || ['marketplace','retail'].includes(amenity);
+    if (role === 'کارمند') return !!office || ['bank','townhall'].includes(amenity);
+    return !!shop || !!office || ['school','hospital','clinic','university'].includes(amenity);
+  }
+  if (activity === 'morning') return ['cafe','bakery'].includes(amenity) || ['bakery','convenience'].includes(shop);
+  return false;
+}
+
+function pickDestination(citizen, network, activity) {
+  const pois = (network?.pois || []).filter(poi => poiMatches(poi, activity, citizen.role));
+  if (pois.length) return pois[Math.floor(citizen.rand() * pois.length)];
+  const nodes = network?.nodes || [];
+  if (!nodes.length) return null;
+  if (activity === 'home') return nearestNode(citizen.origin, nodes);
+  const local = nodes.filter(node => Math.hypot(node.x-citizen.p.position.x,node.z-citizen.p.position.z) < 55);
+  const pool = local.length ? local : nodes;
+  return pool[Math.floor(citizen.rand() * pool.length)];
+}
+
+export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork = null } = {}) {
   const YUKA = await loadYuka();
   const manager = new YUKA.EntityManager();
+  let activeNetwork = roadNetwork;
+  let clock = { hour: 8, minute: 0, day: 1 };
   const agents = citizens.map(citizen => {
     const vehicle = new YUKA.Vehicle();
-    vehicle.maxSpeed = Math.max(0.35, citizen.speed);
-    vehicle.maxForce = 3.5;
+    vehicle.maxSpeed = Math.max(0.55, citizen.speed);
+    vehicle.maxForce = 7;
     vehicle.mass = 1;
     vehicle.position.set(citizen.p.position.x, 0, citizen.p.position.z);
-    vehicle.steering.add(new YUKA.WanderBehavior());
+    vehicle.updateNeighborhood = true;
+    vehicle.neighborhoodRadius = 2.8;
+    vehicle.steering.add(new YUKA.WanderBehavior(1.2, 4, 2.4));
+    vehicle.steering.add(new YUKA.SeparationBehavior());
     manager.add(vehicle);
-    return { citizen, vehicle };
+    return { citizen, vehicle, slot: -1, destination: null, reached: false, behavior: null };
   });
+
+  function routeAgent(agent, activity) {
+    const { citizen, vehicle } = agent;
+    const destination = pickDestination(citizen, activeNetwork, activity);
+    if (!destination) return false;
+    const route = findRoadRoute(activeNetwork, {x:vehicle.position.x,z:vehicle.position.z}, destination);
+    if (!route.length) return false;
+    const path = new YUKA.Path();
+    path.loop = false;
+    path.add(new YUKA.Vector3(vehicle.position.x, 0, vehicle.position.z));
+    for (const node of route) path.add(new YUKA.Vector3(node.x, 0, node.z));
+    vehicle.steering.clear();
+    const follow = new YUKA.FollowPathBehavior(path, 1.25);
+    follow.weight = 1.0;
+    vehicle.steering.add(follow);
+    const separation = new YUKA.SeparationBehavior();
+    separation.weight = 0.8;
+    vehicle.steering.add(separation);
+    agent.destination = {x:destination.x,z:destination.z};
+    agent.reached = false;
+    agent.behavior = follow;
+    return true;
+  }
+
+  function applySchedule() {
+    const slot = Math.floor(clock.hour / 2);
+    for (const agent of agents) {
+      if (agent.slot === slot) continue;
+      agent.slot = slot;
+      const activity = activityFor(clock.hour, agent.citizen.role);
+      if (!routeAgent(agent, activity)) {
+        agent.vehicle.steering.clear();
+        agent.vehicle.steering.add(new YUKA.WanderBehavior(1.2, 4, 2.4));
+        const separation = new YUKA.SeparationBehavior();
+        separation.weight = 0.8;
+        agent.vehicle.steering.add(separation);
+        agent.destination = null;
+      }
+    }
+  }
+
+  function setRoadNetwork(network) {
+    activeNetwork = network;
+    agents.forEach(agent => { agent.slot = -1; });
+    applySchedule();
+  }
+
+  function setClock(nextClock = {}) {
+    clock = { ...clock, ...nextClock };
+    applySchedule();
+  }
 
   return {
     engine: 'Yuka 0.7.8',
+    navigation: 'OSM road graph + Dijkstra + FollowPathBehavior',
+    schedule: 'role-aware daily routines',
     count: agents.length,
-    update(delta) {
+    setRoadNetwork,
+    setClock,
+    update(delta, nextClock) {
+      if (nextClock) setClock(nextClock);
       manager.update(Math.min(delta, 0.05));
-      for (const { citizen, vehicle } of agents) {
+      for (const agent of agents) {
+        const { citizen, vehicle } = agent;
+        const distance = agent.destination
+          ? Math.hypot(vehicle.position.x-agent.destination.x, vehicle.position.z-agent.destination.z)
+          : Infinity;
+        if (distance < 2.1 && !agent.reached) {
+          agent.reached = true;
+          vehicle.steering.clear();
+          vehicle.steering.add(new YUKA.WanderBehavior(0.45, 1.5, 0.5));
+          const separation = new YUKA.SeparationBehavior();
+          separation.weight = 0.65;
+          vehicle.steering.add(separation);
+        }
         const dx = vehicle.position.x - citizen.origin.x;
         const dz = vehicle.position.z - citizen.origin.z;
-        const distance = Math.hypot(dx, dz);
-        // Keep each citizen in their local neighborhood while the wander
-        // steering behavior continuously chooses new movement directions.
-        if (distance > roamRadius) {
-          const scale = roamRadius / Math.max(distance, 0.001);
-          vehicle.position.set(
-            citizen.origin.x + dx * scale,
-            0,
-            citizen.origin.z + dz * scale
-          );
-          vehicle.velocity.set(0, 0, 0);
+        if (Math.hypot(dx,dz) > roamRadius * 2.8) {
+          vehicle.position.set(citizen.origin.x + dx * 0.82, 0, citizen.origin.z + dz * 0.82);
+          vehicle.velocity.set(0,0,0);
         }
         citizen.p.position.set(vehicle.position.x, 0, vehicle.position.z);
         citizen.velocity.set(vehicle.velocity.x, 0, vehicle.velocity.z);
