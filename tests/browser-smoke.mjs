@@ -55,6 +55,25 @@ try {
   await page.waitForSelector('#cityMap canvas.maplibregl-canvas', { timeout: 45000 });
   await page.waitForFunction(() => window.__AHVAZ_CITY_MAP__?.loaded() === true, null, { timeout: 60000 });
 
+  // Verify the named-citizen Gemma chat UI without downloading the model in CI.
+  await page.locator('[data-act="closeMap"]').click();
+  await page.locator('[data-act="people"]').first().click();
+  await page.getByRole('button', { name: /گفت‌وگو با آرمان/ }).click();
+  await page.waitForSelector('#npcChatPanel', { state: 'visible', timeout: 10000 });
+  const gemmaChatReady = await page.evaluate(() => ({
+    model: window.__AHVAZ_GEMMA_NPC__?.model,
+    status: window.__AHVAZ_GEMMA_NPC__?.status,
+    loadButton: document.querySelector('#npcChatLoad')?.textContent || '',
+    inputDisabled: document.querySelector('#npcChatInput')?.disabled
+  }));
+  if (gemmaChatReady.model !== 'onnx-community/gemma-3-1b-it-ONNX'
+      || gemmaChatReady.status !== 'idle'
+      || !gemmaChatReady.loadButton.includes('۸۶۰')
+      || gemmaChatReady.inputDisabled !== true) {
+    throw new Error('Gemma NPC chat UI is not ready for explicit model activation: ' + JSON.stringify(gemmaChatReady));
+  }
+
+
   if (pageErrors.length) throw new Error('Browser page errors: ' + pageErrors.join(' | '));
 
   const state = await page.evaluate(() => ({
@@ -66,7 +85,9 @@ try {
     roadNetwork: window.__AHVAZ_ROAD_NETWORK__ || null,
     buildingNetwork: window.__AHVAZ_BUILDING_NETWORK__ || null,
     placeNetwork: window.__AHVAZ_PLACE_NETWORK__ || null,
-    collisionWorld: window.__AHVAZ_COLLISION_WORLD__ || null
+    collisionWorld: window.__AHVAZ_COLLISION_WORLD__ || null,
+    gemmaNPC: window.__AHVAZ_GEMMA_NPC__ || null,
+    environmentAssets: window.__AHVAZ_ENVIRONMENT_ASSETS__ || null
   }));
 
   if (!state.gameCanvas || !state.mapCanvas || !state.mapLoaded
