@@ -60,7 +60,6 @@ for(let gx=-160;gx<=120;gx+=40)for(let gz=-160;gz<=160;gz+=40){if(Math.abs(gx)<2
 for(let j=0;j<3;j++){let x=gx+(j-1)*10+(Math.random()-.5)*2,z=gz+(Math.random()-.5)*15,w=7+Math.random()*3,d=7+Math.random()*4,h=9+Math.random()*25;
 let b=box(w,h,d,x,0,z,facades[Math.floor(Math.random()*facades.length)]);box(w+.25,.35,d+.25,x,h,z,roofMat,false);
 for(let yy=3;yy<h-1;yy+=3.2){for(let xx=-w/2+1;xx<w/2-0.7;xx+=2.2){let win=new T.Mesh(new T.BoxGeometry(.95,1.25,.09),windowMat);win.position.set(x+xx,yy,z+d/2+.055);scene.add(win);let win2=win.clone();win2.position.z=z-d/2-.055;scene.add(win2)}}}}
-}
 // Park gardens and trees
 function tree(x,z){box(.7,3,.7,x,0,z,mats.trunk,false);let crown=new T.Mesh(new T.SphereGeometry(2.2,9,7),mats.leaf);crown.position.set(x,4,z);crown.castShadow=true;scene.add(crown)}
 for(let i=0;i<42;i++){let x=-115+Math.random()*210,z=-145+Math.random()*290;if(Math.abs(x%40)<9||Math.abs(z%40)<9)continue;tree(x,z)}
