@@ -36,7 +36,7 @@ html,body,#game{width:100%;height:100%;height:100dvh}
 @media(max-width:600px){.city-map-modal{padding:0}.city-map-shell{height:100%;border-radius:0}.city-map-head,.city-map-foot{padding:9px 11px;font-size:10px}#cityMap{min-height:220px}}
 </style></head><body>
 <div id="game"></div>
-<div class="hud"><div class="glass"><div class="brand">AHVAZ LIFE</div><div class="sub">شبیه‌ساز زندگی شهری · نسخه توسعه‌ای 1.0</div></div><div class="glass stats">💰 <b id="money">۵۰۰٬۰۰۰</b> تومان<br>⚡ <b id="energy">۱۰۰٪</b>　🕒 <b id="time">08:00</b><br>📅 روز <b id="day">۱</b></div></div>
+<div class="hud"><div class="glass"><div class="brand">AHVAZ LIFE</div><div class="sub">شبیه‌ساز زندگی شهری · نسخه توسعه‌ای 1.1</div></div><div class="glass stats">💰 <b id="money">۵۰۰٬۰۰۰</b> تومان<br>⚡ <b id="energy">۱۰۰٪</b>　🕒 <b id="time">08:00</b><br>📅 روز <b id="day">۱</b></div></div>
 <div class="glass location"><b>📍 <span id="district">کیانپارس</span></b><div>مختصات: <span id="coords">0, 0</span></div><div class="notice" id="notice">شهر زنده است؛ آزادانه بگرد.</div></div>
 <nav class="side glass">
 <button data-act="work">💼 انجام کار روزانه</button><button data-act="market">🛒 خرید از فروشگاه</button><button data-act="house">🏠 خانه و استراحت</button><button data-act="phone">📱 گوشی و سیم‌کارت</button><button data-act="map">🗺️ نقشه شهر</button><button data-act="people">👥 شهروندان</button><button data-act="vehicle">🚗 خودرو و سوخت</button><button data-act="bank">🏦 بانک و پس‌انداز</button><button data-act="social">🌐 شبکه اجتماعی</button><button data-act="city">🏙️ رویدادهای شهر</button><button data-act="devices">💻 فروشگاه دیجیتال</button><button data-act="save">💾 ذخیره بازی</button><button data-act="camera">🎥 تغییر دوربین</button><button data-act="quality">⚙️ کیفیت گرافیک</button>
@@ -59,6 +59,7 @@ import { loadCommunityEnvironmentAssets } from "./src/world/community-environmen
 import { loadAhvazOsmWorld } from "./src/world/ahvaz-osm-world.js";
 import { createAhvazMapView } from "./src/world/ahvaz-map-view.js";
 import { createRealisticCityMaterials } from "./src/world/realistic-city-materials.js";
+import { loadGeneratedAhvazStreet } from "./src/world/generated-ahvaz-street.js";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js";
 window.THREE = THREE;
 (()=>{'use strict';
@@ -160,6 +161,8 @@ makeCar(-24,17,0x9e3430);makeCar(24,-22,0x263e58,Math.PI/2);makeCar(65,40,0xb8b8
 loadCommunityVehicleModels({THREE:T,scene,cars,GLTFLoader}).then(results=>{const count=results.filter(r=>r.loaded).length;if(count&&!osmMapStatus.startsWith("نقشه OSM فعال"))say(count+" مدل خودروی سه‌بعدی از کتابخانه CC0 بارگذاری شد.");}).catch(()=>{if(!osmMapStatus.startsWith("نقشه OSM فعال"))say("مدل‌های آنلاین در دسترس نبودند؛ خودروهای جایگزین فعال‌اند.")});
 let activeCar=0;
 let environmentAssets={update(){}};
+window.__AHVAZ_GENERATED_ASSET__={status:'loading'};
+loadGeneratedAhvazStreet({THREE:T,scene,GLTFLoader,onStatus:result=>{window.__AHVAZ_GENERATED_ASSET__=result;if(result.status==='loaded')say('مدل سه‌بعدی تولیدشده از خیابان اهواز وارد جهان بازی شد.');else if(result.status==='failed')console.warn('AHVAZ generated street asset:',result.error);}}).catch(error=>{window.__AHVAZ_GENERATED_ASSET__={status:'failed',error:error?.message||'load-failed'};console.warn('AHVAZ generated street asset:',error);});
 loadCommunityEnvironmentAssets({THREE:T,scene,GLTFLoader,onProgress:result=>{if(result.loaded&&!osmMapStatus.startsWith('نقشه OSM فعال'))say('جزئیات محیطی '+result.group+' بارگذاری شدند.');}}).then(result=>{environmentAssets=result;if(!osmMapStatus.startsWith('نقشه OSM فعال'))say('جزئیات محیطی سه‌بعدی: '+result.loaded+' نمونه اضافه شد.');}).catch(()=>{if(!osmMapStatus.startsWith('نقشه OSM فعال'))say('جزئیات محیطی آنلاین در دسترس نبودند؛ محیط پایه فعال است.')});
 loadAhvazOsmWorld({THREE:T,scene,onProgress:info=>{if(info.status==='loading'){osmMapStatus='در حال دریافت داده‌های زنده OpenStreetMap';say('در حال بارگذاری نقشه واقعی اهواز...');}}}).then(result=>{if(!result.ok){osmMapStatus='داده زنده در دسترس نبود؛ محیط جایگزین فعال است';say('اتصال به داده نقشه برقرار نشد؛ محیط جایگزین حفظ شد.');return;}if(result.roads>0){proceduralRoads.forEach(mesh=>mesh.visible=false);proceduralBridges.forEach(mesh=>mesh.visible=false);proceduralStreetLights.forEach(mesh=>mesh.visible=false);}if(result.buildings>0){proceduralBuildings.forEach(mesh=>mesh.visible=false);scene.traverse(node=>{if(node.name.startsWith('AHVAZ_CC0_buildings_'))node.visible=false;});}if((result.waterways>0||result.waterAreas>0)&&proceduralRiver)proceduralRiver.visible=false;osmMapStatus='نقشه OSM فعال: '+result.roads+' راه، '+result.buildings+' ساختمان، '+result.parks+' فضای سبز';say(osmMapStatus+' بارگذاری شد.');}).catch(()=>{osmMapStatus='داده زنده در دسترس نبود؛ محیط جایگزین فعال است';say('نقشه زنده بارگذاری نشد؛ محیط جایگزین حفظ شد.');});
 // NPC citizens
