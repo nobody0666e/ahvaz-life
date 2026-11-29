@@ -64,12 +64,12 @@ html,body,#game{width:100%;height:100%;height:100dvh}
     <source src="./assets/loading-drive.mp4" type="video/mp4">
   </video>
   <div class="intro-content">
-    <svg class="intro-mark" viewBox="0 0 320 400" role="img" aria-label="AHVAZ LIFE logo">
+    <svg class="intro-mark" viewBox="0 0 320 458" role="img" aria-label="AHVAZ LIFE logo">
       <rect x="0" y="0" width="320" height="214" fill="#ed0712"/>
-      <rect x="0" y="214" width="320" height="186" fill="#102cff"/>
+      <rect x="0" y="214" width="320" height="244" fill="#102cff"/>
       <rect x="0" y="104" width="107" height="110" fill="#050505"/>
       <rect x="213" y="104" width="107" height="110" fill="#050505"/>
-      <rect x="107" y="214" width="106" height="88" fill="#050505"/>
+      <rect x="107" y="214" width="106" height="110" fill="#050505"/>
     </svg>
     <h1>AHVAZ LIFE</h1>
     <div class="intro-tag">WELCOME TO YOUR CITY</div>
@@ -598,7 +598,7 @@ function frame(){
    const elapsed=Math.min(1,(performance.now()-started)/1800);
    const target=Math.min(96,Math.round(12+elapsed*52+checks()*32));
    setProgress(target,target<45?'در حال راه‌اندازی موتور سه‌بعدی...':target<78?'در حال بارگذاری نقشه و ساختمان‌های اهواز...':'در حال آماده‌سازی شهروندان و محیط...');
-   if(target>=96){done=true;setProgress(100,'شهر آماده است. به اهواز خوش آمدی.');enter.classList.add('ready');}
+   if(target>=96 || performance.now()-started>12000){done=true;setProgress(100,'شهر آماده است. به اهواز خوش آمدی.');enter.classList.add('ready');}
    else requestAnimationFrame(tick);
  };
  enter.addEventListener('click',()=>{root.classList.add('is-hidden');setTimeout(()=>root.remove(),750);});
