@@ -26,7 +26,7 @@ html,body,#game{width:100%;height:100%;height:100dvh}
 @media(max-width:600px) and (orientation:landscape){.side{max-height:calc(100dvh - 110px);overflow-y:auto}}
 </style></head><body>
 <div id="game"></div>
-<div class="hud"><div class="glass"><div class="brand">AHVAZ LIFE</div><div class="sub">شبیه‌ساز زندگی شهری · نسخه توسعه‌ای 1.0</div></div><div class="glass stats">💰 <b id="money">۵۰۰٬۰۰۰</b> تومان<br>⚡ <b id="energy">۱۰۰٪</b>　🕒 <b id="time">08:00</b><br>📅 روز <b id="day">۱</b></div></div>
+<div class="hud"><div class="glass"><div class="brand">AHVAZ LIFE</div><div class="sub">شبیه‌ساز زندگی شهری · نسخه توسعه‌ای 1.0</div></div><div class="glass stats">💰 <b id="money">۵۰۰٬۰۰۰</b> تومان<br>⚡ <b id="energy">۱۰۰٪</b>　🕒 <b id="time">08:00</b><br>📅 روز <b id="day">۱</b><br>📅 روز <b id="day">۱</b></div></div>
 <div class="glass location"><b>📍 <span id="district">کیانپارس</span></b><div>مختصات: <span id="coords">0, 0</span></div><div class="notice" id="notice">شهر زنده است؛ آزادانه بگرد.</div></div>
 <nav class="side glass">
 <button data-act="work">💼 انجام کار روزانه</button><button data-act="market">🛒 خرید از فروشگاه</button><button data-act="house">🏠 خانه و استراحت</button><button data-act="phone">📱 گوشی و سیم‌کارت</button><button data-act="map">🗺️ نقشه شهر</button><button data-act="people">👥 شهروندان</button><button data-act="vehicle">🚗 خودرو و سوخت</button><button data-act="bank">🏦 بانک و پس‌انداز</button><button data-act="social">🌐 شبکه اجتماعی</button><button data-act="city">🏙️ رویدادهای شهر</button><button data-act="devices">💻 فروشگاه دیجیتال</button><button data-act="save">💾 ذخیره بازی</button><button data-act="camera">🎥 تغییر دوربین</button><button data-act="quality">⚙️ کیفیت گرافیک</button>
@@ -39,6 +39,7 @@ html,body,#game{width:100%;height:100%;height:100dvh}
 <script type="module">
 import * as THREE from "three";
 import { createSaveSystem } from "./src/core/save-system.js";
+import { createLifeState, simulateOfflineProgress, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, getCityEventText, CITY_NPCS } from "./src/systems/life-simulation.js";
 import { createLifeState, simulateOfflineProgress, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, getCityEventText, CITY_NPCS } from "./src/systems/life-simulation.js";
 import { GRAPHICS_QUALITY_LEVELS, applyGraphicsPreset } from "./src/core/graphics-settings.js";
 import { CameraController, getCameraRelativeMovement } from "./src/core/camera-controller.js";
@@ -67,6 +68,18 @@ if(a==='vehicle'){if(!state.vehicle.owned){popup('نمایشگاه خودرو','
 
 if(a==='buyHome'||a==='buyVehicle'||a==='buyData'||a==='buyConsole'||a==='buyLaptop'||a==='buyPC'){const item={buyHome:'home',buyVehicle:'vehicle',buyData:'data',buyConsole:'console',buyLaptop:'laptop',buyPC:'pc'}[a];const result=purchaseItem(state,item);say(result.message)}
 if(a==='toggleVehicle'){if(state.vehicle.fuel<=0)say('سوخت خودرو تمام شده؛ ابتدا سوخت‌گیری کن.');else{state.inCar=!state.inCar;say(state.inCar?'سوار خودرو شدی.':'از خودرو پیاده شدی.')}} 
+if(a==='refuelVehicle'){if(!state.vehicle.owned)say('ابتدا خودرو بخر.');else if(state.money<60000)say('پول کافی برای سوخت‌گیری نداری.');else{state.money-=60000;state.vehicle.fuel=100;say('باک خودرو پر شد.')}}
+if(a==='bank')popup('بانک اهواز','موجودی نقدی: '+fmt(state.money)+' تومان\\nموجودی حساب: '+fmt(state.bankBalance)+' تومان\\nپس‌انداز بانکی در بازی روزانه ۰٫۲٪ سود ثابت دارد.',[{label:'واریز ۵۰ هزار تومان',action:'bankDeposit'},{label:'برداشت ۵۰ هزار تومان',action:'bankWithdraw'}]);
+if(a==='bankDeposit'){const result=depositBank(state,50000);say(result.message)}
+if(a==='bankWithdraw'){const result=withdrawBank(state,50000);say(result.message)}
+if(a==='social')popup('شبکه اجتماعی اهواز',getSocialFeed(state).map(p=>p.author+': '+p.text).join('\\n\\n'),[{label:'انتشار یک پست',action:'socialPost'}]);
+if(a==='socialPost'){const result=createSocialPost(state,'امروز در اهواز یک روز تازه و پرماجراست!');say(result.message)}
+if(a==='city')popup('زندگی شهری · روز '+state.cityDay,getCityEventText(state)+'\\n\\nرویدادهای اخیر: '+(state.eventHistory.slice(-4).map(e=>e.title).join('، ')||'هنوز رویدادی ثبت نشده است.'));
+if(a==='devices')popup('فروشگاه دیجیتال','کنسول بازی، لپ‌تاپ و کامپیوتر رومیزی را می‌توانی برای خانه بخری.',[{label:'کنسول بازی · ۱۸ میلیون',action:'buyConsole'},{label:'لپ‌تاپ · ۳۲ میلیون',action:'buyLaptop'},{label:'کامپیوتر · ۴۵ میلیون',action:'buyPC'}]);
+
+
+if(a==='buyHome'||a==='buyVehicle'||a==='buyData'||a==='buyConsole'||a==='buyLaptop'||a==='buyPC'){const item={buyHome:'home',buyVehicle:'vehicle',buyData:'data',buyConsole:'console',buyLaptop:'laptop',buyPC:'pc'}[a];const result=purchaseItem(state,item);say(result.message)}
+if(a==='toggleVehicle'){if(state.vehicle.fuel<=0)say('سوخت خودرو تمام شده؛ ابتدا سوخت‌گیری کن.');else{state.inCar=!state.inCar;say(state.inCar?'سوار خودرو شدی.':'از خودرو پیاده شدی.')}}
 if(a==='refuelVehicle'){if(!state.vehicle.owned)say('ابتدا خودرو بخر.');else if(state.money<60000)say('پول کافی برای سوخت‌گیری نداری.');else{state.money-=60000;state.vehicle.fuel=100;say('باک خودرو پر شد.')}}
 if(a==='bank')popup('بانک اهواز','موجودی نقدی: '+fmt(state.money)+' تومان\\nموجودی حساب: '+fmt(state.bankBalance)+' تومان\\nپس‌انداز بانکی در بازی روزانه ۰٫۲٪ سود ثابت دارد.',[{label:'واریز ۵۰ هزار تومان',action:'bankDeposit'},{label:'برداشت ۵۰ هزار تومان',action:'bankWithdraw'}]);
 if(a==='bankDeposit'){const result=depositBank(state,50000);say(result.message)}
