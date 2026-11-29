@@ -146,3 +146,7 @@ AHVAZ LIFE یک بازی جهان‌باز تحت وب است که با هدف �
 \n\n### Bridge structure pass\n\n`src/world/bridge-structures.js` adds deterministic guardrails and support-pier transforms for OSM road segments tagged as bridges. The visible structures are inferred from mapped bridge corridors and are not engineering-accurate surveys. Per-chunk stats expose rail and pier instance counts.\n
 
 ### Karun river scale\n\nThe live OSM waterway renderer now respects mapped width tags up to 1,200 m and uses a 140 m fallback for river-class waterways, with smaller estimates for canals, streams and drains. The fallback is a visual estimate; mapped riverbank polygons and verified local width data remain preferable.\n
+
+### پوشش گیاهی پارک‌ها
+
+پارک‌ها و قطعات سبز ثبت‌شده در OSM اکنون با نخل‌های سه‌بعدی رویه‌ای تکمیل می‌شوند. جای‌گذاری به‌صورت قطعی داخل چندضلعی پارک انجام می‌شود و footprint ساختمان‌ها مانع کاشت روی ساختمان می‌شود. تعداد و محل درختان، تخمین بصری است و جایگزین برداشت واقعی درختان شهری نیست.
