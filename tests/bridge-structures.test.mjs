@@ -6,7 +6,7 @@ const bridge={highway:'primary',bridge:'yes',width:12};
 test('mapped bridges receive two parallel guardrails and support piers',()=>{
  const result=buildAhvazBridgeTransforms([{way:bridge,a:{x:0,z:0},b:{x:120,z:0}}]);
  assert.equal(result.rails.length,2);
- assert.ok(result.rails[0].z*result.rails[1].z<0);
+ assert.ok(result.rails[0].z*result.rails[1].z<0);\n assert.ok(Math.abs(result.rails[0].yaw)<1e-9,'rail long axis must align with the east-west bridge');
  assert.ok(result.piers.length>=3);
 });
 test('non-bridges, short segments and malformed geometry are ignored',()=>{
