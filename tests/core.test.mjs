@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createSaveSystem } from '../src/core/save-system.js';
-import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress } from '../src/systems/life-simulation.js';
+import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, investInBusiness, getInvestmentSummary } from '../src/systems/life-simulation.js';
 import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-settings.js';
 import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
 import { COMMUNITY_VEHICLE_ASSETS } from '../src/world/community-vehicle-assets.js';
@@ -434,4 +434,26 @@ test('autonomous traffic uses Yuka path following and the same OSM street graph 
   assert.ok(traffic.includes('car.g.position.set(car.x,0,car.z)'));
   assert.ok(html.includes('createTrafficSimulation(cars.slice(1),citizenRoadNetwork)'));
   assert.ok(html.includes('if(trafficAI)trafficAI.update(dt)'));
+});
+
+
+test('property and business ownership create daily passive income', () => {
+  const state = createLifeState({ money: 500000000, hour: 0, minute: 0, cityDay: 1 });
+  assert.equal(purchaseProperty(state,'rentalApartment').ok,true);
+  assert.equal(investInBusiness(state,'cafe').ok,true);
+  assert.equal(purchaseProperty(state,'rentalApartment').ok,false);
+  const summary=getInvestmentSummary(state);
+  assert.equal(summary.dailyIncome,850000);
+  assert.equal(summary.properties.length,1);
+  assert.equal(summary.businesses.length,1);
+  advanceCityMinutes(state,1440,()=>1);
+  assert.equal(state.economyIncome,850000);
+  assert.equal(state.money,315850000);
+});
+
+test('investment interface is available in the live game menu', () => {
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  assert.ok(html.includes('data-act="investment"'));
+  assert.ok(html.includes('purchaseProperty(state,a.slice(12))'));
+  assert.ok(html.includes('investInBusiness(state,a.slice(15))'));
 });
