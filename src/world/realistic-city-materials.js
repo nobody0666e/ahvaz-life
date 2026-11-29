@@ -6,7 +6,7 @@ function seededRandom(seed) {
 
 function makeAlbedoTexture(THREE, kind, repeatX, repeatY) {
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 512;
+  canvas.width = canvas.height = 1024;
   const ctx = canvas.getContext('2d');
   const palettes = {
     asphalt: ['#30363a','#45494a','#252b2e','#555858'],
@@ -18,13 +18,13 @@ function makeAlbedoTexture(THREE, kind, repeatX, repeatY) {
   const colors = palettes[kind] || palettes.concrete;
   const random = seededRandom(kind.length * 971 + 37);
   ctx.fillStyle = colors[0];
-  ctx.fillRect(0,0,512,512);
+  ctx.fillRect(0,0,1024,1024);
   const count = kind === 'asphalt' ? 10500 : kind === 'sand' ? 7200 : 5200;
   for (let i=0;i<count;i++) {
     ctx.globalAlpha = .10 + random()*.30;
     ctx.fillStyle = colors[Math.floor(random()*colors.length)];
     const size = kind === 'asphalt' ? .45 + random()*2.2 : .7 + random()*2.8;
-    ctx.fillRect(random()*512,random()*512,size,size);
+    ctx.fillRect(random()*1024,random()*512,size,size);
   }
   ctx.globalAlpha = 1;
   if (kind === 'concrete' || kind === 'plaster') {
@@ -33,7 +33,7 @@ function makeAlbedoTexture(THREE, kind, repeatX, repeatY) {
     ctx.lineWidth = 1.5;
     for (let i=1;i<9;i++) {
       const p=i*64;
-      ctx.beginPath();ctx.moveTo(p,0);ctx.lineTo(p,512);ctx.moveTo(0,p);ctx.lineTo(512,p);ctx.stroke();
+      ctx.beginPath();ctx.moveTo(p,0);ctx.lineTo(p,1024);ctx.moveTo(0,p);ctx.lineTo(1024,p);ctx.stroke();
     }
   }
   if (kind === 'asphalt') {
@@ -57,7 +57,7 @@ function makeAlbedoTexture(THREE, kind, repeatX, repeatY) {
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(repeatX,repeatY);
   texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 8;
+  texture.anisotropy = Math.min(16, THREE?.Texture?.DEFAULT_ANISOTROPY || 16);
   texture.needsUpdate = true;
   return texture;
 }
@@ -83,7 +83,7 @@ function makeHeightTexture(THREE, kind, repeatX, repeatY) {
   const texture=new THREE.CanvasTexture(canvas);
   texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
   texture.repeat.set(repeatX,repeatY);
-  texture.anisotropy=8;
+  texture.anisotropy=Math.min(16, THREE?.Texture?.DEFAULT_ANISOTROPY || 16);
   texture.needsUpdate=true;
   return texture;
 }
@@ -97,10 +97,10 @@ export function createRealisticCityMaterials(THREE) {
   const asphaltHeight=makeHeightTexture(THREE,'asphalt',18,18);
   const concreteHeight=makeHeightTexture(THREE,'concrete',5,5);
   const plasterHeight=makeHeightTexture(THREE,'plaster',2,3);
-  const asphalt=new THREE.MeshStandardMaterial({color:0xffffff,map:asphaltMap,bumpMap:asphaltHeight,bumpScale:.075,roughness:.96,roughnessMap:asphaltHeight});
-  const sidewalk=new THREE.MeshStandardMaterial({color:0xffffff,map:concreteMap,bumpMap:concreteHeight,bumpScale:.045,roughness:.92,roughnessMap:concreteHeight});
+  const asphalt=new THREE.MeshStandardMaterial({color:0xffffff,map:asphaltMap,bumpMap:asphaltHeight,bumpScale:.11,roughness:.96,roughnessMap:asphaltHeight});
+  const sidewalk=new THREE.MeshStandardMaterial({color:0xffffff,map:concreteMap,bumpMap:concreteHeight,bumpScale:.07,roughness:.92,roughnessMap:concreteHeight});
   const sand=new THREE.MeshStandardMaterial({color:0xffffff,map:sandMap,roughness:1});
-  const facade=new THREE.MeshStandardMaterial({color:0xffffff,map:plasterMap,bumpMap:plasterHeight,bumpScale:.025,roughness:.88});
+  const facade=new THREE.MeshStandardMaterial({color:0xffffff,map:plasterMap,bumpMap:plasterHeight,bumpScale:.04,roughness:.88});
   const brick=new THREE.MeshStandardMaterial({color:0xffffff,map:brickMap,bumpMap:plasterHeight,bumpScale:.04,roughness:.9});
   const water=new THREE.MeshPhysicalMaterial({color:0x287f91,roughness:.2,metalness:.08,clearcoat:.65,clearcoatRoughness:.16});
   const glass=new THREE.MeshPhysicalMaterial({color:0x6796a5,roughness:.18,metalness:.18,transparent:true,opacity:.78,clearcoat:1});
