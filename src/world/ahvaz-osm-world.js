@@ -1,6 +1,5 @@
 import { buildAhvazParkPalmTransforms } from './park-vegetation.js';
 import { buildAhvazBusStopTransforms } from './bus-stop-structures.js';
-import { buildAhvazParkPalmTransforms } from './park-vegetation.js';
 // Exact, data-driven Ahvaz street network and building footprints.
 // Geometry is positioned directly from OpenStreetMap coordinates (ODbL 1.0).
 export const AHVAZ_OSM_CONFIG = Object.freeze({
