@@ -9,6 +9,7 @@ import { CameraController, getCameraRelativeMovement } from '../src/core/camera-
 import { COMMUNITY_VEHICLE_ASSETS } from '../src/world/community-vehicle-assets.js';
 import { ENVIRONMENT_SEARCHES, assetUrl, recordsFrom, unwrapAssetPayload } from '../src/world/community-environment-assets.js';
 import { AHVAZ_OSM_CONFIG, buildOverpassQuery, buildRoadNetwork, isBlockedByFootprints, localizeOsmCoordinate, roadWidthForClass, roadWidthForWay, pointInOsmPolygon, polygonCentroid, classifyOsmBuilding } from '../src/world/ahvaz-osm-world.js';
+import { reportOffense, payFine, requestCourtReview, resolveCourtCase, getLawSummary } from '../src/systems/law-system.js';
 import { createNpcSocialSimulation } from '../src/systems/npc-social.js';
 import { findRoadRoute } from '../src/systems/citizen-ai.js';
 import { AHVAZ_GENERATED_STREET_ASSET, normalizeGeneratedAsset } from '../src/world/generated-ahvaz-street.js';
@@ -467,4 +468,27 @@ test('mapped OSM shops and public places support proximity-based player interact
   assert.ok(html.includes("if(a==='interact')"));
   assert.ok(html.includes("if(a==='parkRest')"));
   assert.ok(html.includes("if(a==='buyMappedWater')"));
+});
+
+
+test('police fines and court review update wanted level and close cases', () => {
+  const state=createLifeState({money:1000000,cityDay:1});
+  const report=reportOffense(state,'traffic',1,'کیانپارس');
+  assert.equal(report.ok,true);
+  assert.equal(getLawSummary(state).wantedLevel,1);
+  assert.equal(requestCourtReview(state,report.case.id).ok,true);
+  assert.equal(resolveCourtCase(state,report.case.id,'dismissed').ok,true);
+  assert.equal(getLawSummary(state).wantedLevel,0);
+  assert.equal(getLawSummary(state).totalFine,0);
+  const second=reportOffense(state,'disturbance',2,'گلستان');
+  assert.equal(payFine(state,second.case.id).ok,true);
+  assert.equal(state.money,850000);
+});
+
+test('law and court system is accessible from the live game menu', () => {
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  assert.ok(html.includes('data-act="law"'));
+  assert.ok(html.includes("if(a==='law')"));
+  assert.ok(html.includes('reportOffense(state'));
+  assert.ok(html.includes('requestCourtReview(state,a.slice(12))'));
 });
