@@ -9,6 +9,7 @@ import { CameraController, getCameraRelativeMovement } from '../src/core/camera-
 import { COMMUNITY_VEHICLE_ASSETS } from '../src/world/community-vehicle-assets.js';
 import { ENVIRONMENT_SEARCHES, assetUrl, recordsFrom, unwrapAssetPayload } from '../src/world/community-environment-assets.js';
 import { AHVAZ_OSM_CONFIG, buildOverpassQuery, localizeOsmCoordinate, roadWidthForClass } from '../src/world/ahvaz-osm-world.js';
+import { AHVAZ_GENERATED_STREET_ASSET, normalizeGeneratedAsset } from '../src/world/generated-ahvaz-street.js';
 
 function fakeStorage(initial = {}) {
   const values = new Map(Object.entries(initial));
@@ -165,6 +166,38 @@ test('3DAssets API envelope is unwrapped before reading published GLB URLs', () 
   assert.equal(assetUrl({ data: { slug: 'palm-tree', cdnUrl: cdn } }), cdn);
   assert.equal(assetUrl({ data: { asset: { slug: 'palm-tree', cdnUrl: cdn } } }), cdn);
   assert.equal(unwrapAssetPayload({ data: { slug: 'palm-tree', cdnUrl: cdn } }).slug, 'palm-tree');
+});
+
+test('AI-generated Ahvaz street GLB is configured for the live game world', () => {
+  assert.match(AHVAZ_GENERATED_STREET_ASSET.url, /^https:\/\/storage\.to3d\.app\/.+\.glb$/);
+  assert.equal(AHVAZ_GENERATED_STREET_ASSET.targetSizeMeters, 20);
+  assert.deepEqual(AHVAZ_GENERATED_STREET_ASSET.position, { x: 36, z: -34 });
+});
+
+test('generated Ahvaz GLB normalization scales, grounds and positions a model', () => {
+  const vector = (x=0,y=0,z=0) => ({
+    x,y,z,
+    set(nx,ny,nz){this.x=nx;this.y=ny;this.z=nz;return this;},
+    clone(){return vector(this.x,this.y,this.z);}
+  });
+  const model = {
+    scale: { setScalar(value){this.value=value;} },
+    position: vector(),
+    updateMatrixWorld(){},
+    traverse(callback){callback({isMesh:true,castShadow:false,receiveShadow:false,material:{side:0}});}
+  };
+  const bounds = {
+    getSize(){return vector(10,5,4);},
+    getCenter(){return vector(0,2.5,0);},
+    get min(){return vector(-5,0,-2);}
+  };
+  class Box3 { setFromObject(){return bounds;} }
+  const THREE={Box3,Vector3:class{constructor(){return vector();}},FrontSide:1};
+  const result=normalizeGeneratedAsset(model,THREE);
+  assert.equal(result.scale,2);
+  assert.equal(model.scale.value,2);
+  assert.deepEqual({x:model.position.x,y:model.position.y,z:model.position.z},{x:36,y:0,z:-34});
+  assert.equal(model.name,'AHVAZ_AI_GENERATED_STREET');
 });
 
 test('Ahvaz OSM coordinates use the supplied map origin and meter scale', () => {
