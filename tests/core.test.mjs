@@ -170,8 +170,9 @@ test('3DAssets API envelope is unwrapped before reading published GLB URLs', () 
 
 test('AI-generated Ahvaz street GLB is configured for the live game world', () => {
   assert.match(AHVAZ_GENERATED_STREET_ASSET.url, /^https:\/\/storage\.to3d\.app\/.+\.glb$/);
-  assert.equal(AHVAZ_GENERATED_STREET_ASSET.targetSizeMeters, 20);
-  assert.deepEqual(AHVAZ_GENERATED_STREET_ASSET.position, { x: 36, z: -34 });
+  assert.equal(AHVAZ_GENERATED_STREET_ASSET.targetSizeMeters, 24);
+  assert.deepEqual(AHVAZ_GENERATED_STREET_ASSET.position, { x: -10, z: 22 });
+  assert.equal(AHVAZ_GENERATED_STREET_ASSET.rotationY, 0);
 });
 
 test('generated Ahvaz GLB normalization scales, grounds and positions a model', () => {
@@ -196,7 +197,7 @@ test('generated Ahvaz GLB normalization scales, grounds and positions a model', 
   const result=normalizeGeneratedAsset(model,THREE);
   assert.equal(result.scale,2);
   assert.equal(model.scale.value,2);
-  assert.deepEqual({x:model.position.x,y:model.position.y,z:model.position.z},{x:36,y:0,z:-34});
+  assert.deepEqual({x:model.position.x,y:model.position.y,z:model.position.z},{x:-10,y:0,z:22});
   assert.equal(model.name,'AHVAZ_AI_GENERATED_STREET');
 });
 
