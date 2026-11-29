@@ -44,6 +44,7 @@ import { CameraController, getCameraRelativeMovement } from "./src/core/camera-c
 import { createUrbanDetails } from "./src/world/urban-details.js";
 import { loadCommunityVehicleModels } from "./src/world/community-vehicle-assets.js";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js";
+window.THREE = THREE;
 (()=>{'use strict';
 const $=s=>document.querySelector(s),fmt=n=>Math.round(n).toLocaleString('fa-IR');
 const saveSystem=createSaveSystem();
