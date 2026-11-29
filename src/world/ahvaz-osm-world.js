@@ -1,3 +1,4 @@
+import { buildAhvazParkPalmTransforms } from './park-vegetation.js';
 // Exact, data-driven Ahvaz street network and building footprints.
 // Geometry is positioned directly from OpenStreetMap coordinates (ODbL 1.0).
 export const AHVAZ_OSM_CONFIG = Object.freeze({
@@ -328,6 +329,28 @@ function makeCrossingMarkings(THREE,scene,crossings,roads,nodes,material) {
   }
   return count;
 }
+function addParkPalmTrees(THREE,scene,parks,nodes,buildingRecords){
+  const polygons=parks.map(way=>({id:String(way.id),points:wayCoordinates(way,nodes)}));
+  const footprints=buildingRecords.map(record=>record.points);
+  const trees=buildAhvazParkPalmTransforms(polygons,footprints,{maxTotal:320,maxPerPark:80,spacing:16});
+  if(!trees.length||!THREE.InstancedMesh)return 0;
+  const trunkMaterial=new THREE.MeshStandardMaterial({color:0x765035,roughness:.96});
+  const leafMaterial=new THREE.MeshStandardMaterial({color:0x3d7040,roughness:.88});
+  const trunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(.14,.22,1,7),trunkMaterial,trees.length);
+  const fronds=new THREE.InstancedMesh(new THREE.BoxGeometry(.17,.11,3.5),leafMaterial,trees.length*6);
+  const dummy=new THREE.Object3D();
+  trees.forEach((tree,index)=>{
+    dummy.position.set(tree.x,tree.height/2,tree.z);dummy.scale.set(1,tree.height,1);dummy.rotation.set(0,0,0);dummy.updateMatrix();trunks.setMatrixAt(index,dummy.matrix);
+    for(let leaf=0;leaf<6;leaf++){
+      const angle=tree.yaw+leaf*Math.PI/3;
+      dummy.position.set(tree.x+Math.sin(angle)*.88,tree.height+.22,tree.z+Math.cos(angle)*.88);
+      dummy.rotation.set(-.48,angle,0);dummy.scale.set(1,1,.9+(leaf%2)*.12);dummy.updateMatrix();fronds.setMatrixAt(index*6+leaf,dummy.matrix);
+    }
+  });
+  trunks.name='AHVAZ_OSM_PARK_PALM_TRUNKS';fronds.name='AHVAZ_OSM_PARK_PALM_FRONDS';
+  trunks.castShadow=true;trunks.receiveShadow=true;fronds.castShadow=true;fronds.receiveShadow=true;
+  scene.add(trunks,fronds);return trees.length;
+}
 function addPolygon(THREE,scene,points,material,name,height=0) {
   if(points.length<3)return false;
   const shape=new THREE.Shape();shape.moveTo(points[0].x,-points[0].z);
@@ -577,7 +600,8 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
     floors.name='AHVAZ_OSM_BALCONY_FLOORS';rails.name='AHVAZ_OSM_BALCONY_RAILS';
     floors.castShadow=true;rails.castShadow=true;scene.add(floors,rails);
   }
-  if(render.parks!==false)parks.forEach(way=>{const points=wayCoordinates(way,nodes);if(addPolygon(THREE,scene,points,green,'AHVAZ_OSM_PARK_'+way.id))parkCount++;});
+  let parkTrees=0;
+  if(render.parks!==false){parks.forEach(way=>{const points=wayCoordinates(way,nodes);if(addPolygon(THREE,scene,points,green,'AHVAZ_OSM_PARK_'+way.id))parkCount++;});parkTrees=addParkPalmTrees(THREE,scene,parks,nodes,buildingRecords);}
   if(render.waterAreas!==false)waterways.filter(way=>way.tags?.natural==='water').forEach(way=>{
     const points=wayCoordinates(way,nodes);if(addPolygon(THREE,scene,points,water,'AHVAZ_OSM_WATER_AREA_'+way.id))waterAreaCount++;
   });
@@ -585,7 +609,7 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
   const result={ok:roads.length>0||buildingRecords.length>0||parkCount>0||waterways.length>0||waterAreaCount>0,
     roads:roads.length,roadSegments,roadMarkings,sidewalkSegments,buildings:render.buildings===false?buildingRecords.length:buildingCount,houses:render.buildings===false?buildingRecords.filter(record=>classifyOsmBuilding(record.tags)==='house').length:houseCount,
     shops:render.buildings===false?shopByBuilding.size:shopCount,shopPois:pois.length,crossings:crosswalks,windows:windowCount,parks:parkCount,waterways:waterSegments,
-    waterAreas:waterAreaCount,snappedVehicles,nodes:nodes.size,elements:elements.length,bounds,roadNetwork,
+    waterAreas:waterAreaCount,parkTrees,snappedVehicles,nodes:nodes.size,elements:elements.length,bounds,roadNetwork,
     buildingFootprints:buildingRecords.map(record=>({id:String(record.id),points:record.points}))};
   onProgress({status:'ready',...result});
   return result;
