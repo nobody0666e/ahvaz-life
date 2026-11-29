@@ -1,7 +1,7 @@
 // Live OpenStreetMap geometry for the central Ahvaz playable area.
 // Source data: OpenStreetMap contributors, ODbL 1.0.
 export const AHVAZ_OSM_CONFIG = Object.freeze({
-  center: Object.freeze({ lon: 48.69, lat: 31.33 }),
+  center: Object.freeze({ lon: 48.6842, lat: 31.31901 }),
   radiusMeters: 290,
   endpoints: Object.freeze([
     'https://overpass-api.de/api/interpreter',
