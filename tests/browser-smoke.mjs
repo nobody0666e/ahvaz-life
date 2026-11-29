@@ -14,7 +14,7 @@ try {
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.waitForSelector('#game canvas', { timeout: 60000 });
 
-  // Verify the actual generated OSM road dataset and that the player-start chunk was meshed.
+  // Verify the generated OSM road and building datasets and player-start chunks.
   await page.waitForFunction(() => {
     const roads = window.__AHVAZ_ROAD_NETWORK__;
     return roads?.status === 'ready'
@@ -24,6 +24,16 @@ try {
       && roads.segments >= 1000
       && roads.chunks >= 1
       && roads.centerChunk === '0:0';
+  }, null, { timeout: 90000 });
+
+  await page.waitForFunction(() => {
+    const buildings = window.__AHVAZ_BUILDING_NETWORK__;
+    return buildings?.status === 'ready'
+      && buildings.worldSizeMeters === 20000
+      && buildings.chunkSizeMeters === 1000
+      && buildings.footprints >= 1000
+      && buildings.chunks >= 1
+      && buildings.centerChunk === '0:0';
   }, null, { timeout: 90000 });
 
   await mkdir('artifacts', { recursive: true });
@@ -43,7 +53,8 @@ try {
     mapCanvas: Boolean(document.querySelector('#cityMap canvas.maplibregl-canvas')),
     mapLoaded: window.__AHVAZ_CITY_MAP__?.loaded() === true,
     mapCenter: window.__AHVAZ_CITY_MAP__?.getCenter().toArray(),
-    roadNetwork: window.__AHVAZ_ROAD_NETWORK__ || null
+    roadNetwork: window.__AHVAZ_ROAD_NETWORK__ || null,
+    buildingNetwork: window.__AHVAZ_BUILDING_NETWORK__ || null
   }));
 
   if (!state.gameCanvas || !state.mapCanvas || !state.mapLoaded
@@ -51,12 +62,15 @@ try {
       || state.roadNetwork?.worldSizeMeters !== 20000
       || state.roadNetwork?.ways < 1000
       || state.roadNetwork?.segments < 1000
-      || state.roadNetwork?.centerChunk !== '0:0') {
+      || state.roadNetwork?.centerChunk !== '0:0'
+      || state.buildingNetwork?.status !== 'ready'
+      || state.buildingNetwork?.footprints < 1000
+      || state.buildingNetwork?.centerChunk !== '0:0') {
     throw new Error('Game, road network, or interactive map did not become ready: ' + JSON.stringify(state));
   }
 
   await page.screenshot({ path: 'artifacts/ahvaz-life-smoke.png' });
-  console.log('AHVAZ LIFE road-network browser smoke passed:', JSON.stringify(state));
+  console.log('AHVAZ LIFE road and building network browser smoke passed:', JSON.stringify(state));
 } finally {
   await browser.close();
 }
