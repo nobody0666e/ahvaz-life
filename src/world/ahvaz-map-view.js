@@ -22,8 +22,8 @@ export async function createAhvazMapView({ container, playerPosition = { x: 0, z
   const maplibregl = imported.default || imported;
   const map = new maplibregl.Map({
     container, style: AHVAZ_MAP_STYLE,
-    center: [48.6810, 31.3262],
-    zoom: 13.4, pitch: 43, bearing: -18, maxPitch: 70,
+    center: [48.6842, 31.31901],
+    zoom: 11.8, pitch: 28, bearing: -12, maxPitch: 70,
     antialias: true, attributionControl: true
   });
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
@@ -60,7 +60,7 @@ export async function createAhvazMapView({ container, playerPosition = { x: 0, z
     map,
     resize() { map.resize(); },
     setPlayerPosition(x, z) { marker.setLngLat(worldToAhvazLngLat(x, z)); },
-    fitLandmarks() { map.fitBounds([[48.674, 31.316], [48.687, 31.336]], { padding: 64, maxZoom: 14.2, duration: 450 }); },
+    fitLandmarks() { map.fitBounds([[48.52, 31.18], [48.84, 31.46]], { padding: 48, maxZoom: 12.1, duration: 650 }); },
     destroy() { landmarkMarkers.forEach(item => item.remove()); marker.remove(); map.remove(); }
   };
 }
