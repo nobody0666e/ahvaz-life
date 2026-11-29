@@ -25,6 +25,29 @@ function fakeStorage(initial = {}) {
   };
 }
 
+
+test('NPC social simulation saves distinct daily routines and processes nearby citizens once per game minute', () => {
+  const makeCitizen = (id, role, x, randomValue = 0.5) => ({
+    id, role, rand: () => randomValue,
+    p: { position: { x, z: 0 } }
+  });
+  const driver = makeCitizen('driver', 'راننده تاکسی', 0);
+  const student = makeCitizen('student', 'دانشجو', 1);
+  const social = createNpcSocialSimulation([driver, student]);
+  assert.equal(driver.social.routine.workStart, 6);
+  assert.equal(student.social.routine.workStart, 8);
+  assert.equal(getNpcActivity(7, driver.role, driver.social.routine), 'work');
+  assert.equal(getNpcActivity(7, student.role, student.social.routine), 'morning');
+  social.update({ day: 1, hour: 8, minute: 0 });
+  const firstCount = social.interactions;
+  social.update({ day: 1, hour: 8, minute: 0 });
+  assert.equal(social.interactions, firstCount);
+  const saved = social.snapshot();
+  const restored = makeCitizen('driver', 'راننده تاکسی', 0);
+  createNpcSocialSimulation([restored], saved);
+  assert.deepEqual(restored.social.routine, saved.driver.routine);
+});
+
 test('save system migrates v2 saves and clamps invalid player values', () => {
   const storage = fakeStorage({
     'ahvaz-life-save-v2': JSON.stringify({ x: '12', z: -4, money: -50, energy: 140 })
