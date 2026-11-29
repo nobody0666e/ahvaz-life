@@ -173,10 +173,10 @@ test('browser entry point does not add randomly positioned environment buildings
   assert.ok(html.includes('data-act="social"'));
   assert.ok(html.includes('loadAhvazOsmWorld'));
   assert.ok(html.includes('materials:mats'));
-  assert.ok(html.includes('materials:mats,cars,onProgress:'));
+  assert.ok(html.includes('materials:mats,cars,render:{roads:false,buildings:false},onProgress:'));
   assert.ok(!html.includes('createSpawnLandmark();'));
   assert.ok(!html.includes('loadCommunityEnvironmentAssets({'));
-  assert.ok(html.includes('loadAhvazOsmWorld({THREE:T,scene,materials:mats,cars,onProgress:'));
+  assert.ok(html.includes('loadAhvazOsmWorld({THREE:T,scene,materials:mats,cars,render:{roads:false,buildings:false},onProgress:'));
 });
 
 test('3DAssets API envelope is unwrapped before reading published GLB URLs', () => {
@@ -487,7 +487,8 @@ test('investment interface is available in the live game menu', () => {
 
 test('mapped OSM shops and public places support proximity-based player interactions', () => {
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-  assert.ok(html.includes('cityPois=result.roadNetwork.pois'));
+  assert.ok(html.includes('liveCityPois=result.roadNetwork.pois'));
+  assert.ok(html.includes('function refreshCityPois()'));
   assert.ok(html.includes('function nearestMappedPoi()'));
   assert.ok(html.includes('data-act="interact"'));
   assert.ok(html.includes("if(a==='interact')"));

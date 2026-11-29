@@ -30,7 +30,7 @@ test('business and public-service tags are recognized and retained safely',()=>{
 test('packer creates stable chunked point and polygon POIs and excludes out-of-world points',()=>{
   const features=[
     {type:'Feature',id:'n100',properties:{amenity:'cafe',name:'Cafe'},geometry:{type:'Point',coordinates:[48.6842,31.31901]}},
-    {type:'Feature',id:'a200',properties:{shop:'supermarket',name:'Market'},geometry:{type:'Polygon',coordinates:[[[48.6840,31.3189],[48.6844,31.3189],[48.6844,31.3191],[48.6840,31.3191],[48.6840,31.3189]]]}},
+    {type:'Feature',id:'a200',properties:{shop:'supermarket',name:'Market'},geometry:{type:'Polygon',coordinates:[[[48.6840,31.3191],[48.6844,31.3191],[48.6844,31.3193],[48.6840,31.3193],[48.6840,31.3191]]]}},
     {type:'Feature',id:'n300',properties:{amenity:'school'},geometry:{type:'Point',coordinates:[49.1,31.8]}},
     {type:'Feature',id:'n400',properties:{building:'yes'},geometry:{type:'Point',coordinates:[48.6842,31.31901]}}
   ];
