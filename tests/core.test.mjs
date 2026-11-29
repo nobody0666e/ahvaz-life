@@ -184,6 +184,7 @@ test('generated Ahvaz GLB normalization scales, grounds and positions a model', 
   const model = {
     scale: { setScalar(value){this.value=value;} },
     position: vector(),
+    rotation: { y: 0 },
     updateMatrixWorld(){},
     traverse(callback){callback({isMesh:true,castShadow:false,receiveShadow:false,material:{side:0}});}
   };
