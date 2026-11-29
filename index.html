@@ -58,7 +58,23 @@ html,body,#game{width:100%;height:100%;height:100dvh}
 @keyframes ahvazLogoIn{from{opacity:0;transform:translateY(14px) scale(.86)}to{opacity:1;transform:none}}
 @media(max-height:560px){#ahvazIntro .intro-mark{width:min(24vh,120px)}#ahvazIntro .intro-loader{margin-top:18px}#ahvazIntro .intro-enter{margin-top:12px}}
 @media(prefers-reduced-motion:reduce){#ahvazIntro *{animation:none!important;transition:none!important}}
+
+/* AHVAZ LIFE 16:9 landscape play mode */
+#orientationNotice{display:none;position:fixed;inset:0;z-index:100001;background:linear-gradient(145deg,#07111e,#182b3c);color:#fff;place-items:center;text-align:center;padding:28px;font-family:Tahoma,Arial}
+#orientationNotice .orientation-card{max-width:330px;border:1px solid #ffffff35;background:#ffffff0d;border-radius:20px;padding:26px;box-shadow:0 16px 48px #0008}
+#orientationNotice .rotate-icon{font-size:52px;display:block;margin-bottom:16px}
+#orientationNotice strong{font-size:20px;display:block;margin-bottom:10px}
+#orientationNotice p{font-size:13px;line-height:2;color:#d4e0e8;margin:0}
+@media(max-width:600px) and (orientation:portrait){#orientationNotice{display:grid}}
 </style></head><body>
+
+<div id="orientationNotice" role="status" aria-live="polite">
+  <div class="orientation-card">
+    <span class="rotate-icon">📱↻</span>
+    <strong>گوشی را افقی کنید</strong>
+    <p>AHVAZ LIFE برای نمایش عریض ۱۶:۹ طراحی شده است. گوشی را بچرخانید تا بازی در حالت افقی اجرا شود.</p>
+  </div>
+</div>
 <div id="ahvazIntro" role="status" aria-live="polite">
   <video id="ahvazIntroVideo" autoplay muted loop playsinline preload="auto">
     <source src="./assets/807106263_1795972574035721.mp4" type="video/mp4">
