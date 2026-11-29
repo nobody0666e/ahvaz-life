@@ -1,0 +1,18 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { AHVAZ_MAP_CENTER, worldToAhvazLngLat } from '../src/world/ahvaz-map-view.js';
+
+test('Ahvaz map uses a city-centre coordinate', () => {
+  assert.equal(AHVAZ_MAP_CENTER.lon, 48.6842);
+  assert.equal(AHVAZ_MAP_CENTER.lat, 31.31901);
+});
+
+test('world coordinates convert to geographic coordinates around Ahvaz', () => {
+  const origin = worldToAhvazLngLat(0, 0);
+  assert.deepEqual(origin, [48.6842, 31.31901]);
+  const east = worldToAhvazLngLat(100, 0);
+  const north = worldToAhvazLngLat(0, 100);
+  assert.ok(east[0] > origin[0]);
+  assert.equal(east[1], origin[1]);
+  assert.ok(north[1] > origin[1]);
+});
