@@ -1,31 +1,52 @@
-export const SAVE_KEY = 'ahvaz-life-save-v3';
-const LEGACY_KEYS = ['ahvaz-life-save-v2'];
+export const SAVE_KEY = 'ahvaz-life-save-v4';
+const LEGACY_KEYS = ['ahvaz-life-save-v3', 'ahvaz-life-save-v2'];
 export const DEFAULT_STATE = Object.freeze({
-  saveVersion: 3, x: 0, z: 0, money: 500000, energy: 100,
+  saveVersion: 4, x: 0, z: 0, money: 500000, energy: 100,
   hour: 8, minute: 0, home: false, inCar: false, food: 2,
+  bankBalance: 0,
+  inventory: Object.freeze({ food: 2, water: 2, console: false, laptop: false, pc: false }),
+  phone: Object.freeze({ number: '0912-000-0000', carrier: 'ایرانسل (شماره نمایشی)', credit: 20000, dataGb: 5, dataExpiryDay: 30 }),
+  job: Object.freeze({ title: 'فروشنده فروشگاه', level: 1, xp: 0 }),
+  vehicle: Object.freeze({ owned: false, model: 'خودروی شهری', fuel: 100 }),
+  relationships: Object.freeze({}), npcMemory: Object.freeze({}),
+  socialPosts: Object.freeze([]), eventHistory: Object.freeze([]),
+  cityDay: 1, activeEvent: null, investedCapital: 0, cityFine: 0,
+  lastSimulatedAt: 0,
   cameraMode: 'third', quality: 'High', lastSaved: 0
 });
 export function createSaveSystem(storage = null) {
   const store = storage || (() => { try { return globalThis.localStorage; } catch { return null; } })();
   function load() {
     try {
-      const raw = store.getItem(SAVE_KEY) || LEGACY_KEYS.map(k => storage.getItem(k)).find(Boolean);
-      if (!raw) return { ...DEFAULT_STATE };
+      if (!store) return { ...DEFAULT_STATE };
+      const raw = store.getItem(SAVE_KEY) || LEGACY_KEYS.map(key => store.getItem(key)).find(Boolean);
+      if (!raw) return { ...DEFAULT_STATE, lastSimulatedAt: Date.now() };
       const saved = JSON.parse(raw);
-      if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return { ...DEFAULT_STATE };
-      const state = { ...DEFAULT_STATE, ...saved, saveVersion: 3 };
+      if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return { ...DEFAULT_STATE, lastSimulatedAt: Date.now() };
+      const state = { ...DEFAULT_STATE, ...saved, saveVersion: 4 };
+      state.inventory = { ...DEFAULT_STATE.inventory, ...(saved.inventory || {}) };
+      state.phone = { ...DEFAULT_STATE.phone, ...(saved.phone || {}) };
+      state.job = { ...DEFAULT_STATE.job, ...(saved.job || {}) };
+      state.vehicle = { ...DEFAULT_STATE.vehicle, ...(saved.vehicle || {}) };
+      state.relationships = { ...(saved.relationships || {}) };
+      state.npcMemory = { ...(saved.npcMemory || {}) };
+      state.socialPosts = Array.isArray(saved.socialPosts) ? saved.socialPosts.slice(-30) : [];
+      state.eventHistory = Array.isArray(saved.eventHistory) ? saved.eventHistory.slice(-20) : [];
       state.x = Number.isFinite(Number(state.x)) ? Number(state.x) : 0;
       state.z = Number.isFinite(Number(state.z)) ? Number(state.z) : 0;
       state.money = Math.max(0, Number(state.money) || 0);
+      state.bankBalance = Math.max(0, Number(state.bankBalance) || 0);
       state.energy = Math.max(0, Math.min(100, Number(state.energy) || 0));
+      state.cityDay = Math.max(1, Math.floor(Number(state.cityDay) || 1));
+      state.lastSimulatedAt = Math.max(0, Number(state.lastSimulatedAt) || Date.now());
       if (!['first', 'third'].includes(state.cameraMode)) state.cameraMode = 'third';
       if (!['Low', 'Medium', 'High', 'Ultra'].includes(state.quality)) state.quality = 'High';
       return state;
-    } catch { return { ...DEFAULT_STATE }; }
+    } catch { return { ...DEFAULT_STATE, lastSimulatedAt: Date.now() }; }
   }
   function save(state) {
     try {
-      const snapshot = { ...state, saveVersion: 3, lastSaved: Date.now() };
+      const snapshot = { ...state, saveVersion: 4, lastSaved: Date.now() };
       store.setItem(SAVE_KEY, JSON.stringify(snapshot));
       return { ok: true, savedAt: snapshot.lastSaved };
     } catch (error) {
