@@ -18,7 +18,7 @@ jobs:
       - name: Package playable web game
         run: |
           mkdir -p dist
-          zip -r dist/AHVAZ_LIFE_WEB.zip index.html README.md src/core src/world
+          zip -r dist/AHVAZ_LIFE_WEB.zip index.html README.md src/core src/world src/systems
 
       - name: Publish a versioned downloadable release
         uses: softprops/action-gh-release@v2
