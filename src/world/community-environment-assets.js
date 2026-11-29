@@ -9,7 +9,7 @@ export const ENVIRONMENT_SEARCHES = Object.freeze([
 
 const API = 'https://3dassets.dev/api/v1/assets';
 const asArray = (value) => Array.isArray(value) ? value : [];
-function recordsFrom(payload) {
+export function recordsFrom(payload) {
   if (Array.isArray(payload)) return payload;
   for (const key of ['assets','items','results','data']) {
     if (Array.isArray(payload?.[key])) return payload[key];
