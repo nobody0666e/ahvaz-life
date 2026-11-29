@@ -8,7 +8,8 @@ import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-set
 import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
 import { COMMUNITY_VEHICLE_ASSETS } from '../src/world/community-vehicle-assets.js';
 import { ENVIRONMENT_SEARCHES, assetUrl, recordsFrom, unwrapAssetPayload } from '../src/world/community-environment-assets.js';
-import { AHVAZ_OSM_CONFIG, buildOverpassQuery, localizeOsmCoordinate, roadWidthForClass, roadWidthForWay, pointInOsmPolygon, polygonCentroid, classifyOsmBuilding } from '../src/world/ahvaz-osm-world.js';
+import { AHVAZ_OSM_CONFIG, buildOverpassQuery, buildRoadNetwork, localizeOsmCoordinate, roadWidthForClass, roadWidthForWay, pointInOsmPolygon, polygonCentroid, classifyOsmBuilding } from '../src/world/ahvaz-osm-world.js';
+import { findRoadRoute } from '../src/systems/citizen-ai.js';
 import { AHVAZ_GENERATED_STREET_ASSET, normalizeGeneratedAsset } from '../src/world/generated-ahvaz-street.js';
 
 function fakeStorage(initial = {}) {
@@ -340,4 +341,43 @@ test('Yuka autonomous steering is integrated for citizens with a roaming fallbac
   assert.ok(html.includes('createCitizenAI(npcs)'));
   assert.ok(html.includes('ANIMA 0.70.0 + Yuka 0.7.8'));
   assert.ok(html.includes('built-in-fallback'));
+});
+
+
+test('OSM street graph preserves intersections, weighted edges and tagged destinations', () => {
+  const center = AHVAZ_OSM_CONFIG.center;
+  const nodes = new Map([
+    [1, { id: 1, lat: center.lat, lon: center.lon }],
+    [2, { id: 2, lat: center.lat, lon: center.lon + 0.001 }],
+    [3, { id: 3, lat: center.lat + 0.001, lon: center.lon + 0.001, tags: { amenity: 'cafe' } }]
+  ]);
+  const graph = buildRoadNetwork([{ nodes: [1,2,3], tags: { highway: 'residential' } }], nodes);
+  assert.equal(graph.nodes.length, 3);
+  assert.equal(graph.edgeCount, 2);
+  assert.equal(graph.pois.length, 1);
+  assert.equal(graph.pois[0].tags.amenity, 'cafe');
+  assert.equal(graph.nodes.find(node => node.id === '2').edges.length, 2);
+});
+
+test('citizen road routing finds the lowest-cost connected street route', () => {
+  const network = { nodes: [
+    { id: 'a', x: 0, z: 0, edges: [{id:'b',cost:2},{id:'c',cost:1}] },
+    { id: 'b', x: 2, z: 0, edges: [{id:'a',cost:2},{id:'d',cost:2}] },
+    { id: 'c', x: 0, z: 1, edges: [{id:'a',cost:1},{id:'d',cost:8}] },
+    { id: 'd', x: 2, z: 2, edges: [{id:'b',cost:2},{id:'c',cost:8}] }
+  ] };
+  const route = findRoadRoute(network, {x:0,z:0}, {x:2,z:2});
+  assert.deepEqual(route.map(node => node.id), ['a','b','d']);
+  assert.deepEqual(findRoadRoute(network, {x:0,z:0}, {x:99,z:99}).map(node => node.id), ['a','b','d']);
+});
+
+test('citizen AI uses Yuka path following, separation, mapped roads and role-aware schedules', () => {
+  const ai = readFileSync(new URL('../src/systems/citizen-ai.js', import.meta.url), 'utf8');
+  const world = readFileSync(new URL('../src/world/ahvaz-osm-world.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  for (const token of ['FollowPathBehavior','SeparationBehavior','activityFor','poiMatches','findRoadRoute','setRoadNetwork']) assert.ok(ai.includes(token));
+  assert.ok(world.includes('export function buildRoadNetwork'));
+  assert.ok(world.includes('roadNetwork};'));
+  assert.ok(html.includes('citizenAI.setRoadNetwork(citizenRoadNetwork)'));
+  assert.ok(html.includes('citizenAI.update(dt,{hour:state.hour,minute:state.minute,day:state.cityDay})'));
 });
