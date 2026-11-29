@@ -15,16 +15,18 @@ function polygonRings(geometry){
   if(geometry.type==='MultiPolygon')return geometry.coordinates;
   return [];
 }
-function featureId(feature,index){
-  const p=feature.properties||{},raw=p['@id']??p.osm_id??feature.id;
-  return String(raw??('feature-'+index)).replace(/^(way|node|relation)\//,'');
+export function getAhvazOsmFeatureId(feature){
+  const raw=feature?.id??feature?.properties?.['@id']??feature?.properties?.osm_id;
+  if(raw===undefined||raw===null||String(raw).trim()==='')throw new Error('OSM export feature is missing its stable unique ID; export with --add-unique-id=type_id.');
+  return String(raw);
 }
+function featureId(feature){return getAhvazOsmFeatureId(feature);}
 function getChunk(key){return chunks[key]||(chunks[key]={buildings:[]});}
 let vertices=0,footprints=0,estimatedHeights=0;
-for(let index=0;index<source.features.length;index++){
-  const feature=source.features[index],tags=feature?.properties||{};
+for(const feature of source.features){
+  const tags=feature?.properties||{};
   if(!tags.building&&!tags['building:part'])continue;
-  const id=featureId(feature,index);if(ids.has(id))continue;
+  const id=featureId(feature);if(ids.has(id))continue;
   const ringsByPolygon=polygonRings(feature.geometry);
   if(!ringsByPolygon.length)continue;
   const polygons=[];
