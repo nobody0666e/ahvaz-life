@@ -24,7 +24,7 @@ export function normalizeGeneratedAsset(model, THREE, config = AHVAZ_GENERATED_S
   const center = scaledBounds.getCenter(new THREE.Vector3());
   model.position.set(
     config.position.x - center.x,
-    -scaledBounds.min.y,
+    -scaledBounds.min.y || 0,
     config.position.z - center.z
   );
   model.name = config.name;
