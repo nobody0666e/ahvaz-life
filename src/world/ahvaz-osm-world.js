@@ -1,4 +1,6 @@
 import { buildAhvazParkPalmTransforms } from './park-vegetation.js';
+import { buildAhvazBusStopTransforms } from './bus-stop-structures.js';
+import { buildAhvazParkPalmTransforms } from './park-vegetation.js';
 // Exact, data-driven Ahvaz street network and building footprints.
 // Geometry is positioned directly from OpenStreetMap coordinates (ODbL 1.0).
 export const AHVAZ_OSM_CONFIG = Object.freeze({
@@ -106,6 +108,8 @@ export function buildOverpassQuery(bounds) {
   node["craft"]${box};
   node["highway"="crossing"]${box};
   node["highway"="traffic_signals"]${box};
+  node["highway"="bus_stop"]${box};
+  node["public_transport"="platform"]${box};
 );
 out body;
 >;
@@ -194,7 +198,7 @@ export function buildRoadNetwork(roads, nodes) {
     }
   }
   const pois = [...(nodes || new Map()).values()]
-    .filter(node => node.tags && (node.tags.shop || node.tags.amenity || node.tags.office || node.tags.craft))
+    .filter(node => node.tags && (node.tags.shop || node.tags.amenity || node.tags.office || node.tags.craft||node.tags.highway==='bus_stop'||node.tags.public_transport==='platform'))
     .map(node => {
       const point = localizeOsmCoordinate(node.lat, node.lon);
       return { id: String(node.id), x: point.x, z: point.z, tags: { ...node.tags } };
@@ -351,6 +355,34 @@ function addParkPalmTrees(THREE,scene,parks,nodes,buildingRecords){
   trunks.castShadow=true;trunks.receiveShadow=true;fronds.castShadow=true;fronds.receiveShadow=true;
   scene.add(trunks,fronds);return trees.length;
 }
+function addBusStopShelters(THREE,scene,stops,roads,nodes){
+  const segments=[];
+  for(const way of roads){const points=wayCoordinates(way,nodes);for(let i=0;i<points.length-1;i++)segments.push({a:points[i],b:points[i+1]});}
+  const points=stops.map(node=>({id:node.id,...localizeOsmCoordinate(node.lat,node.lon)}));
+  const transforms=buildAhvazBusStopTransforms(points,segments,{maxTotal:160});
+  if(!transforms.length||!THREE.InstancedMesh)return 0;
+  const roofMaterial=new THREE.MeshStandardMaterial({color:0x7d8588,metalness:.48,roughness:.5});
+  const metalMaterial=new THREE.MeshStandardMaterial({color:0x454e52,metalness:.68,roughness:.42});
+  const benchMaterial=new THREE.MeshStandardMaterial({color:0x806044,roughness:.82});
+  const roof=new THREE.InstancedMesh(new THREE.BoxGeometry(3.6,.16,1.5),roofMaterial,transforms.length);
+  const posts=new THREE.InstancedMesh(new THREE.CylinderGeometry(.055,.065,2.45,6),metalMaterial,transforms.length*4);
+  const seats=new THREE.InstancedMesh(new THREE.BoxGeometry(2.1,.16,.46),benchMaterial,transforms.length);
+  const backs=new THREE.InstancedMesh(new THREE.BoxGeometry(2.1,.58,.1),benchMaterial,transforms.length);
+  const dummy=new THREE.Object3D();
+  const local=(t,x,z)=>({x:t.x+x*Math.cos(t.yaw)+z*Math.sin(t.yaw),z:t.z-x*Math.sin(t.yaw)+z*Math.cos(t.yaw)});
+  transforms.forEach((t,i)=>{
+    dummy.position.set(t.x,2.65,t.z);dummy.rotation.set(0,t.yaw,0);dummy.scale.set(1,1,1);dummy.updateMatrix();roof.setMatrixAt(i,dummy.matrix);
+    let post=0;
+    for(const x of [-1.55,1.55])for(const z of [-.58,.58]){
+      const p=local(t,x,z);dummy.position.set(p.x,1.22,p.z);dummy.rotation.set(0,t.yaw,0);dummy.updateMatrix();posts.setMatrixAt(i*4+post++,dummy.matrix);
+    }
+    let p=local(t,0,.2);dummy.position.set(p.x,.53,p.z);dummy.rotation.set(0,t.yaw,0);dummy.updateMatrix();seats.setMatrixAt(i,dummy.matrix);
+    p=local(t,0,.42);dummy.position.set(p.x,.88,p.z);dummy.rotation.set(0,t.yaw,0);dummy.updateMatrix();backs.setMatrixAt(i,dummy.matrix);
+  });
+  for(const mesh of [roof,posts,seats,backs]){mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;}
+  roof.name='AHVAZ_OSM_BUS_STOP_ROOFS';posts.name='AHVAZ_OSM_BUS_STOP_SUPPORTS';seats.name='AHVAZ_OSM_BUS_STOP_BENCHES';backs.name='AHVAZ_OSM_BUS_STOP_BACKRESTS';
+  scene.add(roof,posts,seats,backs);return transforms.length;
+}
 function addPolygon(THREE,scene,points,material,name,height=0) {
   if(points.length<3)return false;
   const shape=new THREE.Shape();shape.moveTo(points[0].x,-points[0].z);
@@ -505,7 +537,8 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
   const buildings=ways.filter(way=>isMappedBuildingFootprint(way)&&isClosedFootprint(way));
   const waterways=ways.filter(way=>way.tags?.waterway||way.tags?.natural==='water');
   const parks=ways.filter(way=>way.tags?.leisure==='park'||/^(grass|forest|recreation_ground)$/.test(way.tags?.landuse||''));
-  const pois=[...nodes.values()].filter(node=>node.tags&&(node.tags.shop||node.tags.amenity||node.tags.office||node.tags.craft));
+  const pois=[...nodes.values()].filter(node=>node.tags&&(node.tags.shop||node.tags.amenity||node.tags.office||node.tags.craft||node.tags.highway==='bus_stop'||node.tags.public_transport==='platform'));
+  const busStopNodes=pois.filter(node=>node.tags?.highway==='bus_stop'||node.tags?.public_transport==='platform');
   const crossings=[...nodes.values()].filter(node=>node.tags?.highway==='crossing');
   const buildingRecords=buildings.map(way=>({way,points:wayCoordinates(way,nodes),tags:{...way.tags},id:way.id}));
   for (const record of buildingRecords) {
@@ -600,8 +633,8 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
     floors.name='AHVAZ_OSM_BALCONY_FLOORS';rails.name='AHVAZ_OSM_BALCONY_RAILS';
     floors.castShadow=true;rails.castShadow=true;scene.add(floors,rails);
   }
-  let parkTrees=0;
-  if(render.parks!==false){parks.forEach(way=>{const points=wayCoordinates(way,nodes);if(addPolygon(THREE,scene,points,green,'AHVAZ_OSM_PARK_'+way.id))parkCount++;});parkTrees=addParkPalmTrees(THREE,scene,parks,nodes,buildingRecords);}
+  let parkTrees=0,busStops=0;
+  if(render.parks!==false){parks.forEach(way=>{const points=wayCoordinates(way,nodes);if(addPolygon(THREE,scene,points,green,'AHVAZ_OSM_PARK_'+way.id))parkCount++;});parkTrees=addParkPalmTrees(THREE,scene,parks,nodes,buildingRecords);busStops=addBusStopShelters(THREE,scene,busStopNodes,roads,nodes);}
   if(render.waterAreas!==false)waterways.filter(way=>way.tags?.natural==='water').forEach(way=>{
     const points=wayCoordinates(way,nodes);if(addPolygon(THREE,scene,points,water,'AHVAZ_OSM_WATER_AREA_'+way.id))waterAreaCount++;
   });
@@ -609,7 +642,7 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
   const result={ok:roads.length>0||buildingRecords.length>0||parkCount>0||waterways.length>0||waterAreaCount>0,
     roads:roads.length,roadSegments,roadMarkings,sidewalkSegments,buildings:render.buildings===false?buildingRecords.length:buildingCount,houses:render.buildings===false?buildingRecords.filter(record=>classifyOsmBuilding(record.tags)==='house').length:houseCount,
     shops:render.buildings===false?shopByBuilding.size:shopCount,shopPois:pois.length,crossings:crosswalks,windows:windowCount,parks:parkCount,waterways:waterSegments,
-    waterAreas:waterAreaCount,parkTrees,snappedVehicles,nodes:nodes.size,elements:elements.length,bounds,roadNetwork,
+    waterAreas:waterAreaCount,parkTrees,busStops,snappedVehicles,nodes:nodes.size,elements:elements.length,bounds,roadNetwork,
     buildingFootprints:buildingRecords.map(record=>({id:String(record.id),points:record.points}))};
   onProgress({status:'ready',...result});
   return result;
