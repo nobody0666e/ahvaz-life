@@ -139,7 +139,7 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
   }
 
   function applySchedule() {
-    const slot = Math.floor(clock.hour / 2);
+    const slot = clock.hour;
     for (const agent of agents) {
       if (agent.slot === slot) continue;
       agent.slot = slot;
