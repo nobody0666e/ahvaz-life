@@ -6,6 +6,7 @@ import { createSaveSystem } from '../src/core/save-system.js';
 import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-settings.js';
 import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
 import { COMMUNITY_VEHICLE_ASSETS } from '../src/world/community-vehicle-assets.js';
+import { ENVIRONMENT_SEARCHES } from '../src/world/community-environment-assets.js';
 
 function fakeStorage(initial = {}) {
   const values = new Map(Object.entries(initial));
@@ -125,4 +126,25 @@ test('browser entry point wires the community GLB loader', () => {
   assert.ok(html.includes('community-vehicle-assets.js'));
   assert.ok(html.includes('GLTFLoader'));
   assert.ok(html.includes('three.module.js'));
+});
+
+test('environment asset streaming covers buildings, palms, pedestrians and street props', () => {
+  assert.deepEqual(ENVIRONMENT_SEARCHES.map(group => group.id), ['buildings', 'palms', 'pedestrians', 'street-props']);
+  for (const group of ENVIRONMENT_SEARCHES) {
+    assert.ok(group.query.length > 3);
+    assert.ok(group.count >= 1);
+    assert.ok(group.height > 0);
+    assert.ok(group.placements.length >= group.count);
+    for (const point of group.placements) {
+      assert.equal(point.length, 2);
+      assert.ok(point.every(Number.isFinite));
+    }
+  }
+});
+
+test('browser entry point wires the CC0 environment streamer', () => {
+  const indexPath = fileURLToPath(new URL('../index.html', import.meta.url));
+  const html = readFileSync(indexPath, 'utf8');
+  assert.ok(html.includes('community-environment-assets.js'));
+  assert.ok(html.includes('loadCommunityEnvironmentAssets'));
 });
