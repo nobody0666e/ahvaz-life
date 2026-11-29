@@ -51,6 +51,21 @@ export function localizeOsmCoordinate(lat, lon, center = AHVAZ_OSM_CONFIG.center
   return { x: (lon - center.lon) * metersPerLon, z: (lat - center.lat) * metersPerLat };
 }
 
+export function getAhvazWaterwayWidth(way={}) {
+  const raw=String(way.tags?.width||way.width||'').trim().toLowerCase();
+  const explicit=Number.parseFloat(raw.replace(',', '.'));
+  if(Number.isFinite(explicit)&&explicit>=1&&explicit<=1200){
+    return /ft|feet|foot|['′]/.test(raw)?explicit*.3048:explicit;
+  }
+  const kind=String(way.tags?.waterway||'').toLowerCase();
+  if(kind==='river')return 140;
+  if(kind==='canal')return 18;
+  if(kind==='stream')return 4.5;
+  if(kind==='drain')return 2.5;
+  if(kind==='ditch')return 1.8;
+  return 5.5;
+}
+
 export function roadWidthForClass(highway) {
   const widths = {
     motorway: 14, trunk: 12, primary: 10, secondary: 8,
@@ -516,9 +531,8 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
   const roadLineMaterial=materials.roadLine||new THREE.MeshStandardMaterial({color:0xe6dfc9,roughness:.8});
   const roadMarkings=render.roads===false?0:makeRoadMarkings(THREE,scene,roads,nodes,roadLineMaterial);
   const crosswalks=render.roads===false?0:makeCrossingMarkings(THREE,scene,crossings,roads,nodes,roadLineMaterial);
-  const waterSegments=render.waterways===false?0:makeRibbon(THREE,scene,waterways.filter(way=>way.tags?.waterway),nodes,water,way=>{
-    const width=Number.parseFloat(way.tags?.width||'');return Number.isFinite(width)?Math.min(24,Math.max(2,width)):5.5;
-  },'AHVAZ_OSM_WATERWAYS',.02);
+  const waterSegments=render.waterways===false?0:makeRibbon(THREE,scene,waterways.filter(way=>way.tags?.waterway),nodes,water,way=>
+    getAhvazWaterwayWidth(way),'AHVAZ_OSM_WATERWAYS',.02);
   let buildingCount=0,houseCount=0,shopCount=0,parkCount=0,waterAreaCount=0,windowCount=0;
   const roofAcUnits=[],roofWaterTanks=[],balconyPlacements=[];
   if(render.buildings!==false)buildingRecords.forEach((record,index)=>{
