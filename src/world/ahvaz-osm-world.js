@@ -56,6 +56,11 @@ export function pointInOsmPolygon(point, polygon) {
   let inside = false;
   for (let i=0,j=polygon.length-1;i<polygon.length;j=i++) {
     const a=polygon[i], b=polygon[j];
+    const dx=b.x-a.x,dz=b.z-a.z,len2=dx*dx+dz*dz;
+    if(len2>0){
+      const t=Math.max(0,Math.min(1,((point.x-a.x)*dx+(point.z-a.z)*dz)/len2));
+      if(Math.hypot(point.x-(a.x+t*dx),point.z-(a.z+t*dz))<0.8)return true;
+    }
     const crosses=((a.z>point.z)!==(b.z>point.z)) &&
       (point.x < (b.x-a.x)*(point.z-a.z)/(b.z-a.z+Number.EPSILON)+a.x);
     if(crosses) inside=!inside;
@@ -255,8 +260,9 @@ function shopLabel(tags={}) {
   const value=String(tags.shop||tags.amenity||tags.office||tags.craft||'فروشگاه').toLowerCase();
   const labels={supermarket:'سوپرمارکت',convenience:'فروشگاه',bakery:'نانوایی',pharmacy:'داروخانه',
     restaurant:'رستوران',cafe:'کافه',clothes:'پوشاک',hairdresser:'آرایشگاه',butcher:'قصابی',
-    greengrocer:'میوه‌فروشی',bank:'بانک',school:'مدرسه',clinic:'درمانگاه',fast_food:'فست‌فود',
-    electronics:'لوازم الکترونیکی',mobile_phone:'موبایل',car_repair:'تعمیرگاه'};
+    greengrocer:'میوه‌فروشی',bank:'بانک',school:'مدرسه',clinic:'درمانگاه',hospital:'بیمارستان',
+    university:'دانشگاه',fuel:'پمپ بنزین',library:'کتابخانه',place_of_worship:'عبادتگاه',
+    fast_food:'فست‌فود',electronics:'لوازم الکترونیکی',mobile_phone:'موبایل',car_repair:'تعمیرگاه'};
   return labels[value]||'فروشگاه';
 }
 function addShopFront(THREE,scene,points,roads,nodes,tags,id,materials) {
