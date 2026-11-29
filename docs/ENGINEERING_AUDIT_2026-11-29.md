@@ -36,6 +36,10 @@ The archive README identifies an Ahvaz extract with bounding rectangle:
 
 The archive claims a GeoPackage payload of 12,066,816 bytes. The downloaded ZIP fails its CRC/decompression test for that GeoPackage member (`invalid compressed data to inflate`). The extracted partial SQLite/GeoPackage file reports database corruption and cannot be enumerated with GDAL/pyogrio. Therefore its internal layers, feature counts, CRS metadata, and feature geometries are NOT verified in this audit. Do not silently treat this archive as valid GIS input. A clean re-export/re-upload is required before importing its layers.
 
+### Separate user-supplied PBF
+
+File: `planet_48.142_30.956_3e90d175.osm (1).pbf` (6,251,739 bytes). GDAL recognizes the OSM PBF driver and identifies these layers: `points`, `lines`, `multilinestrings`, `multipolygons`, and `other_relations`. All report CRS EPSG:4326 and the file extent is approximately 47.934E–50.035E, 29.583N–31.960N, which includes Ahvaz. However, reading features from every layer fails near byte 5,497,663 with a PBF parsing error. Feature counts and full geometry content therefore remain unverified; this is also a damaged/truncated input, not a clean source for a complete city build.
+
 ### User-supplied GLB map bundle
 
 The separate map bundle contains a 12,408,124-byte GLB and a build script/README. The README describes an OSM-derived blockout with:
