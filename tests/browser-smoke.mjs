@@ -12,21 +12,21 @@ page.on('pageerror', error => pageErrors.push(error.message));
 try {
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.waitForSelector('#game canvas', { timeout: 60000 });
-  await page.waitForFunction(
-    () => document.querySelector('#notice')?.textContent.includes('نقشه OSM فعال'),
-    null,
-    { timeout: 75000 }
-  );
+  await page.locator('[data-act="map"]').first().click();
+  await page.waitForSelector('#cityMapModal.show', { timeout: 15000 });
+  await page.waitForSelector('#cityMap canvas.maplibregl-canvas', { timeout: 45000 });
+  await page.waitForFunction(() => window.__AHVAZ_CITY_MAP__?.loaded() === true, null, { timeout: 60000 });
+  if (pageErrors.length) throw new Error('Browser page errors: ' + pageErrors.join(' | '));
   const state = await page.evaluate(() => ({
     title: document.title,
-    canvas: Boolean(document.querySelector('#game canvas')),
-    mapStatus: document.querySelector('#notice')?.textContent || '',
-    mapPanel: document.querySelector('#district')?.textContent || ''
+    gameCanvas: Boolean(document.querySelector('#game canvas')),
+    mapCanvas: Boolean(document.querySelector('#cityMap canvas.maplibregl-canvas')),
+    mapLoaded: window.__AHVAZ_CITY_MAP__?.loaded() === true,
+    mapCenter: window.__AHVAZ_CITY_MAP__?.getCenter().toArray()
   }));
-  if (!state.canvas || !state.mapStatus.includes('نقشه OSM فعال')) {
-    throw new Error('The live game canvas or OSM map did not become ready: ' + JSON.stringify(state));
+  if (!state.gameCanvas || !state.mapCanvas || !state.mapLoaded) {
+    throw new Error('The game or interactive 3D map did not become ready: ' + JSON.stringify(state));
   }
-  if (pageErrors.length) throw new Error('Browser page errors: ' + pageErrors.join(' | '));
   await mkdir('artifacts', { recursive: true });
   await page.screenshot({ path: 'artifacts/ahvaz-life-smoke.png' });
   console.log('AHVAZ LIFE browser smoke passed:', JSON.stringify(state));
