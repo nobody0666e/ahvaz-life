@@ -2,7 +2,9 @@
 // Geometry is positioned directly from OpenStreetMap coordinates (ODbL 1.0).
 export const AHVAZ_OSM_CONFIG = Object.freeze({
   center: Object.freeze({ lon: 48.6842, lat: 31.31901 }),
-  radiusMeters: 1200,
+  radiusMeters: 1200, // active OSM request radius; request adjacent chunks for wider coverage
+  worldSizeMeters: 20000,
+  chunkSizeMeters: 1000,
   endpoints: Object.freeze([
     'https://overpass-api.de/api/interpreter',
     'https://overpass.kumi.systems/api/interpreter'
@@ -13,6 +15,34 @@ export function getAhvazOsmBounds(radius = AHVAZ_OSM_CONFIG.radiusMeters, center
   const latDelta = radius / 111320;
   const lonDelta = radius / (111320 * Math.cos(center.lat * Math.PI / 180));
   return { south: center.lat - latDelta, north: center.lat + latDelta, west: center.lon - lonDelta, east: center.lon + lonDelta };
+}
+
+export function getAhvazWorldBounds(center = AHVAZ_OSM_CONFIG.center) {
+  return getAhvazOsmBounds(AHVAZ_OSM_CONFIG.worldSizeMeters / 2, center);
+}
+
+export function getAhvazChunkBounds(chunkX, chunkZ, chunkSize = AHVAZ_OSM_CONFIG.chunkSizeMeters, center = AHVAZ_OSM_CONFIG.center) {
+  if (!Number.isInteger(chunkX) || !Number.isInteger(chunkZ)) throw new TypeError('Chunk coordinates must be integers.');
+  if (!Number.isFinite(chunkSize) || chunkSize <= 0) throw new RangeError('Chunk size must be positive.');
+  const halfWorld = AHVAZ_OSM_CONFIG.worldSizeMeters / 2;
+  const minIndex = -Math.ceil(halfWorld / chunkSize);
+  const maxIndex = Math.ceil(halfWorld / chunkSize) - 1;
+  if (chunkX < minIndex || chunkX > maxIndex || chunkZ < minIndex || chunkZ > maxIndex) return null;
+  const southMeters = chunkZ * chunkSize;
+  const northMeters = southMeters + chunkSize;
+  const westMeters = chunkX * chunkSize;
+  const eastMeters = westMeters + chunkSize;
+  const metersPerLon = 111320 * Math.cos(center.lat * Math.PI / 180);
+  return {
+    south: center.lat + southMeters / 111320,
+    north: center.lat + northMeters / 111320,
+    west: center.lon + westMeters / metersPerLon,
+    east: center.lon + eastMeters / metersPerLon
+  };
+}
+
+export function getAhvazChunkKey(chunkX, chunkZ) {
+  return chunkX + ':' + chunkZ;
 }
 
 export function localizeOsmCoordinate(lat, lon, center = AHVAZ_OSM_CONFIG.center) {
@@ -422,9 +452,8 @@ async function fetchOsmData(query) {
   throw lastError||new Error('OpenStreetMap data is unavailable.');
 }
 
-export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],onProgress=()=>{}}) {
+export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds=getAhvazOsmBounds(),onProgress=()=>{}}) {
   if(!THREE||!scene)return {ok:false,roads:0,buildings:0,houses:0,shops:0,parks:0,waterways:0};
-  const bounds=getAhvazOsmBounds();
   onProgress({status:'loading',bounds});
   const elements=await fetchOsmData(buildOverpassQuery(bounds));
   const nodes=new Map(),ways=[];
