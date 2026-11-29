@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createSaveSystem } from '../src/core/save-system.js';
 import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-settings.js';
-import { CameraController } from '../src/core/camera-controller.js';
+import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
 
 function fakeStorage(initial = {}) {
   const values = new Map(Object.entries(initial));
@@ -77,6 +77,23 @@ test('camera controller switches between first and third person', () => {
   controller.update(0);
   assert.equal(player.visible, true);
   assert.equal(camera.position.y, 8);
+});
+
+
+test('camera-relative strafe always moves toward the matching screen edge', () => {
+  for (const yaw of [0, Math.PI / 2, Math.PI, -Math.PI / 2, 0.73, -2.1]) {
+    const right = getCameraRelativeMovement(0, 1, yaw);
+    const left = getCameraRelativeMovement(0, -1, yaw);
+    assert.ok(Math.abs(Math.hypot(right.x, right.z) - 1) < 1e-10);
+    assert.ok(Math.abs(right.x + left.x) < 1e-10);
+    assert.ok(Math.abs(right.z + left.z) < 1e-10);
+    // The camera's screen-right world vector for this yaw is (-cos(yaw), sin(yaw)).
+    const dot = right.x * -Math.cos(yaw) + right.z * Math.sin(yaw);
+    assert.ok(dot > 0.999999, `right input is not screen-right at yaw ${yaw}`);
+  }
+  const forward = getCameraRelativeMovement(1, 0, 0);
+  assert.deepEqual(forward, { x: 0, z: 1 });
+  assert.deepEqual(getCameraRelativeMovement(0, 1, 0), { x: -1, z: 0 });
 });
 
 test('browser entry point has valid module JavaScript and all core imports', () => {
