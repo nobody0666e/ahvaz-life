@@ -774,6 +774,7 @@ function frame(){
    if(existing)existing.click();
  }));
  document.addEventListener('keydown',event=>{
+   if(opened && event.key!=='Escape')event.stopImmediatePropagation();
    if(event.key==='Escape'){
      event.preventDefault();
      if(opened)closeMenu();else openMenu();
