@@ -292,6 +292,8 @@ import { loadAhvazOsmWorld, isBlockedByFootprints } from "./src/world/ahvaz-osm-
 import { createAhvazRoadStreaming } from "./src/world/ahvaz-road-streaming.js";
 import { createAhvazBuildingStreaming } from "./src/world/ahvaz-building-streaming.js";
 import { createAhvazPlaceStreaming } from "./src/world/ahvaz-place-streaming.js";
+import { loadAhvazTerrariumHeightGrid } from "./src/world/terrarium-dem.js";
+import { buildTerrainHeightfieldGeometry, sampleTerrainHeight } from "./src/world/terrain-heightfield.js";
 import { createAhvazMapView } from "./src/world/ahvaz-map-view.js";
 import { createRealisticCityMaterials } from "./src/world/realistic-city-materials.js";
 import { loadGeneratedAhvazStreet } from "./src/world/generated-ahvaz-street.js";
@@ -598,6 +600,16 @@ let ahvazRoadStream=null;
 let ahvazBuildingStream=null;
 let ahvazPlaceStream=null;
 let environmentAssetsStarted=false;
+let ahvazHeightGrid=null;
+window.__AHVAZ_TERRAIN__={status:'loading',source:'AWS Terrarium DEM',resolution:'257×257'};
+const ahvazTerrainPromise=loadAhvazTerrariumHeightGrid({columns:257,rows:257,zoom:12,onProgress:info=>{window.__AHVAZ_TERRAIN__={status:'loading',source:'AWS Terrarium DEM',...info};}}).then(grid=>{
+ const centerIndex=Math.floor(grid.rows/2)*grid.columns+Math.floor(grid.columns/2);
+ grid.verticalOffset=-grid.heights[centerIndex];ahvazHeightGrid=grid;
+ const data=buildTerrainHeightfieldGeometry(grid),geometry=new T.BufferGeometry();
+ geometry.setAttribute('position',new T.Float32BufferAttribute(data.vertices,3));geometry.setAttribute('uv',new T.Float32BufferAttribute(data.uvs,2));geometry.setIndex(data.indices);geometry.computeVertexNormals();
+ const terrain=new T.Mesh(geometry,new T.MeshStandardMaterial({color:0xc1b08e,roughness:1,metalness:0}));terrain.name='AHVAZ_REAL_DEM_TERRAIN';terrain.receiveShadow=true;scene.add(terrain);floor.visible=false;
+ window.__AHVAZ_TERRAIN__={status:'ready',source:grid.source,zoom:grid.zoom,columns:grid.columns,rows:grid.rows,tileCount:grid.tileCount,minHeight:data.minHeight,maxHeight:data.maxHeight,worldWidthMeters:grid.spacingX*(grid.columns-1),worldDepthMeters:grid.spacingZ*(grid.rows-1),mesh:terrain.name};return grid;
+}).catch(error=>{window.__AHVAZ_TERRAIN__={status:'fallback',source:'flat fallback plane',error:error?.message||'dem-load-failed'};console.warn('AHVAZ real terrain unavailable; keeping fallback plane:',error);return null;});
 function maybeLoadEnvironmentAssets(){
  if(environmentAssetsStarted||!ahvazRoadStream||!ahvazBuildingStream)return;
  environmentAssetsStarted=true;
@@ -629,9 +641,9 @@ function hideOverlappingLocalRoads(){
   }
 }
 window.__AHVAZ_ROAD_NETWORK__={status:'loading'};
-createAhvazRoadStreaming({THREE:T,scene,materials:mats,visibleRadiusChunks:1,cacheRadiusChunks:2,onProgress:info=>{
+ahvazTerrainPromise.then(heightGrid=>createAhvazRoadStreaming({THREE:T,scene,materials:mats,heightGrid,visibleRadiusChunks:1,cacheRadiusChunks:2,onProgress:info=>{
   window.__AHVAZ_ROAD_NETWORK__={...window.__AHVAZ_ROAD_NETWORK__,...info};
-}}).then(stream=>{
+}})).then(stream=>{
   ahvazRoadStream=stream;
   ahvazRoadStream.update(player.position.x,player.position.z);
   proceduralRoads.forEach(mesh=>mesh.visible=false);
@@ -644,9 +656,9 @@ createAhvazRoadStreaming({THREE:T,scene,materials:mats,visibleRadiusChunks:1,cac
   console.warn('AHVAZ streamed road network:',error);
 });
 window.__AHVAZ_BUILDING_NETWORK__={status:'loading'};
-createAhvazBuildingStreaming({THREE:T,scene,visibleRadiusChunks:1,cacheRadiusChunks:2,onProgress:info=>{
+ahvazTerrainPromise.then(heightGrid=>createAhvazBuildingStreaming({THREE:T,scene,heightGrid,visibleRadiusChunks:1,cacheRadiusChunks:2,onProgress:info=>{
   window.__AHVAZ_BUILDING_NETWORK__={...window.__AHVAZ_BUILDING_NETWORK__,...info};
-}}).then(stream=>{
+}})).then(stream=>{
   ahvazBuildingStream=stream;
   ahvazBuildingStream.update(player.position.x,player.position.z);
   cityBuildingFootprints=ahvazBuildingStream.footprints;
@@ -743,6 +755,7 @@ function frame(){
  dx=player.position.x-oldX;dz=player.position.z-oldZ;
  state.x=player.position.x;state.z=player.position.z;
  if(ahvazRoadStream)ahvazRoadStream.update(state.x,state.z);
+  if(ahvazHeightGrid){const y=sampleTerrainHeight(ahvazHeightGrid,player.position.x,player.position.z);if(y!==null)player.position.y=y;}
  if(ahvazBuildingStream&&ahvazBuildingStream.update(state.x,state.z)){
   cityBuildingFootprints=ahvazBuildingStream.footprints;
   window.__AHVAZ_COLLISION_WORLD__={status:'ready',source:'offline-osm-building-chunks',footprints:cityBuildingFootprints.length};
@@ -780,7 +793,8 @@ function frame(){
    n.locomotion.update(dt,n.velocity);
   });
  }
- if(trafficAI)trafficAI.update(dt);environmentAssets.update(elapsed);
+ if(ahvazHeightGrid){for(const citizen of npcs){const y=sampleTerrainHeight(ahvazHeightGrid,citizen.p.position.x,citizen.p.position.z);if(y!==null)citizen.p.position.y=y;}for(const car of cars){const y=sampleTerrainHeight(ahvazHeightGrid,car.g.position.x,car.g.position.z);if(y!==null)car.g.position.y=y;}if(state.inMotorcycle){const y=sampleTerrainHeight(ahvazHeightGrid,motorcycle.position.x,motorcycle.position.z);if(y!==null)motorcycle.position.y=y;}}
+  if(trafficAI)trafficAI.update(dt);environmentAssets.update(elapsed);
  cameraController.setMode(state.cameraMode);cameraController.update(yaw);if(state.inCar)player.visible=false;
  if(acc>1){acc=0;const cityEvent=advanceCityMinutes(state,2);if(cityEvent)say('رویداد شهری: '+cityEvent.title);let night=state.hour<6||state.hour>=19;sun.intensity=night?.22:2.4;scene.background.set(night?0x17263b:0x9db8c3);scene.fog.color.copy(scene.background);update()}
  if((autosave+=dt)>30){autosave=0;saveGame()}
@@ -815,7 +829,7 @@ function frame(){
    if(message)status.textContent=message;
  };
  const checks=()=>{
-   const flags=['__AHVAZ_OSM_WORLD__','__AHVAZ_ROAD_NETWORK__','__AHVAZ_BUILDING_NETWORK__','__AHVAZ_PLACE_NETWORK__','__AHVAZ_CITIZENS__'];
+   const flags=['__AHVAZ_TERRAIN__','__AHVAZ_OSM_WORLD__','__AHVAZ_ROAD_NETWORK__','__AHVAZ_BUILDING_NETWORK__','__AHVAZ_PLACE_NETWORK__','__AHVAZ_CITIZENS__'];
    let ready=0;
    for(const key of flags){const v=window[key];if(v&&(v.status==='ready'||key==='__AHVAZ_CITIZENS__'&&v.count>0))ready++;}
    return ready/flags.length;
