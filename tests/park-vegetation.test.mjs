@@ -23,3 +23,16 @@ test('invalid, undersized and missing parks are ignored',()=>{
  assert.deepEqual(buildAhvazParkPalmTransforms([{points:[]}]),[]);
  assert.deepEqual(buildAhvazParkPalmTransforms([{id:'tiny',points:[{x:0,z:0},{x:2,z:0},{x:2,z:2}]}]),[]);
 });
+
+
+test('palm transforms use sampled terrain base elevations and skip unsampled points',()=>{
+ const heightAt=point=>point.x+point.z;
+ const trees=buildAhvazParkPalmTransforms([park],[],{spacing:12,heightAt});
+ assert.ok(trees.length>0);
+ assert.ok(trees.every(tree=>tree.baseY===tree.x+tree.z));
+ const partial=buildAhvazParkPalmTransforms([park],[],{
+  spacing:12,heightAt:point=>point.x<50?point.x+point.z:null
+ });
+ assert.ok(partial.length>0);
+ assert.ok(partial.every(tree=>tree.x<50&&Number.isFinite(tree.baseY)));
+});
