@@ -18,7 +18,7 @@ test('converts the Ahvaz local map origin to its configured geographic center', 
 test('converts geographic coordinates into valid Web Mercator tile pixels', () => {
   const point = lonLatToTerrariumPixel(48.6842, 31.31901, 12);
   assert.equal(point.tileX, 2601);
-  assert.equal(point.tileY, 1789);
-  assert.ok(point.pixelX >= 0 && point.pixelX < 256);
-  assert.ok(point.pixelY >= 0 && point.pixelY < 256);
+  assert.equal(point.tileY, 1672);
+  assert.equal(point.pixelX, 235);
+  assert.equal(point.pixelY, 118);
 });
