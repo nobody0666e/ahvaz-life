@@ -83,14 +83,15 @@ export function buildFacadeDoorTransforms(buildings, options = {}) {
     nx /= normalLength;
     nz /= normalLength;
 
+    const doorHeight = Math.min(2.15, height - 0.35);
     result.push({
       id: String(building.id ?? ''),
       x: midX + nx * outwardOffset,
-      y: Math.min(1.08, Math.max(0.9, height * 0.28)),
+      y: doorHeight / 2,
       z: midZ + nz * outwardOffset,
       yaw: Math.atan2(nx, nz),
       width: 0.92,
-      height: Math.min(2.15, height - 0.35)
+      height: doorHeight
     });
   }
   return result;
