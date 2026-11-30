@@ -4,7 +4,7 @@
 - `Assets/Scripts/Citizens/OccupationOutfitAnimator.cs`: selects the visible outfit root for a citizen's occupation and cross-fades configured Animator states.
 - `Assets/Scripts/Citizens/ProceduralOccupationAnimation.cs`: adds lightweight procedural upper-body motion for common work activities. It does not require imported animation clips, but does require bone transforms to be assigned.
 - `Assets/Scripts/Citizens/CitizenOccupationController.cs`: adapter that receives occupation and schedule-state updates, then coordinates the outfit and procedural animation components.
-- `Assets/Scripts/Citizens/CitizenDailySchedule.cs`: evaluates a configurable 24-hour timetable, applies the active occupation/activity, and raises a destination-change event for a separate movement system.
+- `Assets/Scripts/Citizens/CitizenDailySchedule.cs`: evaluates a configurable 24-hour timetable, applies the active occupation/activity, and raises a destination-change event for a separate movement system.\n- `Assets/Scripts/Citizens/CitizenNavMeshDestinationFollower.cs`: listens for schedule destination changes and asks a Unity `NavMeshAgent` to follow the selected Transform.
 
 ## Setup in Unity
 1. Import the Blender source through Blender export to FBX. Inspect the file first; do not assume it contains a compatible rig or animation actions.
@@ -36,7 +36,7 @@ The occupation controller currently maps Medical, Shopkeeper, Construction, Teac
 - Overnight intervals are supported (for example 22:00 to 06:00).
 - If entries overlap, the first matching entry in the Inspector list wins; keep schedules non-overlapping.
 - When no entry matches, the citizen switches to the configured default occupation, OffDuty state, and home destination.
-- The movement system remains separate and must subscribe to `DestinationChanged`.
+- The movement system remains separate. `CitizenNavMeshDestinationFollower` is a first-pass local NavMesh adapter: it can follow reachable positions over a baked NavMesh, but it does not yet route on the real OSM road graph, select sidewalks, cross streets safely, or understand traffic and pedestrian rules.
 
 ## Important validation status
-The repository contains the original `Vocations and Uniforms.blend` source (about 12 MB), but it has not been exported or imported into Unity in this environment. No Unity Editor, Animator Controller, NPC prefab, or in-game runtime test is available here. The scripts are committed integration code, not a claim that the actual clothing asset is already visible in a playable build.
+The repository contains the original `Vocations and Uniforms.blend` source (about 12 MB), but it has not been exported or imported into Unity in this environment. The repository currently has no confirmed Unity project root configuration (`Packages/manifest.json` and `ProjectSettings/ProjectVersion.txt` were not found under `UnityProject/`). No Unity Editor, baked NavMesh, Animator Controller, NPC prefab, or in-game runtime test is available here. The scripts are committed integration code, not a claim that the actual clothing asset is already visible in a playable build.
