@@ -600,7 +600,8 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
     const deck=buildMappedBridgeDeckGeometry(bridgeWays,nodes,{
       widthForWay:roadWidthForWay,
       toLocal:localizeOsmCoordinate,
-      elevation:.22
+      elevation:.22,
+      heightAt:ribbonHeightAt
     });
     bridgeDeckSegments=deck.segmentCount;
     if(bridgeDeckSegments){
@@ -624,7 +625,8 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
       widthForWay:getAhvazWaterwayWidth,
       toLocal:localizeOsmCoordinate,
       bankWidth:7,
-      elevation:.035
+      elevation:.035,
+      heightAt:ribbonHeightAt
     });
     riverbankQuads=bankGeometry.quadCount;
     if(riverbankQuads){
