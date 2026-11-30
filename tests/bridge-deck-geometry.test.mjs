@@ -37,7 +37,7 @@ test('bridge deck samples DEM height independently at every corner', () => {
     }
   );
   assert.equal(result.segmentCount,1);
-  assert.deepEqual(result.vertices.filter((value,index)=>index%3===1), [2, -2, 8, 12]);
+  assert.deepEqual(result.vertices.filter((value,index)=>index%3===1), [2.22, -1.78, 8.22, 12.22]);
 });
 
 test('bridge deck skips a segment when any corner is outside the DEM', () => {
