@@ -18,6 +18,10 @@ try {
   await page.locator('#ahvazIntroEnter.ready').click({ timeout: 30000 });
   await page.waitForSelector('#ahvazIntro', { state: 'detached', timeout: 10000 });
 
+  // The main menu is a modal overlay; enter the city before testing map controls.
+  await page.locator('#ahvazMenuContinue').click({ timeout: 15000 });
+  await page.waitForFunction(() => document.querySelector('#ahvazMainMenu')?.hidden === true, null, { timeout: 10000 });
+
   // Verify the generated OSM road and building datasets and player-start chunks.
   await page.waitForFunction(() => {
     const roads = window.__AHVAZ_ROAD_NETWORK__;
