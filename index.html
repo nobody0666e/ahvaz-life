@@ -88,6 +88,30 @@ html,body,#game{width:100%;height:100%;height:100dvh}
 .ahvaz-menu-footer{margin-top:18px;color:#8fa4b4;font-size:10px;direction:ltr}
 .menu-toggle{position:fixed;z-index:6;left:10px;top:10px;border:1px solid #ffffff40;border-radius:10px;background:#101b2be8;color:#fff;padding:9px 11px;font:12px Tahoma,Arial;cursor:pointer;backdrop-filter:blur(8px)}
 @media(max-width:600px) and (orientation:portrait){.menu-toggle{left:7px;top:7px;padding:7px 9px;font-size:10px}.ahvaz-menu-card{border-radius:17px}}
+
+/* In-game smartphone */
+#phoneLauncher{position:fixed;z-index:7;right:16px;bottom:18px;width:58px;height:58px;border:1px solid #ffffff70;border-radius:18px;background:linear-gradient(145deg,#28465d,#0b1724);color:#fff;font-size:27px;box-shadow:0 8px 25px #0008;cursor:pointer}
+#phoneLauncher:active{transform:scale(.94)}
+#smartphoneOverlay{position:fixed;inset:0;z-index:60;display:none;place-items:center;padding:12px;background:#020812c9;backdrop-filter:blur(8px)}
+#smartphoneOverlay.show{display:grid}
+.phone-device{position:relative;width:min(340px,92vw);height:min(700px,90dvh);min-height:470px;padding:9px;border:3px solid #63717d;border-radius:39px;background:linear-gradient(145deg,#26313c,#080d13 45%,#34414b);box-shadow:0 25px 90px #000d, inset 0 0 0 1px #ffffff50}
+.phone-screen{position:relative;width:100%;height:100%;overflow:hidden;border-radius:29px;background:linear-gradient(160deg,#14283b,#07111f 65%,#10273a);display:flex;flex-direction:column}
+.phone-status{height:34px;flex:none;padding:10px 17px 4px;display:flex;justify-content:space-between;align-items:center;font:11px Tahoma;color:#fff;direction:ltr}
+.phone-island{position:absolute;top:8px;left:50%;transform:translateX(-50%);width:78px;height:18px;border-radius:20px;background:#02060b;z-index:3}
+.phone-top{padding:18px 17px 12px;text-align:right}
+.phone-greeting{font-size:11px;color:#a8bdcc}.phone-clock{font:bold 34px Tahoma;color:#fff;margin-top:5px}.phone-date{font-size:11px;color:#b4c7d4;margin-top:3px}
+.phone-weather{margin:0 14px 15px;padding:11px 13px;border:1px solid #ffffff20;border-radius:15px;background:linear-gradient(110deg,#315a72aa,#1b3148aa);display:flex;justify-content:space-between;align-items:center;font-size:11px}
+.phone-app-grid{padding:4px 15px 12px;display:grid;grid-template-columns:repeat(4,1fr);gap:18px 8px;overflow:auto;flex:1;align-content:start}
+.phone-app{border:0;background:transparent;color:#fff;display:flex;flex-direction:column;align-items:center;gap:6px;font:10px Tahoma;cursor:pointer;min-width:0}
+.phone-app-icon{width:48px;height:48px;border:1px solid #ffffff30;border-radius:15px;display:grid;place-items:center;font-size:23px;background:linear-gradient(145deg,#35536b,#15293c);box-shadow:0 5px 12px #0005}
+.phone-app:active .phone-app-icon{transform:scale(.92)}
+.phone-dock{margin:0 12px 11px;padding:10px 9px;display:flex;justify-content:space-around;gap:8px;border:1px solid #ffffff20;border-radius:19px;background:#ffffff17;backdrop-filter:blur(14px)}
+.phone-dock button{border:0;background:transparent;color:#fff;font-size:22px}
+.phone-homebar{width:92px;height:4px;border-radius:9px;background:#ffffffb8;margin:0 auto 7px;flex:none}
+.phone-close{position:absolute;top:44px;left:12px;z-index:4;border:1px solid #ffffff35;border-radius:50%;width:30px;height:30px;background:#07111ebd;color:#fff;font-size:15px}
+.phone-app-caption{padding:0 12px 8px;text-align:center;color:#8ea8bb;font-size:9px}
+@media(max-width:600px){#phoneLauncher{right:12px;bottom:14px;width:54px;height:54px}.phone-device{height:min(690px,88dvh);width:min(330px,91vw)}}
+
 </style></head><body>
 
 <div id="orientationNotice" role="status" aria-live="polite">
@@ -157,8 +181,40 @@ html,body,#game{width:100%;height:100%;height:100dvh}
 <div class="hud"><div class="glass"><div class="brand">AHVAZ LIFE</div><div class="sub">شبیه‌ساز زندگی شهری · نسخه توسعه‌ای 1.2 · Gemma 3 1B</div></div><div class="glass stats">💰 <b id="money">۵۰۰٬۰۰۰</b> تومان<br>⚡ <b id="energy">۱۰۰٪</b>　🕒 <b id="time">08:00</b><br>📅 روز <b id="day">۱</b></div></div>
 <div class="glass location"><b>📍 <span id="district">کیانپارس</span></b><div>مختصات: <span id="coords">0, 0</span></div><div class="notice" id="notice">شهر زنده است؛ آزادانه بگرد.</div></div>
 <nav class="side glass">
-<button data-act="work">💼 انجام کار روزانه</button><button data-act="market">🛒 خرید از فروشگاه</button><button data-act="interact">🤝 تعامل با محیط (E)</button><button data-act="house">🏠 خانه و استراحت</button><button data-act="phone">📱 گوشی و سیم‌کارت</button><button data-act="map">🗺️ نقشه شهر</button><button data-act="people">👥 شهروندان</button><button data-act="vehicle">🚗 خودرو و سوخت</button><button data-act="bank">🏦 بانک و پس‌انداز</button><button data-act="social">🌐 شبکه اجتماعی</button><button data-act="city">🏙️ رویدادهای شهر</button><button data-act="devices">💻 فروشگاه دیجیتال</button><button data-act="investment">🏢 املاک و سرمایه‌گذاری</button><button data-act="law">⚖️ پلیس و دادگاه</button><button data-act="character">🧑‍🎨 ساخت شخصیت با هوش مصنوعی</button><button data-act="save">💾 ذخیره بازی</button><button data-act="camera">🎥 تغییر دوربین</button><button data-act="quality">⚙️ کیفیت گرافیک</button>
+<button data-act="work">💼 انجام کار روزانه</button><button data-act="market">🛒 خرید از فروشگاه</button><button data-act="interact">🤝 تعامل با محیط (E)</button><button data-act="house">🏠 خانه و استراحت</button><button data-act="map">🗺️ نقشه شهر</button><button data-act="people">👥 شهروندان</button><button data-act="vehicle">🚗 خودرو و سوخت</button><button data-act="city">🏙️ رویدادهای شهر</button><button data-act="investment">🏢 املاک و سرمایه‌گذاری</button><button data-act="law">⚖️ پلیس و دادگاه</button><button data-act="character">🧑‍🎨 ساخت شخصیت با هوش مصنوعی</button><button data-act="save">💾 ذخیره بازی</button><button data-act="camera">🎥 تغییر دوربین</button><button data-act="quality">⚙️ کیفیت گرافیک</button>
 </nav>
+
+<button id="phoneLauncher" type="button" aria-label="بازکردن گوشی">📱</button>
+<div id="smartphoneOverlay" aria-hidden="true">
+ <div class="phone-device" role="dialog" aria-label="گوشی هوشمند بازیکن">
+  <div class="phone-screen">
+   <div class="phone-island"></div>
+   <div class="phone-status"><span>●●● 4G　◉</span><span>100% ▰</span></div>
+   <button class="phone-close" id="phoneClose" type="button" aria-label="بستن گوشی">×</button>
+   <div class="phone-top"><div class="phone-greeting">AHVAZ LIFE · گوشی من</div><div class="phone-clock" id="phoneClock">08:00</div><div class="phone-date">اهواز · روز زندگی شهری</div></div>
+   <div class="phone-weather"><span>☀️ هوای اهواز</span><b>۲۸°</b><span>اینترنت: فعال</span></div>
+   <div class="phone-app-grid">
+    <button class="phone-app" data-phone-action="social"><span class="phone-app-icon">◎</span>اینستاگرام</button>
+    <button class="phone-app" data-phone-action="google"><span class="phone-app-icon">🔎</span>گوگل</button>
+    <button class="phone-app" data-phone-action="map"><span class="phone-app-icon">🗺️</span>نقشه</button>
+    <button class="phone-app" data-phone-action="bank"><span class="phone-app-icon">🏦</span>همراه‌بانک</button>
+    <button class="phone-app" data-phone-action="snapp"><span class="phone-app-icon">🚕</span>اسنپ</button>
+    <button class="phone-app" data-phone-action="digikala"><span class="phone-app-icon">🛍️</span>دیجی‌کالا</button>
+    <button class="phone-app" data-phone-action="divar"><span class="phone-app-icon">🏷️</span>دیوار</button>
+    <button class="phone-app" data-phone-action="chatgpt"><span class="phone-app-icon">✳</span>ChatGPT</button>
+    <button class="phone-app" data-phone-action="phone"><span class="phone-app-icon">📞</span>تلفن و سیم‌کارت</button>
+    <button class="phone-app" data-phone-action="devices"><span class="phone-app-icon">💻</span>فروشگاه دیجیتال</button>
+    <button class="phone-app" data-phone-action="market"><span class="phone-app-icon">🛒</span>فروشگاه</button>
+    <button class="phone-app" data-phone-action="settings"><span class="phone-app-icon">⚙️</span>تنظیمات</button>
+   </div>
+   <div class="phone-app-caption">برنامه‌های گوشی بازیکن · AHVAZ LIFE</div>
+   <div class="phone-dock"><button data-phone-action="phone" aria-label="تلفن">☎</button><button data-phone-action="social" aria-label="شبکه اجتماعی">◎</button><button data-phone-action="map" aria-label="نقشه">⌖</button><button data-phone-action="market" aria-label="فروشگاه">🛒</button></div>
+   <div class="phone-homebar"></div>
+  </div>
+ </div>
+</div>
+<div hidden id="phoneActionProxies"><button data-act="bank"></button><button data-act="social"></button><button data-act="devices"></button><button data-act="market"></button><button data-act="phone"></button></div>
+
 <div class="joystick" id="joystick" aria-label="جوی‌استیک حرکت"><div class="stick" id="stick"></div><div class="joyhint">حرکت</div></div><button class="sprint" id="sprintButton" type="button" aria-label="دویدن">⇧ دویدن</button>
 <div class="glass help">حرکت: جوی‌استیک در موبایل · WASD در کامپیوتر · چرخش دوربین: کشیدن صفحه</div><div class="tools"><button data-act="fullscreen">⛶ تمام‌صفحه</button><button data-act="camera">🎥 سوم‌شخص</button><button data-act="quality">کیفیت: <span id="qualityLabel" class="quality">High</span></button></div>
 
@@ -781,6 +837,45 @@ function frame(){
    }
  });
  window.__AHVAZ_MENU__={open:openMenu,close:closeMenu,isOpen:()=>opened};
+})();
+</script>
+
+
+<script>
+(()=> {
+ const overlay=document.getElementById('smartphoneOverlay');
+ const launcher=document.getElementById('phoneLauncher');
+ const close=document.getElementById('phoneClose');
+ const clock=document.getElementById('phoneClock');
+ if(!overlay||!launcher)return;
+ const open=()=>{overlay.classList.add('show');overlay.setAttribute('aria-hidden','false');};
+ const shut=()=>{overlay.classList.remove('show');overlay.setAttribute('aria-hidden','true');};
+ launcher.addEventListener('click',open);close.addEventListener('click',shut);
+ overlay.addEventListener('click',e=>{if(e.target===overlay)shut();});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay.classList.contains('show'))shut();});
+ document.querySelectorAll('[data-phone-action]').forEach(app=>app.addEventListener('click',()=>{
+   const target=app.dataset.phoneAction;shut();
+   if(target==='google'||target==='snapp'||target==='digikala'||target==='divar'||target==='chatgpt'||target==='settings'){
+     const descriptions={
+      google:'جست‌وجوی وب و خدمات شهری در نسخه‌های بعدی به این برنامه متصل می‌شود.',
+      snapp:'درخواست تاکسی اینترنتی و انتخاب مقصد در حال توسعه است.',
+      digikala:'فروشگاه اینترنتی و سفارش کالا در حال توسعه است.',
+      divar:'آگهی‌های خرید، فروش و اجاره در حال توسعه است.',
+      chatgpt:'دستیار هوشمند بازی در حال اتصال است.',
+      settings:'تنظیمات گوشی، اینترنت، سیم‌کارت و اعلان‌ها در حال توسعه است.'
+     };
+     const title={google:'Google',snapp:'اسنپ',digikala:'دیجی‌کالا',divar:'دیوار',chatgpt:'ChatGPT',settings:'تنظیمات گوشی'}[target];
+     const modal=document.getElementById('modal');
+     document.getElementById('mtitle').textContent=title;
+     document.getElementById('mbody').textContent=descriptions[target];
+     document.getElementById('modalActions').innerHTML='';
+     modal.classList.add('show');return;
+   }
+   const proxy=document.querySelector('#phoneActionProxies [data-act="'+target+'"]')||document.querySelector('[data-act="'+target+'"]');
+   if(proxy)proxy.click();
+ }));
+ window.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay.classList.contains('show'))shut();});
+ window.__AHVAZ_SMARTPHONE__={open,close:shut};
 })();
 </script>
 
