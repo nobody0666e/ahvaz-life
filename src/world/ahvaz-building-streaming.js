@@ -1,5 +1,5 @@
 import {AHVAZ_BUILDING_CONFIG,getAhvazBuildingChunkKey} from './ahvaz-building-data.js';
-import { buildFacadeWindowTransforms } from './building-facades.js';
+import { buildFacadeWindowTransforms, buildFacadeDoorTransforms } from './building-facades.js';
 import { sampleTerrainHeight } from './terrain-heightfield.js';
 
 function makeBuildingMesh(THREE,building,material,heightGrid){
@@ -41,6 +41,25 @@ function makeFacadeWindows(THREE,buildings,material,heightGrid){
   return mesh;
 }
 
+function makeFacadeDoors(THREE,buildings,material,heightGrid){
+  const transforms=buildFacadeDoorTransforms(buildings,{maxTotal:1800});
+  if(!transforms.length||!THREE.InstancedMesh)return null;
+  const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.92,2.15,0.14),material,transforms.length);
+  mesh.name='AHVAZ_OSM_FACADE_ENTRANCES';
+  const dummy=new THREE.Object3D();
+  transforms.forEach((door,index)=>{
+    const ground=heightGrid?(sampleTerrainHeight(heightGrid,door.x,door.z)??0):0;
+    dummy.position.set(door.x,ground+door.y,door.z);
+    dummy.rotation.set(0,door.yaw,0);
+    dummy.scale.set(1,door.height/2.15,1);
+    dummy.updateMatrix();mesh.setMatrixAt(index,dummy.matrix);
+  });
+  mesh.instanceMatrix.needsUpdate=true;
+  mesh.userData={instanceCount:transforms.length,inferredEntrances:true};
+  mesh.castShadow=false;mesh.receiveShadow=false;
+  return mesh;
+}
+
 export async function createAhvazBuildingStreaming({THREE,scene,heightGrid=null,url='./data/ahvaz-buildings.json',visibleRadiusChunks=1,cacheRadiusChunks=2,onProgress=()=>{}}){
   if(!THREE||!scene)throw new TypeError('Three.js and a scene are required.');
   if(!Number.isInteger(visibleRadiusChunks)||visibleRadiusChunks<0)throw new RangeError('visibleRadiusChunks must be non-negative.');
@@ -53,6 +72,7 @@ export async function createAhvazBuildingStreaming({THREE,scene,heightGrid=null,
   const half=Number(data.worldSizeMeters||AHVAZ_BUILDING_CONFIG.worldSizeMeters)/2;
   const material=new THREE.MeshStandardMaterial({color:0xc8bba6,roughness:.88,metalness:.02,vertexColors:true});
   const windowMaterial=new THREE.MeshStandardMaterial({color:0x476b7b,roughness:.22,metalness:.12,emissive:0x132b36,emissiveIntensity:.12});
+  const doorMaterial=new THREE.MeshStandardMaterial({color:0x594334,roughness:.82,metalness:.04});
   const cache=new Map();let centerKey=null;
   const stats=Object.freeze({...data.stats,worldSizeMeters:half*2,chunkSizeMeters:size});
   let activeFootprints=[];
@@ -74,7 +94,9 @@ export async function createAhvazBuildingStreaming({THREE,scene,heightGrid=null,
         group=new THREE.Group();group.name='AHVAZ_BUILDING_CHUNK_'+key;
         for(const building of chunk.buildings||[]){const mesh=makeBuildingMesh(THREE,building,material,heightGrid);if(mesh)group.add(mesh);}
         const windows=makeFacadeWindows(THREE,chunk.buildings||[],windowMaterial,heightGrid);if(windows)group.add(windows);
+        const doors=makeFacadeDoors(THREE,chunk.buildings||[],doorMaterial,heightGrid);if(doors)group.add(doors);
         group.userData.facadeWindowInstances=windows?.count||windows?.userData?.instanceCount||0;
+        group.userData.facadeDoorInstances=doors?.count||doors?.userData?.instanceCount||0;
         group.userData.buildingMeshes=group.children.filter(child=>child.name.startsWith('AHVAZ_OSM_BUILDING_')).length;
         scene.add(group);cache.set(key,group);
       }
@@ -86,10 +108,10 @@ export async function createAhvazBuildingStreaming({THREE,scene,heightGrid=null,
       if(Math.abs(x0-cx)>cacheRadiusChunks||Math.abs(z0-cz)>cacheRadiusChunks){group.traverse(o=>{if(o.geometry)o.geometry.dispose();});group.parent?.remove(group);cache.delete(key);}
     }
     activeFootprints=nextFootprints;
-    onProgress({status:'ready',centerChunk:next,visibleChunks:wanted.size,cachedChunks:cache.size,collisionFootprints:activeFootprints.length,facadeWindowInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.facadeWindowInstances||0),0),buildingMeshes:[...cache.values()].reduce((sum,group)=>sum+(group.userData.buildingMeshes||0),0)});
+    onProgress({status:'ready',centerChunk:next,visibleChunks:wanted.size,cachedChunks:cache.size,collisionFootprints:activeFootprints.length,facadeWindowInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.facadeWindowInstances||0),0),facadeDoorInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.facadeDoorInstances||0),0),buildingMeshes:[...cache.values()].reduce((sum,group)=>sum+(group.userData.buildingMeshes||0),0)});
     return true;
   }
-  function destroy(){for(const group of cache.values()){group.traverse(o=>{if(o.geometry)o.geometry.dispose();});group.parent?.remove(group);}cache.clear();material.dispose();windowMaterial.dispose();}
+  function destroy(){for(const group of cache.values()){group.traverse(o=>{if(o.geometry)o.geometry.dispose();});group.parent?.remove(group);}cache.clear();material.dispose();windowMaterial.dispose();doorMaterial.dispose();}
   onProgress({status:'loaded',...stats});
   return {stats,update,destroy,get centerChunk(){return centerKey;},get cachedChunkCount(){return cache.size;},get footprints(){return activeFootprints;}};
 }
