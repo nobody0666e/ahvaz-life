@@ -149,3 +149,26 @@ export function drapePolylineOnTerrain(points, grid, options = {}) {
   }
   return result;
 }
+
+
+// Sample a set of ribbon vertices against a DEM. Returns null when any point
+// is outside the raster, so renderers can skip incomplete quads without
+// inventing flat elevations.
+export function sampleTerrainRibbonHeights(grid, points, elevation = 0) {
+  if (!Array.isArray(points) || points.length === 0) {
+    throw new TypeError('Ribbon vertices must be a non-empty array.');
+  }
+  if (!Number.isFinite(elevation)) {
+    throw new TypeError('Ribbon elevation must be finite.');
+  }
+  const heights = [];
+  for (const point of points) {
+    if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.z)) {
+      throw new TypeError('Every ribbon vertex must contain finite x and z coordinates.');
+    }
+    const height = sampleTerrainHeight(grid, point.x, point.z);
+    if (height === null) return null;
+    heights.push(height + elevation);
+  }
+  return heights;
+}
