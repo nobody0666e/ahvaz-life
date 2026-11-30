@@ -172,3 +172,28 @@ export function sampleTerrainRibbonHeights(grid, points, elevation = 0) {
   }
   return heights;
 }
+
+
+// Conform a flat XYZ vertex buffer (for example, a park or mapped water-area
+// surface) to a DEM. Returns null if any vertex is outside the raster, rather
+// than leaving part of the polygon at an invented elevation.
+export function conformFlatVerticesToTerrain(vertices, grid, elevation = 0) {
+  if ((!Array.isArray(vertices) && !ArrayBuffer.isView(vertices)) ||
+      vertices.length === 0 || vertices.length % 3 !== 0) {
+    throw new TypeError('Flat geometry positions must be a non-empty XYZ sequence.');
+  }
+  if (!Number.isFinite(elevation)) {
+    throw new TypeError('Geometry elevation must be finite.');
+  }
+  const conformed = Array.from(vertices);
+  for (let index = 0; index < conformed.length; index += 3) {
+    const x = conformed[index], z = conformed[index + 2];
+    if (!Number.isFinite(x) || !Number.isFinite(z)) {
+      throw new TypeError('Every flat geometry vertex must have finite X and Z coordinates.');
+    }
+    const height = sampleTerrainHeight(grid, x, z);
+    if (height === null) return null;
+    conformed[index + 1] = height + elevation;
+  }
+  return conformed;
+}
