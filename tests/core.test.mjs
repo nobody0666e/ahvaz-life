@@ -348,7 +348,7 @@ test('OSM tagged road width and lane count override generic road classes', () =>
 
 test('browser player avatar uses a rigged human model and metre-based movement', () => {
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
-  assert.ok(html.includes('createHumanoid({seed:9072026,height:HUMAN_METRICS.playerHeight,build:1.0'));
+  assert.ok(html.includes('createHumanoid({seed:initialCharacterProfile.seed,height:initialCharacterProfile.height,build:initialCharacterProfile.build'));
   assert.ok(html.includes('new Locomotion(playerRig)'));
   assert.ok(html.includes('HUMAN_METRICS.walkingSpeed'));
   assert.ok(html.includes('HUMAN_METRICS.runningSpeed'));
@@ -450,7 +450,7 @@ test('player and vehicle collision checks use mapped building footprints and all
   assert.ok(html.includes('cityBuildingFootprints=result.buildingFootprints'));
   assert.ok(html.includes('isBlockedByFootprints({x:nextX,z:nextZ}'));
   assert.ok(html.includes('VEHICLE_METRICS.collisionRadius'));
-  assert.ok(html.includes('getHumanCollisionRadius(HUMAN_METRICS.playerHeight)'));
+  assert.ok(html.includes('getHumanCollisionRadius(state.characterProfile.height)'));
 });
 
 
