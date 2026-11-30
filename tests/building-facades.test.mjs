@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFacadeWindowTransforms } from '../src/world/building-facades.js';
+import { buildFacadeWindowTransforms, buildFacadeDoorTransforms } from '../src/world/building-facades.js';
 
 const house = { id: 'h1', height: 6.4, points: [[0,0],[12,0],[12,9],[0,9]] };
 
@@ -25,4 +25,32 @@ test('invalid and tiny footprints do not create facade windows', () => {
 test('window transforms respect custom per-building limits', () => {
   const windows = buildFacadeWindowTransforms([{ ...house, height: 40 }], { maxPerBuilding: 3 });
   assert.ok(windows.length <= 3);
+});
+
+
+test('each valid mapped building receives one stable ground-floor entrance', () => {
+  const doors = buildFacadeDoorTransforms([house]);
+  assert.equal(doors.length, 1);
+  assert.ok(Number.isFinite(doors[0].x) && Number.isFinite(doors[0].z));
+  assert.ok(doors[0].height > 0 && doors[0].height <= 2.15);
+  assert.ok(Math.abs(doors[0].y - doors[0].height / 2) < 1e-9);
+  assert.ok(Number.isFinite(doors[0].yaw));
+});
+
+test('entrance generation skips invalid, short-edge and low buildings', () => {
+  assert.deepEqual(buildFacadeDoorTransforms([{ height: 2, points: house.points }]), []);
+  assert.deepEqual(buildFacadeDoorTransforms([{ height: 5, points: [[0,0],[1,0],[1,1],[0,1]] }]), []);
+  assert.deepEqual(buildFacadeDoorTransforms([{ height: 5, points: [[0,0],[8,0],[8,8]] }]), []);
+});
+
+test('entrance generation is deterministic and respects the total limit', () => {
+  const buildings = Array.from({ length: 8 }, (_, index) => ({
+    ...house,
+    id: 'house-' + index,
+    points: house.points.map(([x,z]) => [x + index * 20,z])
+  }));
+  const first = buildFacadeDoorTransforms(buildings, { maxTotal: 3 });
+  const second = buildFacadeDoorTransforms(buildings, { maxTotal: 3 });
+  assert.deepEqual(first, second);
+  assert.equal(first.length, 3);
 });
