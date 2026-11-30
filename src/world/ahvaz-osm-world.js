@@ -1,6 +1,7 @@
 import { buildAhvazParkPalmTransforms } from './park-vegetation.js';
 import { buildAhvazBusStopTransforms } from './bus-stop-structures.js';
 import { buildAhvazRiverbankGeometry } from './riverbank-geometry.js';
+import { buildMappedBridgeDeckGeometry } from './bridge-deck-geometry.js';
 // Exact, data-driven Ahvaz street network and building footprints.
 // Geometry is positioned directly from OpenStreetMap coordinates (ODbL 1.0).
 export const AHVAZ_OSM_CONFIG = Object.freeze({
@@ -584,6 +585,24 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
   const roadSegments=render.roads===false?0:makeRibbon(THREE,scene,roads,nodes,asphalt,way=>roadWidthForWay(way),'AHVAZ_OSM_ROADS',.035);
   const sidewalkSegments=render.roads===false?0:makeRibbon(THREE,scene,roads.filter(way=>roadWidthForWay(way)>=4.5),nodes,sidewalk,
     way=>1.35,'AHVAZ_OSM_SIDEWALKS',.018,way=>roadWidthForWay(way)/2+.78);
+  let bridgeDeckSegments=0;
+  if(render.bridges!==false){
+    const bridgeWays=roads.filter(way=>way.tags?.bridge==='yes'||way.tags?.man_made==='bridge');
+    const deck=buildMappedBridgeDeckGeometry(bridgeWays,nodes,{
+      widthForWay:roadWidthForWay,
+      toLocal:localizeOsmCoordinate,
+      elevation:.22
+    });
+    bridgeDeckSegments=deck.segmentCount;
+    if(bridgeDeckSegments){
+      const geometry=new THREE.BufferGeometry();
+      geometry.setAttribute('position',new THREE.Float32BufferAttribute(deck.vertices,3));
+      geometry.setAttribute('uv',new THREE.Float32BufferAttribute(deck.uvs,2));
+      geometry.setIndex(deck.indices);geometry.computeVertexNormals();
+      const bridgeMaterial=materials.bridgeDeck||new THREE.MeshStandardMaterial({color:0x555b5e,roughness:.88,side:THREE.DoubleSide});
+      makeMesh(THREE,scene,geometry,bridgeMaterial,'AHVAZ_OSM_MAPPED_BRIDGE_DECKS');
+    }
+  }
   const roadLineMaterial=materials.roadLine||new THREE.MeshStandardMaterial({color:0xe6dfc9,roughness:.8});
   const roadMarkings=render.roads===false?0:makeRoadMarkings(THREE,scene,roads,nodes,roadLineMaterial);
   const crosswalks=render.roads===false?0:makeCrossingMarkings(THREE,scene,crossings,roads,nodes,roadLineMaterial);
@@ -663,7 +682,7 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
   const result={ok:roads.length>0||buildingRecords.length>0||parkCount>0||waterways.length>0||waterAreaCount>0,
     roads:roads.length,roadSegments,roadMarkings,sidewalkSegments,buildings:render.buildings===false?buildingRecords.length:buildingCount,houses:render.buildings===false?buildingRecords.filter(record=>classifyOsmBuilding(record.tags)==='house').length:houseCount,
     shops:render.buildings===false?shopByBuilding.size:shopCount,shopPois:pois.length,crossings:crosswalks,windows:windowCount,parks:parkCount,waterways:waterSegments,
-    waterAreas:waterAreaCount,parkTrees,busStops,snappedVehicles,nodes:nodes.size,elements:elements.length,bounds,roadNetwork,
+    waterAreas:waterAreaCount,bridgeDeckSegments,riverbankQuads,parkTrees,busStops,snappedVehicles,nodes:nodes.size,elements:elements.length,bounds,roadNetwork,
     buildingFootprints:buildingRecords.map(record=>({id:String(record.id),points:record.points}))};
   onProgress({status:'ready',...result});
   return result;
