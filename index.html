@@ -68,14 +68,17 @@ html,body,#game{width:100%;height:100%;height:100dvh}
 #orientationNotice .rotate-icon{font-size:52px;display:block;margin-bottom:16px}
 #orientationNotice strong{font-size:20px;display:block;margin-bottom:10px}
 #orientationNotice p{font-size:13px;line-height:2;color:#d4e0e8;margin:0}
+#orientationNotice button{margin-top:18px;padding:12px 18px;border:1px solid #f0c77e;border-radius:11px;background:#b77a35;color:#fff;font: bold 13px Tahoma,Arial;cursor:pointer}
+#orientationNotice button:active{transform:scale(.97)}
 @media(max-width:600px) and (orientation:portrait){#orientationNotice{display:grid}}
 </style></head><body>
 
 <div id="orientationNotice" role="status" aria-live="polite">
   <div class="orientation-card">
     <span class="rotate-icon">📱↻</span>
-    <strong>گوشی را افقی کنید</strong>
-    <p>AHVAZ LIFE برای نمایش عریض ۱۶:۹ طراحی شده است. گوشی را بچرخانید تا بازی در حالت افقی اجرا شود.</p>
+    <strong>حالت افقی AHVAZ LIFE</strong>
+    <p id="orientationMessage">بازی در حالت افقی ۱۶:۹ اجرا می‌شود. گوشی را بچرخانید یا دکمه زیر را برای تلاش جهت قفل افقی بزنید.</p>
+    <button id="forceLandscape" type="button">اجرای افقی و تمام‌صفحه</button>
   </div>
 </div>
 <div id="ahvazIntro" role="status" aria-live="polite">
@@ -674,4 +677,28 @@ function frame(){
  window.finishAhvazLoading=()=>{done=true;setProgress(100,'شهر آماده است. به اهواز خوش آمدی.');enter.classList.add('ready');};
 })();
 </script>
+
+<script>
+(()=> {
+ const button=document.getElementById('forceLandscape');
+ const message=document.getElementById('orientationMessage');
+ if(!button)return;
+ button.addEventListener('click',async()=>{
+   try{
+     if(!document.fullscreenElement && document.documentElement.requestFullscreen){
+       await document.documentElement.requestFullscreen();
+     }
+     if(screen.orientation && typeof screen.orientation.lock==='function'){
+       await screen.orientation.lock('landscape');
+       if(message)message.textContent='حالت افقی قفل شد. بازی را اجرا کن.';
+     }else if(message){
+       message.textContent='قفل خودکار افقی در این مرورگر پشتیبانی نمی‌شود؛ گوشی را دستی بچرخان.';
+     }
+   }catch(error){
+     if(message)message.textContent='مرورگر اجازه قفل جهت را نداد؛ گوشی را دستی افقی کن و تمام‌صفحه را فعال کن.';
+   }
+ });
+})();
+</script>
+
 </body></html>
