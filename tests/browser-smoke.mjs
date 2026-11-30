@@ -14,6 +14,10 @@ try {
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
   await page.waitForSelector('#game canvas', { timeout: 60000 });
 
+  // Dismiss the branded loading screen before interacting with the game UI.
+  await page.locator('#ahvazIntroEnter.ready').click({ timeout: 30000 });
+  await page.waitForSelector('#ahvazIntro', { state: 'detached', timeout: 10000 });
+
   // Verify the generated OSM road and building datasets and player-start chunks.
   await page.waitForFunction(() => {
     const roads = window.__AHVAZ_ROAD_NETWORK__;
