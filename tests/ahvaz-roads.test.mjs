@@ -7,6 +7,7 @@ import {
   clipRoadSegmentToWorld,
   splitRoadSegmentToChunks
 } from '../src/world/ahvaz-road-data.js';
+import { pushRoadQuad } from '../src/world/ahvaz-road-streaming.js';
 
 test('road dataset uses the fixed 20km by 20km AHVAZ LIFE world', () => {
   assert.equal(AHVAZ_ROAD_DATA_CONFIG.worldSizeMeters, 20000);
@@ -47,4 +48,22 @@ test('a road crossing the outer world boundary never creates an outside chunk', 
   assert.equal(pieces[0].chunkX, 9);
   assert.equal(pieces[0].chunkZ, 9);
   assert.ok(pieces[0].b.x <= 10000 && pieces[0].b.z <= 10000);
+});
+
+
+test('streamed road quads include continuous world-space UV coordinates', () => {
+  const vertices = [], uvs = [], indices = [];
+  pushRoadQuad(vertices, uvs, indices, { x: 0, z: 0 }, { x: 8, z: 0 }, 2, 0.05);
+  assert.equal(vertices.length, 12);
+  assert.equal(uvs.length, 8);
+  assert.deepEqual(indices, [0, 1, 2, 0, 2, 3]);
+  assert.deepEqual(uvs, [0, 0, 0, 4 / 72, 8 / 72, 4 / 72, 8 / 72, 0]);
+});
+
+test('degenerate streamed road quads do not append geometry or UVs', () => {
+  const vertices = [], uvs = [], indices = [];
+  pushRoadQuad(vertices, uvs, indices, { x: 1, z: 1 }, { x: 1.01, z: 1 }, 2, 0.05);
+  assert.deepEqual(vertices, []);
+  assert.deepEqual(uvs, []);
+  assert.deepEqual(indices, []);
 });

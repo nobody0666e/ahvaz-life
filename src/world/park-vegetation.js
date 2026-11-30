@@ -39,6 +39,7 @@ export function buildAhvazParkPalmTransforms(parks,buildingFootprints=[],options
   const maxTotal=Number.isInteger(options.maxTotal)?Math.max(0,options.maxTotal):320;
   const maxPerPark=Number.isInteger(options.maxPerPark)?Math.max(0,options.maxPerPark):80;
   const trees=[];
+  const heightAt=typeof options.heightAt==='function'?options.heightAt:null;
   for(const park of Array.isArray(parks)?parks:[]){
     const points=park?.points||[];
     if(points.length<3||maxTotal===0)continue;
@@ -52,7 +53,9 @@ export function buildAhvazParkPalmTransforms(parks,buildingFootprints=[],options
         const localSeed=(seed+Math.imul(++cell,2654435761))>>>0;
         const point={x:x+(random01(localSeed)-.5)*spacing*.55,z:z+(random01(localSeed^0x9e3779b9)-.5)*spacing*.55};
         if(!inside(point,points)||blocked(point,buildingFootprints,clearance))continue;
-        trees.push({x:point.x,z:point.z,height:3.8+random01(localSeed^0x85ebca6b)*2.1,yaw:random01(localSeed^0xc2b2ae35)*Math.PI*2,fronds:6});
+        const baseY=heightAt?heightAt(point):0;
+        if(!Number.isFinite(baseY))continue;
+        trees.push({x:point.x,z:point.z,baseY,height:3.8+random01(localSeed^0x85ebca6b)*2.1,yaw:random01(localSeed^0xc2b2ae35)*Math.PI*2,fronds:6});
         parkCount++;
       }
     }

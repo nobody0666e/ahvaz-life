@@ -1,5 +1,8 @@
 import { buildAhvazParkPalmTransforms } from './park-vegetation.js';
 import { buildAhvazBusStopTransforms } from './bus-stop-structures.js';
+import { buildAhvazRiverbankGeometry } from './riverbank-geometry.js';
+import { buildMappedBridgeDeckGeometry } from './bridge-deck-geometry.js';
+import { sampleTerrainRibbonHeights, sampleTerrainHeight, conformFlatVerticesToTerrain } from './terrain-heightfield.js';
 // Exact, data-driven Ahvaz street network and building footprints.
 // Geometry is positioned directly from OpenStreetMap coordinates (ODbL 1.0).
 export const AHVAZ_OSM_CONFIG = Object.freeze({
@@ -228,7 +231,7 @@ function makeMesh(THREE,scene,geometry,material,name) {
   const mesh=new THREE.Mesh(geometry,material);
   mesh.name=name;mesh.receiveShadow=true;mesh.castShadow=true;scene.add(mesh);return mesh;
 }
-function makeRibbon(THREE,scene,ways,nodes,material,widthForWay,name,elevation=0.045,offsetForWay=()=>0) {
+function makeRibbon(THREE,scene,ways,nodes,material,widthForWay,name,elevation=0.045,offsetForWay=()=>0,heightAt=null) {
   const vertices=[],uvs=[],indices=[];
   for(const way of ways){
     const points=wayCoordinates(way,nodes);
@@ -239,8 +242,15 @@ function makeRibbon(THREE,scene,ways,nodes,material,widthForWay,name,elevation=0
       if(len<.2)continue;
       const nx=-dz/len,nz=dx/len;
       const ox=nx*offset,oz=nz*offset,px=nx*half,pz=nz*half,base=vertices.length/3;
-      vertices.push(a.x+ox+px,elevation,a.z+oz+pz,a.x+ox-px,elevation,a.z+oz-pz,
-        b.x+ox-px,elevation,b.z+oz-pz,b.x+ox+px,elevation,b.z+oz+pz);
+      const quadPoints=[
+        {x:a.x+ox+px,z:a.z+oz+pz},{x:a.x+ox-px,z:a.z+oz-pz},
+        {x:b.x+ox-px,z:b.z+oz-pz},{x:b.x+ox+px,z:b.z+oz+pz}
+      ];
+      const sampled=heightAt?heightAt(quadPoints,elevation):null;
+      if(heightAt&&(!sampled||sampled.length!==4||sampled.some(value=>!Number.isFinite(value))))continue;
+      const ys=heightAt?sampled:[elevation,elevation,elevation,elevation];
+      vertices.push(quadPoints[0].x,ys[0],quadPoints[0].z,quadPoints[1].x,ys[1],quadPoints[1].z,
+        quadPoints[2].x,ys[2],quadPoints[2].z,quadPoints[3].x,ys[3],quadPoints[3].z);
       const tileLength=len/6,tileWidth=Math.max(.15,(half*2)/6);
       uvs.push(0,0,0,tileWidth,tileLength,tileWidth,tileLength,0);
       indices.push(base,base+1,base+2,base,base+2,base+3);
@@ -332,10 +342,11 @@ function makeCrossingMarkings(THREE,scene,crossings,roads,nodes,material) {
   }
   return count;
 }
-function addParkPalmTrees(THREE,scene,parks,nodes,buildingRecords){
+function addParkPalmTrees(THREE,scene,parks,nodes,buildingRecords,terrainGrid=null){
   const polygons=parks.map(way=>({id:String(way.id),points:wayCoordinates(way,nodes)}));
   const footprints=buildingRecords.map(record=>record.points);
-  const trees=buildAhvazParkPalmTransforms(polygons,footprints,{maxTotal:320,maxPerPark:80,spacing:16});
+  const trees=buildAhvazParkPalmTransforms(polygons,footprints,{maxTotal:320,maxPerPark:80,spacing:16,
+    heightAt:terrainGrid?point=>sampleTerrainHeight(terrainGrid,point.x,point.z):null});
   if(!trees.length||!THREE.InstancedMesh)return 0;
   const trunkMaterial=new THREE.MeshStandardMaterial({color:0x765035,roughness:.96});
   const leafMaterial=new THREE.MeshStandardMaterial({color:0x3d7040,roughness:.88});
@@ -343,10 +354,10 @@ function addParkPalmTrees(THREE,scene,parks,nodes,buildingRecords){
   const fronds=new THREE.InstancedMesh(new THREE.BoxGeometry(.17,.11,3.5),leafMaterial,trees.length*6);
   const dummy=new THREE.Object3D();
   trees.forEach((tree,index)=>{
-    dummy.position.set(tree.x,tree.height/2,tree.z);dummy.scale.set(1,tree.height,1);dummy.rotation.set(0,0,0);dummy.updateMatrix();trunks.setMatrixAt(index,dummy.matrix);
+    dummy.position.set(tree.x,tree.baseY+tree.height/2,tree.z);dummy.scale.set(1,tree.height,1);dummy.rotation.set(0,0,0);dummy.updateMatrix();trunks.setMatrixAt(index,dummy.matrix);
     for(let leaf=0;leaf<6;leaf++){
       const angle=tree.yaw+leaf*Math.PI/3;
-      dummy.position.set(tree.x+Math.sin(angle)*.88,tree.height+.22,tree.z+Math.cos(angle)*.88);
+      dummy.position.set(tree.x+Math.sin(angle)*.88,tree.baseY+tree.height+.22,tree.z+Math.cos(angle)*.88);
       dummy.rotation.set(-.48,angle,0);dummy.scale.set(1,1,.9+(leaf%2)*.12);dummy.updateMatrix();fronds.setMatrixAt(index*6+leaf,dummy.matrix);
     }
   });
@@ -382,13 +393,19 @@ function addBusStopShelters(THREE,scene,stops,roads,nodes){
   roof.name='AHVAZ_OSM_BUS_STOP_ROOFS';posts.name='AHVAZ_OSM_BUS_STOP_SUPPORTS';seats.name='AHVAZ_OSM_BUS_STOP_BENCHES';backs.name='AHVAZ_OSM_BUS_STOP_BACKRESTS';
   scene.add(roof,posts,seats,backs);return transforms.length;
 }
-function addPolygon(THREE,scene,points,material,name,height=0) {
+function addPolygon(THREE,scene,points,material,name,height=0,terrainGrid=null) {
   if(points.length<3)return false;
   const shape=new THREE.Shape();shape.moveTo(points[0].x,-points[0].z);
   for(let i=1;i<points.length;i++)shape.lineTo(points[i].x,-points[i].z);
   shape.closePath();
   const geometry=height>0?new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false,curveSegments:1}):new THREE.ShapeGeometry(shape);
   geometry.rotateX(-Math.PI/2);
+  if(height===0&&terrainGrid){
+    const position=geometry.getAttribute('position');
+    const conformed=conformFlatVerticesToTerrain(position.array,terrainGrid);
+    if(!conformed){geometry.dispose();return false;}
+    position.array.set(conformed);position.needsUpdate=true;geometry.computeVertexNormals();
+  }
   makeMesh(THREE,scene,geometry,material,name);
   return true;
 }
@@ -522,7 +539,7 @@ async function fetchOsmData(query) {
   throw lastError||new Error('OpenStreetMap data is unavailable.');
 }
 
-export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds=getAhvazOsmBounds(),onProgress=()=>{},render={}}) {
+export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds=getAhvazOsmBounds(),onProgress=()=>{},render={},terrainGrid=null}) {
   if(!THREE||!scene)return {ok:false,roads:0,buildings:0,houses:0,shops:0,parks:0,waterways:0};
   onProgress({status:'loading',bounds});
   const elements=await fetchOsmData(buildOverpassQuery(bounds));
@@ -580,14 +597,55 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
     materials.roof||new THREE.MeshStandardMaterial({color:0xa9b8b8,roughness:.9})
   ];
   const windowMaterial=materials.window||new THREE.MeshStandardMaterial({color:0x263f4c,roughness:.2,metalness:.15,side:THREE.DoubleSide});
-  const roadSegments=render.roads===false?0:makeRibbon(THREE,scene,roads,nodes,asphalt,way=>roadWidthForWay(way),'AHVAZ_OSM_ROADS',.035);
+  const ribbonHeightAt=terrainGrid?(points,elevation)=>sampleTerrainRibbonHeights(terrainGrid,points,elevation):null;
+  const roadSegments=render.roads===false?0:makeRibbon(THREE,scene,roads,nodes,asphalt,way=>roadWidthForWay(way),'AHVAZ_OSM_ROADS',.035,()=>0,ribbonHeightAt);
   const sidewalkSegments=render.roads===false?0:makeRibbon(THREE,scene,roads.filter(way=>roadWidthForWay(way)>=4.5),nodes,sidewalk,
-    way=>1.35,'AHVAZ_OSM_SIDEWALKS',.018,way=>roadWidthForWay(way)/2+.78);
+    way=>1.35,'AHVAZ_OSM_SIDEWALKS',.018,way=>roadWidthForWay(way)/2+.78,ribbonHeightAt);
+  let bridgeDeckSegments=0;
+  if(render.bridges!==false){
+    const bridgeWays=roads.filter(way=>way.tags?.bridge==='yes'||way.tags?.man_made==='bridge');
+    const deck=buildMappedBridgeDeckGeometry(bridgeWays,nodes,{
+      widthForWay:roadWidthForWay,
+      toLocal:localizeOsmCoordinate,
+      elevation:.22,
+      heightAt:ribbonHeightAt
+    });
+    bridgeDeckSegments=deck.segmentCount;
+    if(bridgeDeckSegments){
+      const geometry=new THREE.BufferGeometry();
+      geometry.setAttribute('position',new THREE.Float32BufferAttribute(deck.vertices,3));
+      geometry.setAttribute('uv',new THREE.Float32BufferAttribute(deck.uvs,2));
+      geometry.setIndex(deck.indices);geometry.computeVertexNormals();
+      const bridgeMaterial=materials.bridgeDeck||new THREE.MeshStandardMaterial({color:0x555b5e,roughness:.88,side:THREE.DoubleSide});
+      makeMesh(THREE,scene,geometry,bridgeMaterial,'AHVAZ_OSM_MAPPED_BRIDGE_DECKS');
+    }
+  }
   const roadLineMaterial=materials.roadLine||new THREE.MeshStandardMaterial({color:0xe6dfc9,roughness:.8});
   const roadMarkings=render.roads===false?0:makeRoadMarkings(THREE,scene,roads,nodes,roadLineMaterial);
   const crosswalks=render.roads===false?0:makeCrossingMarkings(THREE,scene,crossings,roads,nodes,roadLineMaterial);
   const waterSegments=render.waterways===false?0:makeRibbon(THREE,scene,waterways.filter(way=>way.tags?.waterway),nodes,water,way=>
-    getAhvazWaterwayWidth(way),'AHVAZ_OSM_WATERWAYS',.02);
+    getAhvazWaterwayWidth(way),'AHVAZ_OSM_WATERWAYS',.02,()=>0,ribbonHeightAt);
+  let riverbankQuads=0;
+  if(render.riverbanks!==false){
+    const bankWays=waterways.filter(way=>['river','canal'].includes(String(way.tags?.waterway||'')));
+    const bankGeometry=buildAhvazRiverbankGeometry(bankWays,nodes,{
+      widthForWay:getAhvazWaterwayWidth,
+      toLocal:localizeOsmCoordinate,
+      bankWidth:7,
+      elevation:.035,
+      heightAt:ribbonHeightAt
+    });
+    riverbankQuads=bankGeometry.quadCount;
+    if(riverbankQuads){
+      const geometry=new THREE.BufferGeometry();
+      geometry.setAttribute('position',new THREE.Float32BufferAttribute(bankGeometry.vertices,3));
+      geometry.setAttribute('uv',new THREE.Float32BufferAttribute(bankGeometry.uvs,2));
+      geometry.setIndex(bankGeometry.indices);
+      geometry.computeVertexNormals();
+      const riverbank=materials.riverbank||new THREE.MeshStandardMaterial({color:0x9a8061,roughness:.98,side:THREE.DoubleSide});
+      makeMesh(THREE,scene,geometry,riverbank,'AHVAZ_OSM_RIVERBANKS');
+    }
+  }
   let buildingCount=0,houseCount=0,shopCount=0,parkCount=0,waterAreaCount=0,windowCount=0;
   const roofAcUnits=[],roofWaterTanks=[],balconyPlacements=[];
   if(render.buildings!==false)buildingRecords.forEach((record,index)=>{
@@ -633,16 +691,16 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
     floors.castShadow=true;rails.castShadow=true;scene.add(floors,rails);
   }
   let parkTrees=0,busStops=0;
-  if(render.parks!==false){parks.forEach(way=>{const points=wayCoordinates(way,nodes);if(addPolygon(THREE,scene,points,green,'AHVAZ_OSM_PARK_'+way.id))parkCount++;});parkTrees=addParkPalmTrees(THREE,scene,parks,nodes,buildingRecords);}
+  if(render.parks!==false){parks.forEach(way=>{const points=wayCoordinates(way,nodes);if(addPolygon(THREE,scene,points,green,'AHVAZ_OSM_PARK_'+way.id,0,terrainGrid))parkCount++;});parkTrees=addParkPalmTrees(THREE,scene,parks,nodes,buildingRecords,terrainGrid);}
   if(render.busStops!==false)busStops=addBusStopShelters(THREE,scene,busStopNodes,roads,nodes);
   if(render.waterAreas!==false)waterways.filter(way=>way.tags?.natural==='water').forEach(way=>{
-    const points=wayCoordinates(way,nodes);if(addPolygon(THREE,scene,points,water,'AHVAZ_OSM_WATER_AREA_'+way.id))waterAreaCount++;
+    const points=wayCoordinates(way,nodes);if(addPolygon(THREE,scene,points,water,'AHVAZ_OSM_WATER_AREA_'+way.id,0,terrainGrid))waterAreaCount++;
   });
   const snappedVehicles=snapVehiclesToRoads(cars,roads,nodes);
   const result={ok:roads.length>0||buildingRecords.length>0||parkCount>0||waterways.length>0||waterAreaCount>0,
     roads:roads.length,roadSegments,roadMarkings,sidewalkSegments,buildings:render.buildings===false?buildingRecords.length:buildingCount,houses:render.buildings===false?buildingRecords.filter(record=>classifyOsmBuilding(record.tags)==='house').length:houseCount,
     shops:render.buildings===false?shopByBuilding.size:shopCount,shopPois:pois.length,crossings:crosswalks,windows:windowCount,parks:parkCount,waterways:waterSegments,
-    waterAreas:waterAreaCount,parkTrees,busStops,snappedVehicles,nodes:nodes.size,elements:elements.length,bounds,roadNetwork,
+    waterAreas:waterAreaCount,bridgeDeckSegments,riverbankQuads,parkTrees,busStops,snappedVehicles,nodes:nodes.size,elements:elements.length,bounds,roadNetwork,
     buildingFootprints:buildingRecords.map(record=>({id:String(record.id),points:record.points}))};
   onProgress({status:'ready',...result});
   return result;
