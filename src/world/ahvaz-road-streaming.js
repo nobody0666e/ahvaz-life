@@ -3,16 +3,19 @@ import { getAhvazRoadsideOffsets } from './roadside-geometry.js';
 import { buildAhvazStreetLightTransforms } from './street-furniture.js';
 import { buildAhvazBridgeTransforms } from './bridge-structures.js';
 
-function makeRoadMesh(THREE,vertices,indices,material,name){
+function makeRoadMesh(THREE,vertices,uvs,indices,material,name){
   if(!indices.length)return null;
-  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geometry.setIndex(indices);geometry.computeVertexNormals();
+  const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geometry.setIndex(indices);geometry.computeVertexNormals();
   if(material&&material.side!==THREE.DoubleSide){material.side=THREE.DoubleSide;material.needsUpdate=true;}
   const mesh=new THREE.Mesh(geometry,material);mesh.name=name;mesh.receiveShadow=true;mesh.castShadow=false;return mesh;
 }
-function pushRoadQuad(vertices,indices,a,b,halfWidth,elevation){
+const ROAD_TEXTURE_WORLD_SPAN_METERS = 72; // Asphalt material repeats 18 times: one texture tile per ~4m.
+export function pushRoadQuad(vertices,uvs,indices,a,b,halfWidth,elevation){
   const dx=b.x-a.x,dz=b.z-a.z,length=Math.hypot(dx,dz);if(length<.05)return;
   const nx=-dz/length,nz=dx/length,px=nx*halfWidth,pz=nz*halfWidth,base=vertices.length/3;
+  const u=length/ROAD_TEXTURE_WORLD_SPAN_METERS,v=(halfWidth*2)/ROAD_TEXTURE_WORLD_SPAN_METERS;
   vertices.push(a.x+px,elevation,a.z+pz,a.x-px,elevation,a.z-pz,b.x-px,elevation,b.z-pz,b.x+px,elevation,b.z+pz);
+  uvs.push(0,0,0,v,u,v,u,0);
   indices.push(base,base+1,base+2,base,base+2,base+3);
 }
 function roadElevation(way){const layer=Number.isFinite(Number(way.layer))?Number(way.layer):0;if(way.tunnel)return -1.1+layer*.12;if(way.bridge)return Math.max(.65,.45+Math.max(0,layer)*.35);return Math.max(.035,layer*.12+.035);}
@@ -58,23 +61,23 @@ function makeBridgeStructures(THREE,segments,key){
   group.userData={bridgeRails:transforms.rails.length,bridgePiers:transforms.piers.length};return group;
 }
 function buildChunkGroup(THREE,scene,key,chunk,materials){
-  const asphaltVertices=[],asphaltIndices=[],pathVertices=[],pathIndices=[],markingVertices=[],markingIndices=[],sidewalkVertices=[],sidewalkIndices=[],curbVertices=[],curbIndices=[],streetSegments=[],bridgeSegments=[];
+  const asphaltVertices=[],asphaltUvs=[],asphaltIndices=[],pathVertices=[],pathUvs=[],pathIndices=[],markingVertices=[],markingUvs=[],markingIndices=[],sidewalkVertices=[],sidewalkUvs=[],sidewalkIndices=[],curbVertices=[],curbUvs=[],curbIndices=[],streetSegments=[],bridgeSegments=[];
   for(const segment of chunk.segments||[]){
     const [wayIndex,ax,az,bx,bz]=segment,way=chunk.ways[wayIndex];if(!way)continue;
     const a={x:ax,z:az},b={x:bx,z:bz},category=classifyAhvazRoad(way.highway),width=Math.max(1,Math.min(45,Number(way.width)||3.5)),elevation=roadElevation(way);
     if(way.bridge)bridgeSegments.push({way,a,b});
-    if(category==='path')pushRoadQuad(pathVertices,pathIndices,a,b,width/2,elevation+.012);
+    if(category==='path')pushRoadQuad(pathVertices,pathUvs,pathIndices,a,b,width/2,elevation+.012);
     else{
-      pushRoadQuad(asphaltVertices,asphaltIndices,a,b,width/2,elevation);
-      if(category!=='service'&&!way.tunnel){for(const edge of getAhvazRoadsideOffsets(a,b,width)){pushRoadQuad(sidewalkVertices,sidewalkIndices,edge.sidewalk.a,edge.sidewalk.b,edge.sidewalk.width/2,elevation+.025);pushRoadQuad(curbVertices,curbIndices,edge.curb.a,edge.curb.b,edge.curb.width/2,elevation+.105);}}
+      pushRoadQuad(asphaltVertices,asphaltUvs,asphaltIndices,a,b,width/2,elevation);
+      if(category!=='service'&&!way.tunnel){for(const edge of getAhvazRoadsideOffsets(a,b,width)){pushRoadQuad(sidewalkVertices,sidewalkUvs,sidewalkIndices,edge.sidewalk.a,edge.sidewalk.b,edge.sidewalk.width/2,elevation+.025);pushRoadQuad(curbVertices,curbUvs,curbIndices,edge.curb.a,edge.curb.b,edge.curb.width/2,elevation+.105);}}
       if(['arterial','collector'].includes(category))streetSegments.push({way,a,b});
       const length=Math.hypot(b.x-a.x,b.z-a.z);
-      if(['arterial','collector'].includes(category)&&width>=6.2&&length>=7){const dx=b.x-a.x,dz=b.z-a.z,ux=dx/length,uz=dz/length;for(let distance=2;distance<length;distance+=13){const dashEnd=Math.min(length-.5,distance+3.2);if(dashEnd>distance)pushRoadQuad(markingVertices,markingIndices,{x:a.x+ux*distance,z:a.z+uz*distance},{x:a.x+ux*dashEnd,z:a.z+uz*dashEnd},.055,elevation+.045);}}
+      if(['arterial','collector'].includes(category)&&width>=6.2&&length>=7){const dx=b.x-a.x,dz=b.z-a.z,ux=dx/length,uz=dz/length;for(let distance=2;distance<length;distance+=13){const dashEnd=Math.min(length-.5,distance+3.2);if(dashEnd>distance)pushRoadQuad(markingVertices,markingUvs,markingIndices,{x:a.x+ux*distance,z:a.z+uz*distance},{x:a.x+ux*dashEnd,z:a.z+uz*dashEnd},.055,elevation+.045);}}
     }
   }
   const group=new THREE.Group();group.name='AHVAZ_ROAD_CHUNK_'+key;
-  const add=(vertices,indices,material,name)=>{const mesh=makeRoadMesh(THREE,vertices,indices,material,name+'_'+key);if(mesh)group.add(mesh);};
-  add(asphaltVertices,asphaltIndices,materials.asphalt,'AHVAZ_ROAD_SURFACE');add(pathVertices,pathIndices,materials.sidewalk||materials.asphalt,'AHVAZ_PATH_SURFACE');add(sidewalkVertices,sidewalkIndices,materials.sidewalk||materials.asphalt,'AHVAZ_SIDEWALK_SURFACE');add(curbVertices,curbIndices,materials.white||materials.sidewalk||materials.asphalt,'AHVAZ_CURB_SURFACE');add(markingVertices,markingIndices,materials.roadLine,'AHVAZ_ROAD_MARKINGS');
+  const add=(vertices,uvs,indices,material,name)=>{const mesh=makeRoadMesh(THREE,vertices,uvs,indices,material,name+'_'+key);if(mesh)group.add(mesh);};
+  add(asphaltVertices,asphaltUvs,asphaltIndices,materials.asphalt,'AHVAZ_ROAD_SURFACE');add(pathVertices,pathUvs,pathIndices,materials.sidewalk||materials.asphalt,'AHVAZ_PATH_SURFACE');add(sidewalkVertices,sidewalkUvs,sidewalkIndices,materials.sidewalk||materials.asphalt,'AHVAZ_SIDEWALK_SURFACE');add(curbVertices,curbUvs,curbIndices,materials.white||materials.sidewalk||materials.asphalt,'AHVAZ_CURB_SURFACE');add(markingVertices,markingUvs,markingIndices,materials.roadLine,'AHVAZ_ROAD_MARKINGS');
   const lights=makeStreetLights(THREE,buildAhvazStreetLightTransforms(streetSegments,{maxTotal:500}),key);if(lights)group.add(lights);
   const bridges=makeBridgeStructures(THREE,bridgeSegments,key);if(bridges)group.add(bridges);
   group.userData={sidewalkQuads:sidewalkIndices.length/6,curbQuads:curbIndices.length/6,streetLights:lights?.userData.count||0,bridgeRails:bridges?.userData.bridgeRails||0,bridgePiers:bridges?.userData.bridgePiers||0};
