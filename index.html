@@ -202,6 +202,7 @@ html,body,#game{width:100%;height:100%;height:100dvh}
     <div class="ahvaz-menu-sub">به شهر خودت خوش آمدی<br>زندگی شهری اهواز، با انتخاب‌های تو ادامه پیدا می‌کند.</div>
     <div class="ahvaz-menu-actions" id="ahvazMenuActions">
       <button class="primary" id="ahvazMenuContinue" type="button">▶ ورود به شهر / ادامه بازی</button>
+      <button id="ahvazMenuCharacter" type="button">🧍 شخصیت‌سازی و انتخاب شخصیت</button>
       <button id="ahvazMenuSettings" type="button">⚙ تنظیمات بازی</button>
       <button id="ahvazMenuHelp" type="button">❔ راهنمای کنترل‌ها</button>
     </div>
@@ -879,6 +880,12 @@ function frame(){
  settings.addEventListener('click',()=>{closePanels();settingsPanel.classList.add('show');});
  help.addEventListener('click',()=>{closePanels();helpPanel.classList.add('show');});
  menu.querySelectorAll('[data-menu-back]').forEach(button=>button.addEventListener('click',closePanels));
+ const characterButton=document.getElementById('ahvazMenuCharacter');
+ characterButton?.addEventListener('click',()=>{
+   closeMenu();
+   const characterAction=document.querySelector('#phoneActionProxies [data-act="character"]');
+   if(characterAction)characterAction.click();
+ });
  menu.querySelectorAll('[data-menu-action]').forEach(button=>button.addEventListener('click',()=>{
    const action=button.dataset.menuAction;
    const existing=document.querySelector('[data-act="'+action+'"]');
