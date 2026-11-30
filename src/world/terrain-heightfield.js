@@ -105,3 +105,47 @@ export function sampleTerrainHeight(grid, x, z) {
   const south = h01 + (h11 - h01) * tx;
   return (north + (south - north) * tz) * verticalScale + verticalOffset;
 }
+
+
+// Subdivide a world-space path and place every point on the supplied DEM.
+// This is intended for roads, paths, shorelines and other ribbon geometries.
+// The function fails if any point falls outside the DEM instead of flattening
+// or guessing an elevation.
+export function drapePolylineOnTerrain(points, grid, options = {}) {
+  if (!Array.isArray(points) || points.length < 2) {
+    throw new TypeError('A terrain path needs at least two points.');
+  }
+  const maxSegmentLength = options.maxSegmentLength ?? 8;
+  const clearance = options.clearance ?? 0.03;
+  if (!Number.isFinite(maxSegmentLength) || maxSegmentLength <= 0) {
+    throw new RangeError('Maximum segment length must be a finite positive number.');
+  }
+  if (!Number.isFinite(clearance) || clearance < 0) {
+    throw new RangeError('Path clearance must be a finite non-negative number.');
+  }
+
+  const result = [];
+  const append = (x, z) => {
+    const y = sampleTerrainHeight(grid, x, z);
+    if (y === null) throw new RangeError('Terrain path extends outside the DEM bounds.');
+    const previous = result[result.length - 1];
+    if (previous && Math.hypot(previous.x - x, previous.z - z) < 1e-8) return;
+    result.push({ x, y: y + clearance, z });
+  };
+
+  for (let segment = 0; segment < points.length - 1; segment++) {
+    const a = points[segment], b = points[segment + 1];
+    if (!a || !b || !Number.isFinite(a.x) || !Number.isFinite(a.z) ||
+        !Number.isFinite(b.x) || !Number.isFinite(b.z)) {
+      throw new TypeError('Every path point must contain finite x and z coordinates.');
+    }
+    const length = Math.hypot(b.x - a.x, b.z - a.z);
+    const steps = Math.max(1, Math.ceil(length / maxSegmentLength));
+    for (let step = 0; step <= steps; step++) {
+      if (segment > 0 && step === 0) continue;
+      const t = step / steps;
+      append(a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t);
+    }
+  }
+  return result;
+}
