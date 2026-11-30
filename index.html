@@ -793,8 +793,8 @@ function frame(){
    n.locomotion.update(dt,n.velocity);
   });
  }
- if(ahvazHeightGrid){for(const citizen of npcs){const y=sampleTerrainHeight(ahvazHeightGrid,citizen.p.position.x,citizen.p.position.z);if(y!==null)citizen.p.position.y=y;}for(const car of cars){const y=sampleTerrainHeight(ahvazHeightGrid,car.g.position.x,car.g.position.z);if(y!==null)car.g.position.y=y;}if(state.inMotorcycle){const y=sampleTerrainHeight(ahvazHeightGrid,motorcycle.position.x,motorcycle.position.z);if(y!==null)motorcycle.position.y=y;}}
-  if(trafficAI)trafficAI.update(dt);environmentAssets.update(elapsed);
+ if(trafficAI)trafficAI.update(dt);environmentAssets.update(elapsed);
+  if(ahvazHeightGrid){for(const citizen of npcs){const y=sampleTerrainHeight(ahvazHeightGrid,citizen.p.position.x,citizen.p.position.z);if(y!==null)citizen.p.position.y=y;}for(const car of cars){const y=sampleTerrainHeight(ahvazHeightGrid,car.g.position.x,car.g.position.z);if(y!==null)car.g.position.y=y;}if(state.inMotorcycle){const y=sampleTerrainHeight(ahvazHeightGrid,motorcycle.position.x,motorcycle.position.z);if(y!==null)motorcycle.position.y=y;}}
  cameraController.setMode(state.cameraMode);cameraController.update(yaw);if(state.inCar)player.visible=false;
  if(acc>1){acc=0;const cityEvent=advanceCityMinutes(state,2);if(cityEvent)say('رویداد شهری: '+cityEvent.title);let night=state.hour<6||state.hour>=19;sun.intensity=night?.22:2.4;scene.background.set(night?0x17263b:0x9db8c3);scene.fog.color.copy(scene.background);update()}
  if((autosave+=dt)>30){autosave=0;saveGame()}
