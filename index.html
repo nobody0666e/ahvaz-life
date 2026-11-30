@@ -71,6 +71,23 @@ html,body,#game{width:100%;height:100%;height:100dvh}
 #orientationNotice button{margin-top:18px;padding:12px 18px;border:1px solid #f0c77e;border-radius:11px;background:#b77a35;color:#fff;font: bold 13px Tahoma,Arial;cursor:pointer}
 #orientationNotice button:active{transform:scale(.97)}
 @media(max-width:600px) and (orientation:portrait){#orientationNotice{display:grid}}
+
+/* Main menu and pause overlay */
+#ahvazMainMenu{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:18px;background:radial-gradient(ellipse at 20% 15%,#24445aee,transparent 48%),linear-gradient(145deg,#07111df5,#101b2bf7);backdrop-filter:blur(12px);color:#fff}
+#ahvazMainMenu[hidden]{display:none}
+.ahvaz-menu-card{width:min(440px,100%);max-height:92dvh;overflow:auto;padding:clamp(20px,5vw,34px);border:1px solid #ffffff35;border-radius:22px;background:linear-gradient(150deg,#1a3044f2,#0a1421f5);box-shadow:0 24px 90px #000b;text-align:center}
+.ahvaz-menu-logo{width:76px;height:76px;margin:0 auto 12px;display:grid;place-items:center;border-radius:20px;background:linear-gradient(145deg,#d71925 0 50%,#183bda 50%);font:900 19px Arial;letter-spacing:-1px;box-shadow:0 8px 28px #0008}
+.ahvaz-menu-card h2{margin:5px 0;font:900 clamp(24px,6vw,34px) Arial,sans-serif;letter-spacing:.08em}
+.ahvaz-menu-sub{margin:9px 0 22px;color:#c5d3df;font-size:12px;line-height:1.8}
+.ahvaz-menu-actions{display:grid;gap:9px}
+.ahvaz-menu-actions button,.ahvaz-menu-panel button{width:100%;padding:13px 14px;border:1px solid #ffffff30;border-radius:12px;background:#1b3449;color:#fff;font: bold 13px Tahoma,Arial;cursor:pointer;touch-action:manipulation}
+.ahvaz-menu-actions button.primary{background:linear-gradient(100deg,#a96d2e,#d09b4d);border-color:#f5d49b;color:#101820}
+.ahvaz-menu-actions button:active,.ahvaz-menu-panel button:active{transform:scale(.985)}
+.ahvaz-menu-panel{display:none;margin-top:14px;padding:14px;border:1px solid #ffffff24;border-radius:13px;background:#071521a8;text-align:right;font-size:12px;line-height:1.9}
+.ahvaz-menu-panel.show{display:block}.ahvaz-menu-panel p{color:#d1dde5;margin:6px 0 12px}
+.ahvaz-menu-footer{margin-top:18px;color:#8fa4b4;font-size:10px;direction:ltr}
+.menu-toggle{position:fixed;z-index:6;left:10px;top:10px;border:1px solid #ffffff40;border-radius:10px;background:#101b2be8;color:#fff;padding:9px 11px;font:12px Tahoma,Arial;cursor:pointer;backdrop-filter:blur(8px)}
+@media(max-width:600px) and (orientation:portrait){.menu-toggle{left:7px;top:7px;padding:7px 9px;font-size:10px}.ahvaz-menu-card{border-radius:17px}}
 </style></head><body>
 
 <div id="orientationNotice" role="status" aria-live="polite">
@@ -105,6 +122,36 @@ html,body,#game{width:100%;height:100%;height:100dvh}
   </div>
   <div class="intro-foot">AHVAZ LIFE · OPEN WORLD CITY SIMULATOR</div>
 </div>
+
+
+<div id="ahvazMainMenu" role="dialog" aria-modal="true" aria-labelledby="ahvazMenuTitle">
+  <div class="ahvaz-menu-card">
+    <div class="ahvaz-menu-logo">AL</div>
+    <h2 id="ahvazMenuTitle">AHVAZ LIFE</h2>
+    <div class="ahvaz-menu-sub">به شهر خودت خوش آمدی<br>زندگی شهری اهواز، با انتخاب‌های تو ادامه پیدا می‌کند.</div>
+    <div class="ahvaz-menu-actions" id="ahvazMenuActions">
+      <button class="primary" id="ahvazMenuContinue" type="button">▶ ورود به شهر / ادامه بازی</button>
+      <button id="ahvazMenuSettings" type="button">⚙ تنظیمات بازی</button>
+      <button id="ahvazMenuHelp" type="button">❔ راهنمای کنترل‌ها</button>
+    </div>
+    <section class="ahvaz-menu-panel" id="ahvazMenuSettingsPanel">
+      <b>تنظیمات سریع</b>
+      <p>کیفیت گرافیک و حالت دوربین از کنترل‌های فعلی بازی تغییر می‌کنند.</p>
+      <button type="button" data-menu-action="quality">تغییر کیفیت گرافیک</button>
+      <button type="button" data-menu-action="camera" style="margin-top:7px">تغییر حالت دوربین</button>
+      <button type="button" data-menu-back style="margin-top:7px">بازگشت</button>
+    </section>
+    <section class="ahvaz-menu-panel" id="ahvazMenuHelpPanel">
+      <b>راهنمای بازی</b>
+      <p>موبایل: جوی‌استیک پایین صفحه برای حرکت و کشیدن صفحه برای چرخش دوربین.</p>
+      <p>کامپیوتر: کلیدهای W، A، S، D برای حرکت و ماوس برای چرخش دوربین.</p>
+      <p>کلید Escape برای باز و بسته‌کردن منوی مکث استفاده می‌شود. دکمه‌های سمت راست، فعالیت‌ها و امکانات شهر را باز می‌کنند.</p>
+      <button type="button" data-menu-back>بازگشت</button>
+    </section>
+    <div class="ahvaz-menu-footer">OPEN WORLD CITY SIMULATOR · AHVAZ, IRAN</div>
+  </div>
+</div>
+<button class="menu-toggle" id="ahvazMenuToggle" type="button" hidden>☰ منو</button>
 
 <div id="game"></div>
 <div class="hud"><div class="glass"><div class="brand">AHVAZ LIFE</div><div class="sub">شبیه‌ساز زندگی شهری · نسخه توسعه‌ای 1.2 · Gemma 3 1B</div></div><div class="glass stats">💰 <b id="money">۵۰۰٬۰۰۰</b> تومان<br>⚡ <b id="energy">۱۰۰٪</b>　🕒 <b id="time">08:00</b><br>📅 روز <b id="day">۱</b></div></div>
@@ -698,6 +745,41 @@ function frame(){
      if(message)message.textContent='مرورگر اجازه قفل جهت را نداد؛ گوشی را دستی افقی کن و تمام‌صفحه را فعال کن.';
    }
  });
+})();
+</script>
+
+
+<script>
+(()=> {
+ const menu=document.getElementById('ahvazMainMenu');
+ const toggle=document.getElementById('ahvazMenuToggle');
+ const continueButton=document.getElementById('ahvazMenuContinue');
+ const settings=document.getElementById('ahvazMenuSettings');
+ const help=document.getElementById('ahvazMenuHelp');
+ const settingsPanel=document.getElementById('ahvazMenuSettingsPanel');
+ const helpPanel=document.getElementById('ahvazMenuHelpPanel');
+ if(!menu||!toggle)return;
+ let opened=true;
+ const closePanels=()=>{settingsPanel.classList.remove('show');helpPanel.classList.remove('show');};
+ const openMenu=()=>{opened=true;menu.hidden=false;toggle.hidden=true;closePanels();};
+ const closeMenu=()=>{opened=false;menu.hidden=true;toggle.hidden=false;};
+ continueButton.addEventListener('click',closeMenu);
+ toggle.addEventListener('click',openMenu);
+ settings.addEventListener('click',()=>{closePanels();settingsPanel.classList.add('show');});
+ help.addEventListener('click',()=>{closePanels();helpPanel.classList.add('show');});
+ menu.querySelectorAll('[data-menu-back]').forEach(button=>button.addEventListener('click',closePanels));
+ menu.querySelectorAll('[data-menu-action]').forEach(button=>button.addEventListener('click',()=>{
+   const action=button.dataset.menuAction;
+   const existing=document.querySelector('[data-act="'+action+'"]');
+   if(existing)existing.click();
+ }));
+ document.addEventListener('keydown',event=>{
+   if(event.key==='Escape'){
+     event.preventDefault();
+     if(opened)closeMenu();else openMenu();
+   }
+ });
+ window.__AHVAZ_MENU__={open:openMenu,close:closeMenu,isOpen:()=>opened};
 })();
 </script>
 
