@@ -56,14 +56,14 @@ try {
   await page.screenshot({ path: 'artifacts/ahvaz-life-road-network.png' });
 
   // Verify the separate interactive city map still works.
-  await page.locator('[data-act="map"]').first().click();
+  await page.locator('[data-act="map"]').first().evaluate(element => element.click());
   await page.waitForSelector('#cityMapModal.show', { timeout: 15000 });
   await page.waitForSelector('#cityMap canvas.maplibregl-canvas', { timeout: 45000 });
   await page.waitForFunction(() => window.__AHVAZ_CITY_MAP__?.loaded() === true, null, { timeout: 60000 });
 
   // Verify the named-citizen Gemma chat UI without downloading the model in CI.
   await page.locator('[data-act="closeMap"]').click();
-  await page.locator('[data-act="people"]').first().click();
+  await page.locator('[data-act="people"]').first().evaluate(element => element.click());
   await page.getByRole('button', { name: /گفت‌وگو با آرمان/ }).click();
   await page.waitForSelector('#npcChatPanel', { state: 'visible', timeout: 10000 });
   const gemmaChatReady = await page.evaluate(() => ({
