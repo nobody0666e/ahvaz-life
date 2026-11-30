@@ -1,7 +1,8 @@
 import {AHVAZ_BUILDING_CONFIG,getAhvazBuildingChunkKey} from './ahvaz-building-data.js';
 import { buildFacadeWindowTransforms } from './building-facades.js';
+import { sampleTerrainHeight } from './terrain-heightfield.js';
 
-function makeBuildingMesh(THREE,building,material){
+function makeBuildingMesh(THREE,building,material,heightGrid){
   const points=building.points||[];if(points.length<4)return null;
   const shape=new THREE.Shape();shape.moveTo(points[0][0],-points[0][1]);
   for(let i=1;i<points.length;i++)shape.lineTo(points[i][0],-points[i][1]);
@@ -13,13 +14,15 @@ function makeBuildingMesh(THREE,building,material){
   const colors=new Float32Array(geometry.attributes.position.count*3);
   for(let i=0;i<colors.length;i+=3){colors[i]=variation;colors[i+1]=variation*(.97+((hash>>>4)%7)/100);colors[i+2]=variation*(.92+((hash>>>12)%9)/100);}
   geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
-  const mesh=new THREE.Mesh(geometry,material);mesh.name='AHVAZ_OSM_BUILDING_'+building.id;
+  const mesh=new THREE.Mesh(geometry,material);
+   if(heightGrid){const center=points.reduce((sum,point)=>({x:sum.x+point[0]/points.length,z:sum.z+point[1]/points.length}),{x:0,z:0});mesh.position.y=sampleTerrainHeight(heightGrid,center.x,center.z)??0;}
+   mesh.name='AHVAZ_OSM_BUILDING_'+building.id;
   mesh.castShadow=true;mesh.receiveShadow=true;
   mesh.userData={osmId:building.id,heightEstimated:!!building.heightEstimated,tags:building.tags||{}};
   return mesh;
 }
 
-function makeFacadeWindows(THREE,buildings,material){
+function makeFacadeWindows(THREE,buildings,material,heightGrid){
   const transforms=buildFacadeWindowTransforms(buildings,{maxTotal:6000});
   if(!transforms.length||!THREE.InstancedMesh)return null;
   const geometry=new THREE.BoxGeometry(1.05,1.18,.12);
@@ -27,7 +30,7 @@ function makeFacadeWindows(THREE,buildings,material){
   mesh.name='AHVAZ_OSM_FACADE_WINDOWS';
   const dummy=new THREE.Object3D();
   transforms.forEach((window,index)=>{
-    dummy.position.set(window.x,window.y,window.z);
+    dummy.position.set(window.x,window.y+(heightGrid?(sampleTerrainHeight(heightGrid,window.x,window.z)??0):0),window.z);
     dummy.rotation.set(0,window.yaw,0);
     dummy.scale.set(1,1,1);
     dummy.updateMatrix();mesh.setMatrixAt(index,dummy.matrix);
@@ -38,7 +41,7 @@ function makeFacadeWindows(THREE,buildings,material){
   return mesh;
 }
 
-export async function createAhvazBuildingStreaming({THREE,scene,url='./data/ahvaz-buildings.json',visibleRadiusChunks=1,cacheRadiusChunks=2,onProgress=()=>{}}){
+export async function createAhvazBuildingStreaming({THREE,scene,heightGrid=null,url='./data/ahvaz-buildings.json',visibleRadiusChunks=1,cacheRadiusChunks=2,onProgress=()=>{}}){
   if(!THREE||!scene)throw new TypeError('Three.js and a scene are required.');
   if(!Number.isInteger(visibleRadiusChunks)||visibleRadiusChunks<0)throw new RangeError('visibleRadiusChunks must be non-negative.');
   if(!Number.isInteger(cacheRadiusChunks)||cacheRadiusChunks<visibleRadiusChunks)throw new RangeError('cacheRadiusChunks must be at least visibleRadiusChunks.');
@@ -69,8 +72,8 @@ export async function createAhvazBuildingStreaming({THREE,scene,url='./data/ahva
       let group=cache.get(key);
       if(!group){
         group=new THREE.Group();group.name='AHVAZ_BUILDING_CHUNK_'+key;
-        for(const building of chunk.buildings||[]){const mesh=makeBuildingMesh(THREE,building,material);if(mesh)group.add(mesh);}
-        const windows=makeFacadeWindows(THREE,chunk.buildings||[],windowMaterial);if(windows)group.add(windows);
+        for(const building of chunk.buildings||[]){const mesh=makeBuildingMesh(THREE,building,material,heightGrid);if(mesh)group.add(mesh);}
+        const windows=makeFacadeWindows(THREE,chunk.buildings||[],windowMaterial,heightGrid);if(windows)group.add(windows);
         group.userData.facadeWindowInstances=windows?.count||windows?.userData?.instanceCount||0;
         group.userData.buildingMeshes=group.children.filter(child=>child.name.startsWith('AHVAZ_OSM_BUILDING_')).length;
         scene.add(group);cache.set(key,group);
