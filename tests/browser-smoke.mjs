@@ -15,8 +15,9 @@ try {
   await page.waitForSelector('#game canvas', { timeout: 60000 });
 
   // Dismiss the branded loading screen before interacting with the game UI.
-  await page.locator('#ahvazIntroEnter.ready').click({ timeout: 30000 });
+  await page.locator('#ahvazIntroEnter.ready').click({ timeout: 30000, noWaitAfter: true });
   await page.waitForSelector('#ahvazIntro', { state: 'detached', timeout: 10000 });
+  await page.waitForFunction(() => window.renderer?.info?.render?.calls > 0 && window.scene?.children?.length > 5, null, { timeout: 15000 });
 
   // The main menu is a modal overlay; enter the city before testing map controls.
   await page.locator('#ahvazMenuContinue').click({ timeout: 15000 });
@@ -45,7 +46,7 @@ try {
 
   await page.waitForFunction(() => {
     const places = window.__AHVAZ_PLACE_NETWORK__;
-    return places?.status === 'ready' || places?.status === 'unavailable';
+    return places?.status === 'ready';
   }, null, { timeout: 30000 });
 
   await page.waitForFunction(() => {
@@ -119,7 +120,7 @@ try {
     throw new Error('Game, road network, or interactive map did not become ready: ' + JSON.stringify(state));
   }
 
-  if (state.placeNetwork?.status === 'ready' && state.placeNetwork.pois < 10) {
+  if (state.placeNetwork?.status !== 'ready' || state.placeNetwork.pois < 10) {
     throw new Error('Offline place dataset was marked ready but contains too few POIs: ' + JSON.stringify(state.placeNetwork));
   }
 
