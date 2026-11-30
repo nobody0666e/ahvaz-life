@@ -2,6 +2,7 @@ import { buildAhvazParkPalmTransforms } from './park-vegetation.js';
 import { buildAhvazBusStopTransforms } from './bus-stop-structures.js';
 import { buildAhvazRiverbankGeometry } from './riverbank-geometry.js';
 import { buildMappedBridgeDeckGeometry } from './bridge-deck-geometry.js';
+import { sampleTerrainRibbonHeights } from './terrain-heightfield.js';
 // Exact, data-driven Ahvaz street network and building footprints.
 // Geometry is positioned directly from OpenStreetMap coordinates (ODbL 1.0).
 export const AHVAZ_OSM_CONFIG = Object.freeze({
@@ -230,7 +231,7 @@ function makeMesh(THREE,scene,geometry,material,name) {
   const mesh=new THREE.Mesh(geometry,material);
   mesh.name=name;mesh.receiveShadow=true;mesh.castShadow=true;scene.add(mesh);return mesh;
 }
-function makeRibbon(THREE,scene,ways,nodes,material,widthForWay,name,elevation=0.045,offsetForWay=()=>0) {
+function makeRibbon(THREE,scene,ways,nodes,material,widthForWay,name,elevation=0.045,offsetForWay=()=>0,heightAt=null) {
   const vertices=[],uvs=[],indices=[];
   for(const way of ways){
     const points=wayCoordinates(way,nodes);
@@ -241,8 +242,15 @@ function makeRibbon(THREE,scene,ways,nodes,material,widthForWay,name,elevation=0
       if(len<.2)continue;
       const nx=-dz/len,nz=dx/len;
       const ox=nx*offset,oz=nz*offset,px=nx*half,pz=nz*half,base=vertices.length/3;
-      vertices.push(a.x+ox+px,elevation,a.z+oz+pz,a.x+ox-px,elevation,a.z+oz-pz,
-        b.x+ox-px,elevation,b.z+oz-pz,b.x+ox+px,elevation,b.z+oz+pz);
+      const quadPoints=[
+        {x:a.x+ox+px,z:a.z+oz+pz},{x:a.x+ox-px,z:a.z+oz-pz},
+        {x:b.x+ox-px,z:b.z+oz-pz},{x:b.x+ox+px,z:b.z+oz+pz}
+      ];
+      const sampled=heightAt?heightAt(quadPoints,elevation):null;
+      if(heightAt&&(!sampled||sampled.length!==4||sampled.some(value=>!Number.isFinite(value))))continue;
+      const ys=heightAt?sampled:[elevation,elevation,elevation,elevation];
+      vertices.push(quadPoints[0].x,ys[0],quadPoints[0].z,quadPoints[1].x,ys[1],quadPoints[1].z,
+        quadPoints[2].x,ys[2],quadPoints[2].z,quadPoints[3].x,ys[3],quadPoints[3].z);
       const tileLength=len/6,tileWidth=Math.max(.15,(half*2)/6);
       uvs.push(0,0,0,tileWidth,tileLength,tileWidth,tileLength,0);
       indices.push(base,base+1,base+2,base,base+2,base+3);
@@ -524,7 +532,7 @@ async function fetchOsmData(query) {
   throw lastError||new Error('OpenStreetMap data is unavailable.');
 }
 
-export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds=getAhvazOsmBounds(),onProgress=()=>{},render={}}) {
+export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds=getAhvazOsmBounds(),onProgress=()=>{},render={},terrainGrid=null}) {
   if(!THREE||!scene)return {ok:false,roads:0,buildings:0,houses:0,shops:0,parks:0,waterways:0};
   onProgress({status:'loading',bounds});
   const elements=await fetchOsmData(buildOverpassQuery(bounds));
@@ -582,9 +590,10 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
     materials.roof||new THREE.MeshStandardMaterial({color:0xa9b8b8,roughness:.9})
   ];
   const windowMaterial=materials.window||new THREE.MeshStandardMaterial({color:0x263f4c,roughness:.2,metalness:.15,side:THREE.DoubleSide});
-  const roadSegments=render.roads===false?0:makeRibbon(THREE,scene,roads,nodes,asphalt,way=>roadWidthForWay(way),'AHVAZ_OSM_ROADS',.035);
+  const ribbonHeightAt=terrainGrid?(points,elevation)=>sampleTerrainRibbonHeights(terrainGrid,points,elevation):null;
+  const roadSegments=render.roads===false?0:makeRibbon(THREE,scene,roads,nodes,asphalt,way=>roadWidthForWay(way),'AHVAZ_OSM_ROADS',.035,()=>0,ribbonHeightAt);
   const sidewalkSegments=render.roads===false?0:makeRibbon(THREE,scene,roads.filter(way=>roadWidthForWay(way)>=4.5),nodes,sidewalk,
-    way=>1.35,'AHVAZ_OSM_SIDEWALKS',.018,way=>roadWidthForWay(way)/2+.78);
+    way=>1.35,'AHVAZ_OSM_SIDEWALKS',.018,way=>roadWidthForWay(way)/2+.78,ribbonHeightAt);
   let bridgeDeckSegments=0;
   if(render.bridges!==false){
     const bridgeWays=roads.filter(way=>way.tags?.bridge==='yes'||way.tags?.man_made==='bridge');
@@ -607,7 +616,7 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
   const roadMarkings=render.roads===false?0:makeRoadMarkings(THREE,scene,roads,nodes,roadLineMaterial);
   const crosswalks=render.roads===false?0:makeCrossingMarkings(THREE,scene,crossings,roads,nodes,roadLineMaterial);
   const waterSegments=render.waterways===false?0:makeRibbon(THREE,scene,waterways.filter(way=>way.tags?.waterway),nodes,water,way=>
-    getAhvazWaterwayWidth(way),'AHVAZ_OSM_WATERWAYS',.02);
+    getAhvazWaterwayWidth(way),'AHVAZ_OSM_WATERWAYS',.02,()=>0,ribbonHeightAt);
   let riverbankQuads=0;
   if(render.riverbanks!==false){
     const bankWays=waterways.filter(way=>['river','canal'].includes(String(way.tags?.waterway||'')));
