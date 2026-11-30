@@ -50,8 +50,9 @@ namespace AhvazLife.Citizens
 
         private void Start()
         {
-            if (!playOnStart)
-                SetMotion(Motion.Idle);
+            // Do not overwrite a motion assigned by another component during Awake.
+            if (!playOnStart && motion == Motion.Idle)
+                phase = 0f;
         }
 
         private void OnEnable()
