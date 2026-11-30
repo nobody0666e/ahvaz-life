@@ -1,29 +1,26 @@
-# Occupation uniforms and animation setup
+# NPC vocation outfits and procedural work animation
 
-The source Blender file currently tracked in this repository is:
-`Assets/Art/Environment/Buildings/Vocations and Uniforms.blend`
+## Runtime scripts
+- `Assets/Scripts/Citizens/OccupationOutfitAnimator.cs`: selects the visible outfit root for a citizen's occupation and cross-fades configured Animator states.
+- `Assets/Scripts/Citizens/ProceduralOccupationAnimation.cs`: adds lightweight procedural upper-body motion for common work activities. It does not require imported animation clips, but does require bone transforms to be assigned.
 
-It is a source asset, not a Unity-ready runtime model. The Unity scaffold currently has no generated Unity project settings, scenes, prefabs, or configured Animator Controller, so this feature is supplied as an integration component and still needs in-Editor asset setup.
+## Setup in Unity
+1. Import the Blender source through Blender export to FBX. Inspect the file first; do not assume it contains a compatible rig or animation actions.
+2. Create an NPC prefab with a consistent humanoid skeleton.
+3. Add outfit meshes as children. If outfits are skinned meshes, ensure their bones and bind pose match the NPC skeleton.
+4. Add `OccupationOutfitAnimator` and assign the Animator and each occupation's outfit root.
+5. Add `ProceduralOccupationAnimation`. Assign left/right upper arms, forearms, and optionally head from the NPC rig.
+6. Connect the citizen/job schedule to `SetOccupation` and `SetWorking` / `SetMotion`.
 
-## Runtime component
+## Motion mapping
+- Police, teacher and office worker: choose a suitable idle/gesture or typing behavior.
+- Medical: `MedicalWork`
+- Shopkeeper: `CashierWork`
+- Construction: `ConstructionWork`
+- Driver: `Driving`
+- General cleaning role: `Sweeping`
 
-Attach `OccupationOutfitAnimator` to an NPC root. Assign:
-- The NPC's Animator.
-- One outfit root GameObject per occupation.
-- The exact Animator state names for each outfit's idle and work animations.
+The procedural motions are generic placeholders. For production-quality character animation, replace or blend them with licensed, rig-compatible animation clips.
 
-The component activates only the selected outfit root and cross-fades the Animator to the configured state. The NPC job system can call `SetOccupation(...)` when the citizen's occupation changes, and call `PlayWorkAnimation()` / `PlayIdleAnimation()` as its schedule changes.
-
-## Required asset preparation
-
-1. Open the Blender source in Blender and inspect its collections, meshes, armature, materials, and actions.
-2. Export each usable character/outfit to FBX with its required armature and textures. Do not assume the source contains animation clips until its Actions/NLA tracks have been inspected.
-3. Ensure outfit meshes are skinned to the same skeleton and bind pose as the target NPC. If they are separate character rigs, retarget or re-skin them before use.
-4. Import FBX files and textures into Unity. Create/configure an Animator Controller with the state names used by the component (for example `Idle` and `Work`).
-5. Add the component to an NPC prefab, assign the outfit roots, then test transitions in Play Mode.
-
-## Current limitations
-
-- The Blender source has not been opened or exported by Unity/Blender in this environment.
-- No outfit mesh, rig, animation clip, Animator Controller, or NPC prefab has yet been wired in a Unity Editor.
-- The component is not proof of a playable in-game implementation until those assets are imported and tested in Unity.
+## Important validation status
+The repository contains the original `Vocations and Uniforms.blend` source (about 12 MB), but it has not been exported or imported into Unity in this environment. No Unity Editor, Animator Controller, NPC prefab, or in-game runtime test is available here. The scripts are committed integration code, not a claim that the actual clothing asset is already visible in a playable build.
