@@ -2,7 +2,7 @@ import { buildAhvazParkPalmTransforms } from './park-vegetation.js';
 import { buildAhvazBusStopTransforms } from './bus-stop-structures.js';
 import { buildAhvazRiverbankGeometry } from './riverbank-geometry.js';
 import { buildMappedBridgeDeckGeometry } from './bridge-deck-geometry.js';
-import { sampleTerrainRibbonHeights } from './terrain-heightfield.js';
+import { sampleTerrainRibbonHeights, sampleTerrainHeight, conformFlatVerticesToTerrain } from './terrain-heightfield.js';
 // Exact, data-driven Ahvaz street network and building footprints.
 // Geometry is positioned directly from OpenStreetMap coordinates (ODbL 1.0).
 export const AHVAZ_OSM_CONFIG = Object.freeze({
@@ -342,10 +342,11 @@ function makeCrossingMarkings(THREE,scene,crossings,roads,nodes,material) {
   }
   return count;
 }
-function addParkPalmTrees(THREE,scene,parks,nodes,buildingRecords){
+function addParkPalmTrees(THREE,scene,parks,nodes,buildingRecords,terrainGrid=null){
   const polygons=parks.map(way=>({id:String(way.id),points:wayCoordinates(way,nodes)}));
   const footprints=buildingRecords.map(record=>record.points);
-  const trees=buildAhvazParkPalmTransforms(polygons,footprints,{maxTotal:320,maxPerPark:80,spacing:16});
+  const trees=buildAhvazParkPalmTransforms(polygons,footprints,{maxTotal:320,maxPerPark:80,spacing:16,
+    heightAt:terrainGrid?point=>sampleTerrainHeight(terrainGrid,point.x,point.z):null});
   if(!trees.length||!THREE.InstancedMesh)return 0;
   const trunkMaterial=new THREE.MeshStandardMaterial({color:0x765035,roughness:.96});
   const leafMaterial=new THREE.MeshStandardMaterial({color:0x3d7040,roughness:.88});
@@ -353,10 +354,10 @@ function addParkPalmTrees(THREE,scene,parks,nodes,buildingRecords){
   const fronds=new THREE.InstancedMesh(new THREE.BoxGeometry(.17,.11,3.5),leafMaterial,trees.length*6);
   const dummy=new THREE.Object3D();
   trees.forEach((tree,index)=>{
-    dummy.position.set(tree.x,tree.height/2,tree.z);dummy.scale.set(1,tree.height,1);dummy.rotation.set(0,0,0);dummy.updateMatrix();trunks.setMatrixAt(index,dummy.matrix);
+    dummy.position.set(tree.x,tree.baseY+tree.height/2,tree.z);dummy.scale.set(1,tree.height,1);dummy.rotation.set(0,0,0);dummy.updateMatrix();trunks.setMatrixAt(index,dummy.matrix);
     for(let leaf=0;leaf<6;leaf++){
       const angle=tree.yaw+leaf*Math.PI/3;
-      dummy.position.set(tree.x+Math.sin(angle)*.88,tree.height+.22,tree.z+Math.cos(angle)*.88);
+      dummy.position.set(tree.x+Math.sin(angle)*.88,tree.baseY+tree.height+.22,tree.z+Math.cos(angle)*.88);
       dummy.rotation.set(-.48,angle,0);dummy.scale.set(1,1,.9+(leaf%2)*.12);dummy.updateMatrix();fronds.setMatrixAt(index*6+leaf,dummy.matrix);
     }
   });
@@ -392,13 +393,19 @@ function addBusStopShelters(THREE,scene,stops,roads,nodes){
   roof.name='AHVAZ_OSM_BUS_STOP_ROOFS';posts.name='AHVAZ_OSM_BUS_STOP_SUPPORTS';seats.name='AHVAZ_OSM_BUS_STOP_BENCHES';backs.name='AHVAZ_OSM_BUS_STOP_BACKRESTS';
   scene.add(roof,posts,seats,backs);return transforms.length;
 }
-function addPolygon(THREE,scene,points,material,name,height=0) {
+function addPolygon(THREE,scene,points,material,name,height=0,terrainGrid=null) {
   if(points.length<3)return false;
   const shape=new THREE.Shape();shape.moveTo(points[0].x,-points[0].z);
   for(let i=1;i<points.length;i++)shape.lineTo(points[i].x,-points[i].z);
   shape.closePath();
   const geometry=height>0?new THREE.ExtrudeGeometry(shape,{depth:height,bevelEnabled:false,curveSegments:1}):new THREE.ShapeGeometry(shape);
   geometry.rotateX(-Math.PI/2);
+  if(height===0&&terrainGrid){
+    const position=geometry.getAttribute('position');
+    const conformed=conformFlatVerticesToTerrain(position.array,terrainGrid);
+    if(!conformed){geometry.dispose();return false;}
+    position.array.set(conformed);position.needsUpdate=true;geometry.computeVertexNormals();
+  }
   makeMesh(THREE,scene,geometry,material,name);
   return true;
 }
@@ -684,10 +691,10 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
     floors.castShadow=true;rails.castShadow=true;scene.add(floors,rails);
   }
   let parkTrees=0,busStops=0;
-  if(render.parks!==false){parks.forEach(way=>{const points=wayCoordinates(way,nodes);if(addPolygon(THREE,scene,points,green,'AHVAZ_OSM_PARK_'+way.id))parkCount++;});parkTrees=addParkPalmTrees(THREE,scene,parks,nodes,buildingRecords);}
+  if(render.parks!==false){parks.forEach(way=>{const points=wayCoordinates(way,nodes);if(addPolygon(THREE,scene,points,green,'AHVAZ_OSM_PARK_'+way.id,0,terrainGrid))parkCount++;});parkTrees=addParkPalmTrees(THREE,scene,parks,nodes,buildingRecords,terrainGrid);}
   if(render.busStops!==false)busStops=addBusStopShelters(THREE,scene,busStopNodes,roads,nodes);
   if(render.waterAreas!==false)waterways.filter(way=>way.tags?.natural==='water').forEach(way=>{
-    const points=wayCoordinates(way,nodes);if(addPolygon(THREE,scene,points,water,'AHVAZ_OSM_WATER_AREA_'+way.id))waterAreaCount++;
+    const points=wayCoordinates(way,nodes);if(addPolygon(THREE,scene,points,water,'AHVAZ_OSM_WATER_AREA_'+way.id,0,terrainGrid))waterAreaCount++;
   });
   const snappedVehicles=snapVehiclesToRoads(cars,roads,nodes);
   const result={ok:roads.length>0||buildingRecords.length>0||parkCount>0||waterways.length>0||waterAreaCount>0,
