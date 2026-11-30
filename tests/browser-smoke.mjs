@@ -58,6 +58,7 @@ try {
       && buildings.chunks >= 1
       && buildings.centerChunk === '0:0'
       && buildings.facadeWindowInstances > 0
+      && buildings.facadeDoorInstances > 0
       && buildings.buildingMeshes > 0;
   }, null, { timeout: 90000 });
 
@@ -116,7 +117,7 @@ try {
       || state.buildingNetwork?.status !== 'ready'
       || state.buildingNetwork?.footprints < 1000
       || state.buildingNetwork?.centerChunk !== '0:0'
-      || state.buildingNetwork?.facadeWindowInstances < 1 || state.buildingNetwork?.buildingMeshes < 1) {
+      || state.buildingNetwork?.facadeWindowInstances < 1 || state.buildingNetwork?.facadeDoorInstances < 1 || state.buildingNetwork?.buildingMeshes < 1) {
     throw new Error('Game, road network, or interactive map did not become ready: ' + JSON.stringify(state));
   }
 
