@@ -1,5 +1,6 @@
 import { buildAhvazParkPalmTransforms } from './park-vegetation.js';
 import { buildAhvazBusStopTransforms } from './bus-stop-structures.js';
+import { buildAhvazRiverbankGeometry } from './riverbank-geometry.js';
 // Exact, data-driven Ahvaz street network and building footprints.
 // Geometry is positioned directly from OpenStreetMap coordinates (ODbL 1.0).
 export const AHVAZ_OSM_CONFIG = Object.freeze({
@@ -588,6 +589,26 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
   const crosswalks=render.roads===false?0:makeCrossingMarkings(THREE,scene,crossings,roads,nodes,roadLineMaterial);
   const waterSegments=render.waterways===false?0:makeRibbon(THREE,scene,waterways.filter(way=>way.tags?.waterway),nodes,water,way=>
     getAhvazWaterwayWidth(way),'AHVAZ_OSM_WATERWAYS',.02);
+  let riverbankQuads=0;
+  if(render.riverbanks!==false){
+    const bankWays=waterways.filter(way=>['river','canal'].includes(String(way.tags?.waterway||'')));
+    const bankGeometry=buildAhvazRiverbankGeometry(bankWays,nodes,{
+      widthForWay:getAhvazWaterwayWidth,
+      toLocal:localizeOsmCoordinate,
+      bankWidth:7,
+      elevation:.035
+    });
+    riverbankQuads=bankGeometry.quadCount;
+    if(riverbankQuads){
+      const geometry=new THREE.BufferGeometry();
+      geometry.setAttribute('position',new THREE.Float32BufferAttribute(bankGeometry.vertices,3));
+      geometry.setAttribute('uv',new THREE.Float32BufferAttribute(bankGeometry.uvs,2));
+      geometry.setIndex(bankGeometry.indices);
+      geometry.computeVertexNormals();
+      const riverbank=materials.riverbank||new THREE.MeshStandardMaterial({color:0x9a8061,roughness:.98,side:THREE.DoubleSide});
+      makeMesh(THREE,scene,geometry,riverbank,'AHVAZ_OSM_RIVERBANKS');
+    }
+  }
   let buildingCount=0,houseCount=0,shopCount=0,parkCount=0,waterAreaCount=0,windowCount=0;
   const roofAcUnits=[],roofWaterTanks=[],balconyPlacements=[];
   if(render.buildings!==false)buildingRecords.forEach((record,index)=>{
