@@ -111,6 +111,53 @@ html,body,#game{width:100%;height:100%;height:100dvh}
 .phone-close{position:absolute;top:44px;left:12px;z-index:4;border:1px solid #ffffff35;border-radius:50%;width:30px;height:30px;background:#07111ebd;color:#fff;font-size:15px}
 .phone-app-caption{padding:0 12px 8px;text-align:center;color:#8ea8bb;font-size:9px}
 @media(max-width:600px){#phoneLauncher{right:12px;bottom:14px;width:54px;height:54px}.phone-device{height:min(690px,88dvh);width:min(330px,91vw)}}
+ 
+/* Final HUD and handset layout */
+.side{display:none!important}
+#phoneLauncher{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;right:18px;bottom:18px;width:58px;height:66px;border:1px solid #9bb3c8;border-radius:16px;background:linear-gradient(145deg,#30495d,#101b29 58%,#050b12);color:#eaf5ff;box-shadow:0 8px 24px #0009,inset 0 1px 0 #ffffff55;touch-action:manipulation}
+#phoneLauncher span{font:30px/1 Arial,sans-serif;text-shadow:0 2px 8px #65b8ff88}
+#phoneLauncher small{font:9px Tahoma;color:#c5d5e2;margin-top:2px}
+#phoneLauncher:after{content:"";position:absolute;top:6px;right:9px;width:4px;height:4px;border-radius:50%;background:#68d5a4;box-shadow:0 0 7px #68d5a4}
+#phoneLauncher:focus-visible,.phone-app:focus-visible,.phone-close:focus-visible{outline:2px solid #f0c77e;outline-offset:3px}
+#smartphoneOverlay{padding:10px;overflow:auto}
+.phone-device{width:min(356px,90vw);height:min(744px,calc(100dvh - 20px));min-height:min(470px,calc(100dvh - 20px));padding:9px;border:2px solid #8c9aa6;border-radius:43px;background:linear-gradient(115deg,#7d8992 0%,#29333d 8%,#080e15 28%,#303b45 50%,#080e15 76%,#64717b 100%);box-shadow:0 28px 100px #000e,0 0 0 2px #101820,inset 0 1px 2px #ffffff8c;isolation:isolate}
+.phone-device:before{content:"";position:absolute;inset:4px;border:1px solid #ffffff35;border-radius:37px;pointer-events:none;z-index:3}
+.phone-volume-keys{position:absolute;left:-5px;top:112px;width:4px;height:76px;border-radius:4px 0 0 4px;background:linear-gradient(90deg,#68747d,#202a33);box-shadow:0 1px 2px #000}
+.phone-power-key{position:absolute;right:-5px;top:156px;width:4px;height:58px;border-radius:0 4px 4px 0;background:linear-gradient(90deg,#202a33,#68747d);box-shadow:0 1px 2px #000}
+.phone-screen{border-radius:33px;background:radial-gradient(ellipse at 50% 0%,#254b65 0%,transparent 42%),linear-gradient(160deg,#14283b,#07111f 65%,#10273a);box-shadow:inset 0 0 0 1px #ffffff18}
+.phone-island{top:8px;width:91px;height:22px;border:1px solid #1a2630;background:#02060b;box-shadow:0 1px 3px #000;display:flex;align-items:center;justify-content:flex-end;padding:0 8px}
+.phone-island span{width:7px;height:7px;border-radius:50%;background:#142d48;box-shadow:0 0 0 2px #08111c}
+.phone-status{height:38px;padding:10px 17px 4px;font-size:10px;letter-spacing:.15px}
+.phone-battery{color:#8de0a9}
+.phone-top{padding:18px 17px 12px}
+.phone-clock{font-size:38px;letter-spacing:-1.5px;text-shadow:0 3px 18px #6fb9e744}
+.phone-weather{margin-bottom:12px;min-height:48px;background:linear-gradient(110deg,#315a72cc,#1b3148cc);box-shadow:inset 0 1px 0 #ffffff18}
+.phone-app-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:16px 7px;padding:7px 13px 14px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#6d8798 transparent}
+.phone-app{font-size:10px;line-height:1.35;min-height:75px;touch-action:manipulation}
+.phone-app-icon{width:49px;height:49px;border-radius:16px;background:linear-gradient(145deg,#41617a,#172c40);box-shadow:0 5px 14px #0006,inset 0 1px 0 #ffffff30}
+.phone-dock{margin:0 12px 10px;background:#ffffff1c;box-shadow:inset 0 1px 0 #ffffff20}
+.phone-homebar{width:86px;height:4px;margin-bottom:8px;box-shadow:0 0 5px #ffffff40}
+.phone-close{top:43px;left:12px;width:29px;height:29px;background:#07111edb;backdrop-filter:blur(8px)}
+.phone-app-caption{font-size:9px;padding-bottom:6px}
+.help{left:50%;right:auto;bottom:14px;transform:translateX(-50%);width:max-content;max-width:calc(100vw - 190px);padding:7px 11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.tools{z-index:5}
+@media(max-width:600px){
+ #phoneLauncher{right:12px;bottom:12px;width:54px;height:62px}
+ .phone-device{width:min(332px,88vw);height:min(710px,calc(100dvh - 18px));min-height:min(430px,calc(100dvh - 18px))}
+ .help{bottom:10px;max-width:calc(100vw - 150px);font-size:9px}
+}
+@media(max-width:600px) and (orientation:portrait){
+ #phoneLauncher{right:12px;bottom:12px}
+ .tools{left:7px;top:auto;bottom:198px;gap:4px}
+ .help{left:50%;right:auto;bottom:10px;max-width:calc(100vw - 150px)}
+}
+@media(max-height:520px){
+ .phone-device{height:calc(100dvh - 12px);min-height:0;width:min(330px,58vw)}
+ .phone-top{padding-top:10px;padding-bottom:7px}
+ .phone-clock{font-size:29px}
+ .phone-weather{margin-bottom:6px;padding:7px 10px}
+ .phone-app-grid{gap:8px 6px}
+}
 
 </style></head><body>
 
@@ -182,12 +229,13 @@ html,body,#game{width:100%;height:100%;height:100dvh}
 <div class="glass location"><b>📍 <span id="district">کیانپارس</span></b><div>مختصات: <span id="coords">0, 0</span></div><div class="notice" id="notice">شهر زنده است؛ آزادانه بگرد.</div></div>
 <!-- پنل امکانات سمت راست حذف شد؛ امکانات زندگی شهری از داخل گوشی در دسترس‌اند. -->
 
-<button id="phoneLauncher" type="button" aria-label="بازکردن گوشی">📱</button>
+<button id="phoneLauncher" type="button" aria-label="بازکردن گوشی" title="گوشی بازیکن"><span aria-hidden="true">▯</span><small>گوشی</small></button>
 <div id="smartphoneOverlay" aria-hidden="true">
  <div class="phone-device" role="dialog" aria-label="گوشی هوشمند بازیکن">
+  <span class="phone-volume-keys" aria-hidden="true"></span><span class="phone-power-key" aria-hidden="true"></span>
   <div class="phone-screen">
-   <div class="phone-island"></div>
-   <div class="phone-status"><span>●●● 4G　◉</span><span>100% ▰</span></div>
+   <div class="phone-island"><span></span></div>
+   <div class="phone-status"><span class="phone-status-network">●●● 4G　◉</span><span>100% <span class="phone-battery">▰</span></span></div>
    <button class="phone-close" id="phoneClose" type="button" aria-label="بستن گوشی">×</button>
    <div class="phone-top"><div class="phone-greeting">AHVAZ LIFE · گوشی من</div><div class="phone-clock" id="phoneClock">08:00</div><div class="phone-date">اهواز · روز زندگی شهری</div></div>
    <div class="phone-weather"><span>☀️ هوای اهواز</span><b>۲۸°</b><span>اینترنت: فعال</span></div>
@@ -855,8 +903,18 @@ function frame(){
  const close=document.getElementById('phoneClose');
  const clock=document.getElementById('phoneClock');
  if(!overlay||!launcher)return;
- const open=()=>{overlay.classList.add('show');overlay.setAttribute('aria-hidden','false');};
- const shut=()=>{overlay.classList.remove('show');overlay.setAttribute('aria-hidden','true');};
+ const gameClock=document.getElementById('time');
+ const gameDay=document.getElementById('day');
+ const phoneDate=document.querySelector('.phone-date');
+ const syncClock=()=>{
+   if(clock&&gameClock&&gameClock.textContent.trim())clock.textContent=gameClock.textContent.trim();
+   if(phoneDate&&gameDay)phoneDate.textContent='اهواز · روز '+gameDay.textContent.trim();
+ };
+ if(gameClock){new MutationObserver(syncClock).observe(gameClock,{childList:true,subtree:true,characterData:true});}
+ if(gameDay){new MutationObserver(syncClock).observe(gameDay,{childList:true,subtree:true,characterData:true});}
+ syncClock();
+ const open=()=>{syncClock();overlay.classList.add('show');overlay.setAttribute('aria-hidden','false');close?.focus();};
+ const shut=()=>{overlay.classList.remove('show');overlay.setAttribute('aria-hidden','true');launcher.focus();};
  launcher.addEventListener('click',open);close.addEventListener('click',shut);
  overlay.addEventListener('click',e=>{if(e.target===overlay)shut();});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay.classList.contains('show'))shut();});
