@@ -621,7 +621,8 @@ motorcycle.visible=false;
 let environmentAssets={update(){}};
 window.__AHVAZ_GENERATED_ASSET__={status:'loading'};
 loadGeneratedAhvazStreet({THREE:T,scene,GLTFLoader,position:{x:state.x-10,z:state.z+22},onStatus:result=>{window.__AHVAZ_GENERATED_ASSET__=result;if(result.status==='loaded')say('مدل سه‌بعدی تولیدشده از خیابان اهواز وارد جهان بازی شد.');else if(result.status==='failed')console.warn('AHVAZ generated street asset:',result.error);}}).catch(error=>{window.__AHVAZ_GENERATED_ASSET__={status:'failed',error:error?.message||'load-failed'};console.warn('AHVAZ generated street asset:',error);});
-// Houses, shops, streets and their props are placed from the OSM road/building geometry below.\nlet citizenRoadNetwork=null;
+// Houses, shops, streets and their props are placed from the OSM road/building geometry below.
+let citizenRoadNetwork=null;
 let cityBuildingFootprints=[];
 let cityPois=[];
 let liveCityPois=[];
