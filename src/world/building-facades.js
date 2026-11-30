@@ -41,3 +41,57 @@ export function buildFacadeWindowTransforms(buildings, options = {}) {
   const maxTotal = Number.isInteger(options.maxTotal) ? Math.max(0, options.maxTotal) : 6000;
   return transforms.length > maxTotal ? transforms.slice(0, maxTotal) : transforms;
 }
+
+
+// One inferred ground-floor entrance per mapped building footprint.
+// The longest edge is used as a stable facade candidate; OSM footprints do not
+// normally encode the real entrance position, so this is visual approximation.
+export function buildFacadeDoorTransforms(buildings, options = {}) {
+  const maxTotal = Number.isInteger(options.maxTotal) ? Math.max(0, options.maxTotal) : 1800;
+  const minHeight = Number.isFinite(options.minHeight) ? Math.max(2.2, options.minHeight) : 2.7;
+  const outwardOffset = Number.isFinite(options.outwardOffset) ? Math.max(0, options.outwardOffset) : 0.085;
+  const result = [];
+
+  for (const building of Array.isArray(buildings) ? buildings : []) {
+    if (result.length >= maxTotal) break;
+    const height = Number(building?.height);
+    if (!Number.isFinite(height) || height < minHeight) continue;
+    const points = (building?.points || []).map(point => Array.isArray(point)
+      ? { x: Number(point[0]), z: Number(point[1]) }
+      : { x: Number(point?.x), z: Number(point?.z) })
+      .filter(point => Number.isFinite(point.x) && Number.isFinite(point.z));
+    if (points.length < 4) continue;
+
+    const center = points.reduce((sum, point) => ({
+      x: sum.x + point.x / points.length,
+      z: sum.z + point.z / points.length
+    }), { x: 0, z: 0 });
+
+    let longest = null;
+    for (let edge = 0; edge < points.length; edge++) {
+      const a = points[edge], b = points[(edge + 1) % points.length];
+      const dx = b.x - a.x, dz = b.z - a.z;
+      const length = Math.hypot(dx, dz);
+      if (length > (longest?.length || 2.8)) longest = { a, b, dx, dz, length };
+    }
+    if (!longest) continue;
+
+    const midX = (longest.a.x + longest.b.x) / 2;
+    const midZ = (longest.a.z + longest.b.z) / 2;
+    let nx = midX - center.x, nz = midZ - center.z;
+    const normalLength = Math.hypot(nx, nz) || 1;
+    nx /= normalLength;
+    nz /= normalLength;
+
+    result.push({
+      id: String(building.id ?? ''),
+      x: midX + nx * outwardOffset,
+      y: Math.min(1.08, Math.max(0.9, height * 0.28)),
+      z: midZ + nz * outwardOffset,
+      yaw: Math.atan2(nx, nz),
+      width: 0.92,
+      height: Math.min(2.15, height - 0.35)
+    });
+  }
+  return result;
+}
