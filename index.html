@@ -322,6 +322,8 @@ import { createProceduralMotorcycle } from "./src/world/procedural-motorcycle.js
 import { loadAhvazOsmWorld, isBlockedByFootprints } from "./src/world/ahvaz-osm-world.js";
 import { createAhvazRoadStreaming } from "./src/world/ahvaz-road-streaming.js";
 import { createAhvazBuildingStreaming } from "./src/world/ahvaz-building-streaming.js";
+import { buildBuildingInteriorLayout, createBuildingInteriorScene } from "./src/world/building-interiors.js";
+import { buildFacadeDoorTransforms } from "./src/world/building-facades.js";
 import { createAhvazPlaceStreaming } from "./src/world/ahvaz-place-streaming.js";
 import { loadAhvazTerrariumHeightGrid } from "./src/world/terrarium-dem.js";
 import { buildTerrainHeightfieldGeometry, sampleTerrainHeight } from "./src/world/terrain-heightfield.js";
@@ -490,7 +492,7 @@ $('#npcChatLoad').addEventListener('click',loadGemmaForNpc);
 $('#npcChatSend').addEventListener('click',sendNpcMessage);
 $('#npcChatInput').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendNpcMessage();}});
 
-const keys={},touch={x:0,y:0};addEventListener('keydown',e=>keys[e.key.toLowerCase()]=true);addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+const keys={},touch={x:0,y:0};addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(key==='e'&&!e.repeat&&!e.target?.matches?.('input,textarea,select')){if(!document.querySelector('#ahvazMainMenu:not([hidden])'))enterNearestBuilding();}keys[key]=true;});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 const joy=$('#joystick'),knob=$('#stick');let joyPointer=null;function setJoy(e){const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,limit=r.width*.34;let dx=e.clientX-cx,dy=e.clientY-cy,len=Math.hypot(dx,dy);if(len>limit){dx=dx/len*limit;dy=dy/len*limit}touch.x=dx/limit;touch.y=-dy/limit;knob.style.transform=`translate(${dx}px,${dy}px)`}function resetJoy(){joyPointer=null;touch.x=0;touch.y=0;knob.style.transform='translate(0,0)'}joy.addEventListener('pointerdown',e=>{e.preventDefault();joyPointer=e.pointerId;joy.setPointerCapture(e.pointerId);setJoy(e)});joy.addEventListener('pointermove',e=>{if(e.pointerId===joyPointer){e.preventDefault();setJoy(e)}});joy.addEventListener('pointerup',e=>{if(e.pointerId===joyPointer)resetJoy()});joy.addEventListener('pointercancel',resetJoy);
 const sprintButton=$('#sprintButton');let touchSprint=false;
 if(sprintButton){const stopSprint=()=>{touchSprint=false;sprintButton.classList.remove('active')};sprintButton.addEventListener('pointerdown',e=>{e.preventDefault();touchSprint=true;sprintButton.classList.add('active');sprintButton.setPointerCapture(e.pointerId)});sprintButton.addEventListener('pointerup',stopSprint);sprintButton.addEventListener('pointercancel',stopSprint);sprintButton.addEventListener('lostpointercapture',stopSprint)}
@@ -633,6 +635,10 @@ let ahvazBuildingStream=null;
 let ahvazPlaceStream=null;
 let environmentAssetsStarted=false;
 let ahvazHeightGrid=null;
+let activeBuildingInterior=null;
+let exteriorPlayerPosition=null;
+let interiorSceneGroup=null;
+let buildingActionButton=null;
 window.__AHVAZ_TERRAIN__={status:'loading',source:'AWS Terrarium DEM',resolution:'257×257'};
 const ahvazTerrainPromise=loadAhvazTerrariumHeightGrid({columns:257,rows:257,zoom:12,onProgress:info=>{window.__AHVAZ_TERRAIN__={status:'loading',source:'AWS Terrarium DEM',...info};}}).then(grid=>{
  const centerIndex=Math.floor(grid.rows/2)*grid.columns+Math.floor(grid.columns/2);
@@ -696,6 +702,55 @@ ahvazTerrainPromise.then(heightGrid=>createAhvazBuildingStreaming({THREE:T,scene
   cityBuildingFootprints=ahvazBuildingStream.footprints;
   window.__AHVAZ_COLLISION_WORLD__={status:'ready',source:'offline-osm-building-chunks',footprints:cityBuildingFootprints.length};
   window.__AHVAZ_BUILDING_NETWORK__={...stream.stats,...window.__AHVAZ_BUILDING_NETWORK__,status:'ready',centerChunk:stream.centerChunk,collisionFootprints:cityBuildingFootprints.length};
+   window.__AHVAZ_BUILDING_INTERIORS__={status:'ready',active:false,estimated:true};
+   buildingActionButton=document.createElement('button');
+   buildingActionButton.id='buildingActionButton';
+   buildingActionButton.type='button';
+   buildingActionButton.textContent='🏠 ورود به ساختمان';
+   buildingActionButton.style.cssText='position:fixed;z-index:7;right:12px;bottom:74px;padding:12px 15px;border:1px solid #ffffff55;border-radius:12px;background:#172b3df2;color:white;font:12px Tahoma,Arial;box-shadow:0 4px 16px #0006;display:none;touch-action:manipulation';
+   document.body.appendChild(buildingActionButton);
+   const setInteriorButton=(inside)=>{if(buildingActionButton)buildingActionButton.textContent=inside?'🚪 خروج از ساختمان':'🏠 ورود به ساختمان';};
+   function exitBuildingInterior(){
+     if(!activeBuildingInterior)return false;
+     if(interiorSceneGroup){scene.remove(interiorSceneGroup);interiorSceneGroup.traverse(node=>{if(node.geometry)node.geometry.dispose();});interiorSceneGroup=null;}
+     activeBuildingInterior=null;
+     if(exteriorPlayerPosition){player.position.set(exteriorPlayerPosition.x,exteriorPlayerPosition.y,exteriorPlayerPosition.z);state.x=exteriorPlayerPosition.x;state.z=exteriorPlayerPosition.z;}
+     exteriorPlayerPosition=null;
+     ahvazBuildingStream?.setExteriorVisible(true);
+     ahvazBuildingStream?.update(player.position.x,player.position.z);
+     cityBuildingFootprints=ahvazBuildingStream?.footprints||cityBuildingFootprints;
+     setInteriorButton(false);
+     window.__AHVAZ_BUILDING_INTERIORS__={status:'ready',active:false,estimated:true};
+     say('از ساختمان خارج شدی.');
+     return true;
+   }
+   function enterNearestBuilding(){
+     if(activeBuildingInterior)return exitBuildingInterior();
+     if(state.inCar||state.inMotorcycle){say('برای ورود، ابتدا از وسیلهٔ نقلیه پیاده شو.');return false;}
+     const doors=buildFacadeDoorTransforms(cityBuildingFootprints,{maxTotal:1800});
+     let nearest=null,nearestDistance=Infinity;
+     for(const door of doors){const distance=Math.hypot(player.position.x-door.x,player.position.z-door.z);if(distance<nearestDistance){nearest=door;nearestDistance=distance;}}
+     if(!nearest||nearestDistance>2.8){say('برای ورود باید نزدیک درِ یک ساختمان باشی.');return false;}
+     const building=cityBuildingFootprints.find(item=>String(item.id)===String(nearest.id));
+     const layout=buildBuildingInteriorLayout(building);
+     if(!layout){say('این ساختمان برای ساخت فضای داخلی مناسب نیست.');return false;}
+     const baseY=ahvazHeightGrid?(sampleTerrainHeight(ahvazHeightGrid,layout.bounds.centerX,layout.bounds.centerZ)??player.position.y):player.position.y;
+     exteriorPlayerPosition={x:player.position.x,y:player.position.y,z:player.position.z};
+     interiorSceneGroup=createBuildingInteriorScene(T,layout);
+     interiorSceneGroup.position.y=baseY;
+     interiorSceneGroup.visible=true;
+     scene.add(interiorSceneGroup);
+     ahvazBuildingStream?.setExteriorVisible(false);
+     player.position.set(layout.bounds.centerX,baseY+0.14,layout.bounds.centerZ);
+     activeBuildingInterior={id:layout.buildingId,baseY,layout};
+     setInteriorButton(true);
+     window.__AHVAZ_BUILDING_INTERIORS__={status:'ready',active:true,buildingId:layout.buildingId,estimated:true,roomCount:layout.rooms.length};
+     say('وارد فضای داخلی تقریبی ساختمان شدی. برای خروج از دکمهٔ خروج یا کلید E استفاده کن.');
+     return true;
+   }
+   buildingActionButton.addEventListener('click',enterNearestBuilding);
+   window.__AHVAZ_BUILDING_INTERIORS__.interact=enterNearestBuilding;
+
   maybeLoadEnvironmentAssets();
   say('ساختمان‌های ثبت‌شدهٔ اهواز بارگذاری شدند؛ محله‌ها به‌صورت قطعه‌ای نمایش داده می‌شوند.');
 }).catch(error=>{
@@ -781,14 +836,14 @@ function frame(){
  const oldX=player.position.x,oldZ=player.position.z;
  const clearance=state.inCar?VEHICLE_METRICS.collisionRadius:(state.inMotorcycle?1.05:getHumanCollisionRadius(state.characterProfile.height));
  const nextX=T.MathUtils.clamp(oldX+dx,-10000,10000),nextZ=T.MathUtils.clamp(oldZ+dz,-10000,10000);
- if(!isBlockedByFootprints({x:nextX,z:nextZ},cityBuildingFootprints,clearance)){player.position.x=nextX;player.position.z=nextZ;}
- else if(!isBlockedByFootprints({x:nextX,z:oldZ},cityBuildingFootprints,clearance)){player.position.x=nextX;}
- else if(!isBlockedByFootprints({x:oldX,z:nextZ},cityBuildingFootprints,clearance)){player.position.z=nextZ;}
+ if(activeBuildingInterior||!isBlockedByFootprints({x:nextX,z:nextZ},cityBuildingFootprints,clearance)){player.position.x=nextX;player.position.z=nextZ;}
+ else if(!activeBuildingInterior&&!isBlockedByFootprints({x:nextX,z:oldZ},cityBuildingFootprints,clearance)){player.position.x=nextX;}
+ else if(!activeBuildingInterior&&!isBlockedByFootprints({x:oldX,z:nextZ},cityBuildingFootprints,clearance)){player.position.z=nextZ;}
  dx=player.position.x-oldX;dz=player.position.z-oldZ;
  state.x=player.position.x;state.z=player.position.z;
  if(ahvazRoadStream)ahvazRoadStream.update(state.x,state.z);
-  if(ahvazHeightGrid){const y=sampleTerrainHeight(ahvazHeightGrid,player.position.x,player.position.z);if(y!==null)player.position.y=y;}
- if(ahvazBuildingStream&&ahvazBuildingStream.update(state.x,state.z)){
+  if(ahvazHeightGrid&&!activeBuildingInterior){const y=sampleTerrainHeight(ahvazHeightGrid,player.position.x,player.position.z);if(y!==null)player.position.y=y;}
+ if(!activeBuildingInterior&&ahvazBuildingStream&&ahvazBuildingStream.update(state.x,state.z)){
   cityBuildingFootprints=ahvazBuildingStream.footprints;
   window.__AHVAZ_COLLISION_WORLD__={status:'ready',source:'offline-osm-building-chunks',footprints:cityBuildingFootprints.length};
  }
