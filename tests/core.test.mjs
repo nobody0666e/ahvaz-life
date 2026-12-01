@@ -54,11 +54,22 @@ test('save system migrates v2 saves and clamps invalid player values', () => {
   });
   const save = createSaveSystem(storage);
   const state = save.load();
-  assert.equal(state.x, 12);
-  assert.equal(state.z, -4);
+  assert.equal(state.x, -2550);
+  assert.equal(state.z, -2600);
   assert.equal(state.money, 0);
   assert.equal(state.energy, 100);
-  assert.equal(state.saveVersion, 4);
+  assert.equal(state.saveVersion, 5);
+});
+
+test('save system preserves established positions outside the old empty map origin', () => {
+  const storage = fakeStorage({
+    'ahvaz-life-save-v4': JSON.stringify({ saveVersion: 4, x: 820, z: -640, money: 2500 })
+  });
+  const state = createSaveSystem(storage).load();
+  assert.equal(state.x, 820);
+  assert.equal(state.z, -640);
+  assert.equal(state.money, 2500);
+  assert.equal(state.saveVersion, 5);
 });
 
 test('save system writes a versioned snapshot and reloads it', () => {
@@ -69,7 +80,7 @@ test('save system writes a versioned snapshot and reloads it', () => {
   const restored = save.load();
   assert.equal(restored.x, 8);
   assert.equal(restored.money, 1250);
-  assert.equal(restored.saveVersion, 4);
+  assert.equal(restored.saveVersion, 5);
 });
 
 test('graphics presets configure pixel ratio, shadows and draw distance', () => {
