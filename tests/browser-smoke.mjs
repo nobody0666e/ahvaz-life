@@ -61,10 +61,11 @@ try {
     const doors = api.findEntrances?.() || [];
     if (!doors.length) return { skipped: true, reason: 'no-inferred-entrances' };
     player.position.set(doors[0].x, 0.2, doors[0].z);
+    const outside = player.position.clone();
     const entered = api.interact();
     const inside = window.__AHVAZ_BUILDING_INTERIORS__?.active === true;
     const exited = inside ? api.interact() : false;
-    const restored = player.position.distanceTo(original) < 0.01;
+    const restored = player.position.distanceTo(outside) < 0.01;
     return { entered, inside, exited, restored };
   });
   if (!interiorResult.skipped && (!interiorResult.entered || !interiorResult.inside || !interiorResult.exited || !interiorResult.restored)) {
