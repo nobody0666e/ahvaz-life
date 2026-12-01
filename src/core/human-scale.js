@@ -11,8 +11,8 @@ export const HUMAN_METRICS = Object.freeze({
   runningSpeed: 4.5,
   npcWalkingSpeedMin: 0.95,
   npcWalkingSpeedMax: 1.45,
-  thirdPersonDistance: 4.8,
-  thirdPersonCameraHeight: 2.45,
+  thirdPersonDistance: 9.5,
+  thirdPersonCameraHeight: 4.4,
   thirdPersonTargetHeight: 1.42
 });
 
