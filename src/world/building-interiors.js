@@ -64,3 +64,58 @@ export function buildBuildingInteriorLayout(building, options = {}) {
     estimated: true
   };
 }
+
+
+// Build a low-poly interior scene from a generated plan. Kept separate from the
+// exterior chunk meshes so it can be shown/hidden when the player enters a building.
+export function createBuildingInteriorScene(THREE, layout, options = {}) {
+  if (!THREE?.Group || !layout?.bounds) throw new TypeError('Three.js and a valid interior layout are required.');
+  const group = new THREE.Group();
+  group.name = 'AHVAZ_BUILDING_INTERIOR_' + (layout.buildingId || 'unknown');
+  const { minX, maxX, minZ, maxZ, centerX, centerZ, width, depth } = layout.bounds;
+  const wallHeight = layout.walls.height;
+  const wallThickness = layout.walls.thickness;
+  const floorMaterial = options.floorMaterial || new THREE.MeshStandardMaterial({ color: 0xb9aa91, roughness: 0.94 });
+  const wallMaterial = options.wallMaterial || new THREE.MeshStandardMaterial({ color: 0xe2d8c8, roughness: 0.9 });
+  const trimMaterial = options.trimMaterial || new THREE.MeshStandardMaterial({ color: 0x8a6c4d, roughness: 0.82 });
+  const furnitureMaterial = options.furnitureMaterial || new THREE.MeshStandardMaterial({ color: 0x596a70, roughness: 0.86 });
+  const addBox = (name, material, x, y, z, sx, sy, sz) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), material);
+    mesh.name = name;
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    return mesh;
+  };
+
+  addBox('INTERIOR_FLOOR', floorMaterial, centerX, 0, centerZ, width, layout.floor.thickness, depth);
+  const midY = wallHeight / 2;
+  // Exterior wall strips leave a clear opening at the inferred entrance.
+  addBox('INTERIOR_WALL_NORTH', wallMaterial, centerX, midY, minZ, width, wallHeight, wallThickness);
+  addBox('INTERIOR_WALL_SOUTH', wallMaterial, centerX, midY, maxZ, width, wallHeight, wallThickness);
+  addBox('INTERIOR_WALL_WEST', wallMaterial, minX, midY, centerZ, wallThickness, wallHeight, depth);
+  addBox('INTERIOR_WALL_EAST', wallMaterial, maxX, midY, centerZ, wallThickness, wallHeight, depth);
+
+  // Interior partitions are deliberately low-count to keep mobile rendering inexpensive.
+  for (const room of layout.rooms.slice(1)) {
+    const dividerX = room.x - room.width / 2;
+    if (dividerX > minX + 1.4 && dividerX < maxX - 1.4) {
+      addBox('INTERIOR_PARTITION', wallMaterial, dividerX, midY, room.z, wallThickness, wallHeight, Math.min(room.depth, depth * 0.72));
+    }
+  }
+  for (const item of layout.furniture) {
+    if (item.type === 'sofa') {
+      addBox('INTERIOR_SOFA_BASE', furnitureMaterial, item.x, 0.28, item.z, 1.9, 0.42, 0.82);
+      addBox('INTERIOR_SOFA_BACK', trimMaterial, item.x, 0.68, item.z - 0.34, 1.9, 0.55, 0.18);
+    } else if (item.type === 'bed') {
+      addBox('INTERIOR_BED_BASE', trimMaterial, item.x, 0.22, item.z, 1.8, 0.3, 2.0);
+      addBox('INTERIOR_BED_MATTRESS', wallMaterial, item.x, 0.42, item.z, 1.72, 0.14, 1.9);
+    } else if (item.type === 'counter') {
+      addBox('INTERIOR_KITCHEN_COUNTER', furnitureMaterial, item.x, 0.48, item.z, 1.8, 0.92, 0.62);
+    }
+  }
+  group.userData = { buildingId: layout.buildingId, estimated: true, roomCount: layout.rooms.length };
+  group.visible = false;
+  return group;
+}
