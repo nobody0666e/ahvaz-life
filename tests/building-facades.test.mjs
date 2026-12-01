@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildFacadeWindowTransforms, buildFacadeDoorTransforms } from '../src/world/building-facades.js';
+import { buildBuildingInteriorLayout } from '../src/world/building-interiors.js';
 
 const house = { id: 'h1', height: 6.4, points: [[0,0],[12,0],[12,9],[0,9]] };
 
@@ -53,4 +54,22 @@ test('entrance generation is deterministic and respects the total limit', () => 
   const second = buildFacadeDoorTransforms(buildings, { maxTotal: 3 });
   assert.deepEqual(first, second);
   assert.equal(first.length, 3);
+});
+
+
+test('procedural interior layouts create connected rooms and usable furniture anchors', () => {
+  const layout = buildBuildingInteriorLayout(house);
+  assert.ok(layout);
+  assert.equal(layout.buildingId, 'h1');
+  assert.equal(layout.estimated, true);
+  assert.ok(layout.rooms.some(room => room.type === 'living'));
+  assert.ok(layout.rooms.some(room => room.type === 'bedroom'));
+  assert.ok(layout.rooms.some(room => room.type === 'kitchen'));
+  assert.ok(layout.furniture.length >= 3);
+  assert.ok(layout.rooms.every(room => room.width > 0 && room.depth > 0));
+});
+
+test('interior generation rejects malformed and impractically large footprints', () => {
+  assert.equal(buildBuildingInteriorLayout({ points: [[0,0],[1,0],[1,1]] }), null);
+  assert.equal(buildBuildingInteriorLayout({ points: [[0,0],[80,0],[80,60],[0,60]] }), null);
 });
