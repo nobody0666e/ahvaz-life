@@ -492,7 +492,7 @@ $('#npcChatLoad').addEventListener('click',loadGemmaForNpc);
 $('#npcChatSend').addEventListener('click',sendNpcMessage);
 $('#npcChatInput').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendNpcMessage();}});
 
-const keys={},touch={x:0,y:0};addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(key==='e'&&!e.repeat&&!e.target?.matches?.('input,textarea,select')){if(!document.querySelector('#ahvazMainMenu:not([hidden])'))enterNearestBuilding();}keys[key]=true;});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let interactWithBuilding=()=>false;const keys={},touch={x:0,y:0};addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(key==='e'&&!e.repeat&&!e.target?.matches?.('input,textarea,select')){if(!document.querySelector('#ahvazMainMenu:not([hidden])'))interactWithBuilding();}keys[key]=true;});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 const joy=$('#joystick'),knob=$('#stick');let joyPointer=null;function setJoy(e){const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,limit=r.width*.34;let dx=e.clientX-cx,dy=e.clientY-cy,len=Math.hypot(dx,dy);if(len>limit){dx=dx/len*limit;dy=dy/len*limit}touch.x=dx/limit;touch.y=-dy/limit;knob.style.transform=`translate(${dx}px,${dy}px)`}function resetJoy(){joyPointer=null;touch.x=0;touch.y=0;knob.style.transform='translate(0,0)'}joy.addEventListener('pointerdown',e=>{e.preventDefault();joyPointer=e.pointerId;joy.setPointerCapture(e.pointerId);setJoy(e)});joy.addEventListener('pointermove',e=>{if(e.pointerId===joyPointer){e.preventDefault();setJoy(e)}});joy.addEventListener('pointerup',e=>{if(e.pointerId===joyPointer)resetJoy()});joy.addEventListener('pointercancel',resetJoy);
 const sprintButton=$('#sprintButton');let touchSprint=false;
 if(sprintButton){const stopSprint=()=>{touchSprint=false;sprintButton.classList.remove('active')};sprintButton.addEventListener('pointerdown',e=>{e.preventDefault();touchSprint=true;sprintButton.classList.add('active');sprintButton.setPointerCapture(e.pointerId)});sprintButton.addEventListener('pointerup',stopSprint);sprintButton.addEventListener('pointercancel',stopSprint);sprintButton.addEventListener('lostpointercapture',stopSprint)}
@@ -706,8 +706,8 @@ ahvazTerrainPromise.then(heightGrid=>createAhvazBuildingStreaming({THREE:T,scene
    buildingActionButton=document.createElement('button');
    buildingActionButton.id='buildingActionButton';
    buildingActionButton.type='button';
-   buildingActionButton.textContent='🏠 ورود به ساختمان';
-   buildingActionButton.style.cssText='position:fixed;z-index:7;right:12px;bottom:74px;padding:12px 15px;border:1px solid #ffffff55;border-radius:12px;background:#172b3df2;color:white;font:12px Tahoma,Arial;box-shadow:0 4px 16px #0006;display:none;touch-action:manipulation';
+   buildingActionButton.textContent='E · 🏠 ورود به ساختمان';
+   buildingActionButton.style.cssText='position:fixed;z-index:7;right:12px;bottom:74px;padding:12px 15px;border:1px solid #ffffff55;border-radius:12px;background:#172b3df2;color:white;font:12px Tahoma,Arial;box-shadow:0 4px 16px #0006;display:block;touch-action:manipulation';
    document.body.appendChild(buildingActionButton);
    const setInteriorButton=(inside)=>{if(buildingActionButton)buildingActionButton.textContent=inside?'🚪 خروج از ساختمان':'🏠 ورود به ساختمان';};
    function exitBuildingInterior(){
@@ -748,6 +748,7 @@ ahvazTerrainPromise.then(heightGrid=>createAhvazBuildingStreaming({THREE:T,scene
      say('وارد فضای داخلی تقریبی ساختمان شدی. برای خروج از دکمهٔ خروج یا کلید E استفاده کن.');
      return true;
    }
+   interactWithBuilding=enterNearestBuilding;
    buildingActionButton.addEventListener('click',enterNearestBuilding);
    window.__AHVAZ_BUILDING_INTERIORS__.interact=enterNearestBuilding;
 
