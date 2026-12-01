@@ -55,6 +55,11 @@ const DEFAULT_PHONE = Object.freeze({
 export function createLifeState(input = {}, now = Date.now()) {
   const state = { ...input };
   state.quality = ['Low', 'Medium', 'High', 'Ultra'].includes(state.quality) ? (state.quality === 'High' ? 'Ultra' : state.quality) : 'Ultra';
+  // Normalize core player resources before any economy or work operation.
+  // Missing values must never turn money/energy arithmetic into NaN.
+  state.money = Math.max(0, Number(state.money) || 0);
+  state.energy = Math.max(0, Math.min(100, Number.isFinite(Number(state.energy)) ? Number(state.energy) : 100));
+  state.food = Math.max(0, Number(state.food) || 0);
   state.bankBalance = Math.max(0, Number(state.bankBalance) || 0);
   state.inventory = { food: 2, water: 2, console: false, laptop: false, pc: false, ...(state.inventory || {}) };
   state.phone = { ...DEFAULT_PHONE, ...(state.phone || {}) };
