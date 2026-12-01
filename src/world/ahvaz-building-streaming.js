@@ -86,7 +86,7 @@ export async function createAhvazBuildingStreaming({THREE,scene,heightGrid=null,
       const chunk=data.chunks[key];if(!chunk)continue;
       for(const building of chunk.buildings||[]){
         if(Array.isArray(building.points)&&building.points.length>=4){
-          nextFootprints.push({id:String(building.id),points:building.points.map(point=>({x:Number(point[0]),z:Number(point[1])}))});
+          nextFootprints.push({id:String(building.id),height:Number(building.height)||3.4,tags:building.tags||{},points:building.points.map(point=>({x:Number(point[0]),z:Number(point[1])}))});
         }
       }
       let group=cache.get(key);
@@ -111,7 +111,8 @@ export async function createAhvazBuildingStreaming({THREE,scene,heightGrid=null,
     onProgress({status:'ready',centerChunk:next,visibleChunks:wanted.size,cachedChunks:cache.size,collisionFootprints:activeFootprints.length,facadeWindowInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.facadeWindowInstances||0),0),facadeDoorInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.facadeDoorInstances||0),0),buildingMeshes:[...cache.values()].reduce((sum,group)=>sum+(group.userData.buildingMeshes||0),0)});
     return true;
   }
+  function setExteriorVisible(visible){for(const group of cache.values())group.visible=Boolean(visible);}
   function destroy(){for(const group of cache.values()){group.traverse(o=>{if(o.geometry)o.geometry.dispose();});group.parent?.remove(group);}cache.clear();material.dispose();windowMaterial.dispose();doorMaterial.dispose();}
   onProgress({status:'loaded',...stats});
-  return {stats,update,destroy,get centerChunk(){return centerKey;},get cachedChunkCount(){return cache.size;},get footprints(){return activeFootprints;}};
+  return {stats,update,destroy,setExteriorVisible,get centerChunk(){return centerKey;},get cachedChunkCount(){return cache.size;},get footprints(){return activeFootprints;}};
 }
