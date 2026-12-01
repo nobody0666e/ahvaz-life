@@ -90,7 +90,7 @@ try {
       && buildings.centerChunk === '0:0'
       && buildings.facadeWindowInstances > 0
       && buildings.facadeDoorInstances > 0
-      && buildings.buildingMeshes > 0;
+      && buildings.buildingMeshes > 100;
   }, null, { timeout: 90000 });
 
   await mkdir('artifacts', { recursive: true });
