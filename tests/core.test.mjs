@@ -272,6 +272,18 @@ test('OSM road widths scale by road class', () => {
   assert.ok(roadWidthForClass('residential') > roadWidthForClass('footway'));
 });
 
+test('life state normalizes missing and invalid core resources safely', () => {
+  const missing = createLifeState({});
+  assert.equal(missing.money, 0);
+  assert.equal(missing.energy, 100);
+  assert.equal(missing.food, 0);
+
+  const invalid = createLifeState({ money: -50, energy: 140, food: -3 });
+  assert.equal(invalid.money, 0);
+  assert.equal(invalid.energy, 100);
+  assert.equal(invalid.food, 0);
+});
+
 test('life simulation advances the city clock and creates a city event', () => {
   const state = createLifeState({ hour: 8, minute: 0, cityDay: 1 });
   const event = advanceCityMinutes(state, 60, () => 0);
