@@ -1,7 +1,7 @@
-export const SAVE_KEY = 'ahvaz-life-save-v4';
-const LEGACY_KEYS = ['ahvaz-life-save-v3', 'ahvaz-life-save-v2'];
+export const SAVE_KEY = 'ahvaz-life-save-v5';
+const LEGACY_KEYS = ['ahvaz-life-save-v4', 'ahvaz-life-save-v3', 'ahvaz-life-save-v2'];
 export const DEFAULT_STATE = Object.freeze({
-  saveVersion: 4, x: 0, z: 0, money: 500000, energy: 100,
+  saveVersion: 5, x: -2550, z: -2600, money: 500000, energy: 100,
   hour: 8, minute: 0, home: false, inCar: false, inMotorcycle: false, food: 2,
   bankBalance: 0,
   inventory: Object.freeze({ food: 2, water: 2, console: false, laptop: false, pc: false }),
@@ -23,7 +23,8 @@ export function createSaveSystem(storage = null) {
       if (!raw) return { ...DEFAULT_STATE, lastSimulatedAt: Date.now() };
       const saved = JSON.parse(raw);
       if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return { ...DEFAULT_STATE, lastSimulatedAt: Date.now() };
-      const state = { ...DEFAULT_STATE, ...saved, saveVersion: 4 };
+      const previousVersion = Math.max(0, Number(saved.saveVersion) || 0);
+      const state = { ...DEFAULT_STATE, ...saved, saveVersion: 5 };
       state.inventory = { ...DEFAULT_STATE.inventory, ...(saved.inventory || {}) };
       state.phone = { ...DEFAULT_STATE.phone, ...(saved.phone || {}) };
       state.job = { ...DEFAULT_STATE.job, ...(saved.job || {}) };
@@ -34,7 +35,13 @@ export function createSaveSystem(storage = null) {
       state.socialPosts = Array.isArray(saved.socialPosts) ? saved.socialPosts.slice(-30) : [];
       state.eventHistory = Array.isArray(saved.eventHistory) ? saved.eventHistory.slice(-20) : [];
       state.x = Number.isFinite(Number(state.x)) ? Number(state.x) : 0;
-      state.z = Number.isFinite(Number(state.z)) ? Number(state.z) : 0;
+      state.z = Number.isFinite(Number(state.z)) ? Number(state.z) : DEFAULT_STATE.z;
+      // Older saves spawned at the geographic map origin, beside the river, where OSM has almost no buildings.
+      // Move only legacy near-origin saves to a mapped, built-up neighbourhood; preserve all established progress elsewhere.
+      if (previousVersion < 5 && Math.hypot(state.x, state.z) < 250) {
+        state.x = DEFAULT_STATE.x;
+        state.z = DEFAULT_STATE.z;
+      }
       state.money = Math.max(0, Number(state.money) || 0);
       state.bankBalance = Math.max(0, Number(state.bankBalance) || 0);
       state.energy = Math.max(0, Math.min(100, Number(state.energy) || 0));
@@ -47,7 +54,7 @@ export function createSaveSystem(storage = null) {
   }
   function save(state) {
     try {
-      const snapshot = { ...state, saveVersion: 4, lastSaved: Date.now() };
+      const snapshot = { ...state, saveVersion: 5, lastSaved: Date.now() };
       store.setItem(SAVE_KEY, JSON.stringify(snapshot));
       return { ok: true, savedAt: snapshot.lastSaved };
     } catch (error) {
