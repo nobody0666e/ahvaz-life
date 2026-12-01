@@ -282,6 +282,11 @@ test('life state normalizes missing and invalid core resources safely', () => {
   assert.equal(invalid.money, 0);
   assert.equal(invalid.energy, 100);
   assert.equal(invalid.food, 0);
+
+  const nonFinite = createLifeState({ money: Infinity, energy: NaN, food: -Infinity });
+  assert.equal(nonFinite.money, 0);
+  assert.equal(nonFinite.energy, 100);
+  assert.equal(nonFinite.food, 0);
 });
 
 test('life simulation advances the city clock and creates a city event', () => {
