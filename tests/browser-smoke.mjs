@@ -8,11 +8,19 @@ const browser = await chromium.launch({
 });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1 });
 const pageErrors = [];
-page.on('pageerror', error => pageErrors.push(error.message));
+const browserDiagnostics = [];
+page.on('pageerror', error => { pageErrors.push(error.message); browserDiagnostics.push('PAGE ERROR: '+error.stack); });
+page.on('console', message => { if (message.type() === 'error') browserDiagnostics.push('CONSOLE ERROR: '+message.text()); });
+page.on('requestfailed', request => browserDiagnostics.push('REQUEST FAILED: '+request.url()+' :: '+(request.failure()?.errorText||'unknown')));
 
 try {
   await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 60000 });
-  await page.waitForSelector('#game canvas', { timeout: 60000 });
+  try {
+    await page.waitForSelector('#game canvas', { timeout: 60000 });
+  } catch (error) {
+    await page.screenshot({ path: 'artifacts/ahvaz-life-startup-failure.png', fullPage: true }).catch(() => {});
+    throw new Error('3D startup failed before canvas creation. '+browserDiagnostics.join('\n')+'\nPage title: '+await page.title()+'\nBody: '+(await page.locator('body').innerText()).slice(0,2500));
+  }
 
   // Dismiss the branded loading screen before interacting with the game UI.
   await page.locator('#ahvazIntroEnter.ready').click({ timeout: 30000, noWaitAfter: true });
