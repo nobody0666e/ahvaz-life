@@ -702,7 +702,7 @@ ahvazTerrainPromise.then(heightGrid=>createAhvazBuildingStreaming({THREE:T,scene
   cityBuildingFootprints=ahvazBuildingStream.footprints;
   window.__AHVAZ_COLLISION_WORLD__={status:'ready',source:'offline-osm-building-chunks',footprints:cityBuildingFootprints.length};
   window.__AHVAZ_BUILDING_NETWORK__={...stream.stats,...window.__AHVAZ_BUILDING_NETWORK__,status:'ready',centerChunk:stream.centerChunk,collisionFootprints:cityBuildingFootprints.length};
-   window.__AHVAZ_BUILDING_INTERIORS__={status:'ready',active:false,estimated:true};
+   window.__AHVAZ_BUILDING_INTERIORS__={status:'ready',active:false,estimated:true,findEntrances:()=>buildFacadeDoorTransforms(cityBuildingFootprints,{maxTotal:1800}).filter(door=>{const building=cityBuildingFootprints.find(item=>String(item.id)===String(door.id));return !!buildBuildingInteriorLayout(building);})};
    buildingActionButton=document.createElement('button');
    buildingActionButton.id='buildingActionButton';
    buildingActionButton.type='button';
@@ -720,7 +720,7 @@ ahvazTerrainPromise.then(heightGrid=>createAhvazBuildingStreaming({THREE:T,scene
      ahvazBuildingStream?.update(player.position.x,player.position.z);
      cityBuildingFootprints=ahvazBuildingStream?.footprints||cityBuildingFootprints;
      setInteriorButton(false);
-     window.__AHVAZ_BUILDING_INTERIORS__={status:'ready',active:false,estimated:true,interact:enterNearestBuilding};
+     window.__AHVAZ_BUILDING_INTERIORS__={status:'ready',active:false,estimated:true,interact:enterNearestBuilding,findEntrances:()=>buildFacadeDoorTransforms(cityBuildingFootprints,{maxTotal:1800}).filter(door=>{const building=cityBuildingFootprints.find(item=>String(item.id)===String(door.id));return !!buildBuildingInteriorLayout(building);})};
      say('از ساختمان خارج شدی.');
      return true;
    }
@@ -744,7 +744,7 @@ ahvazTerrainPromise.then(heightGrid=>createAhvazBuildingStreaming({THREE:T,scene
      player.position.set(layout.bounds.centerX,baseY+0.14,layout.bounds.centerZ);
      activeBuildingInterior={id:layout.buildingId,baseY,layout};
      setInteriorButton(true);
-     window.__AHVAZ_BUILDING_INTERIORS__={status:'ready',active:true,buildingId:layout.buildingId,estimated:true,roomCount:layout.rooms.length,interact:enterNearestBuilding};
+     window.__AHVAZ_BUILDING_INTERIORS__={status:'ready',active:true,buildingId:layout.buildingId,estimated:true,roomCount:layout.rooms.length,interact:enterNearestBuilding,findEntrances:()=>buildFacadeDoorTransforms(cityBuildingFootprints,{maxTotal:1800}).filter(door=>{const building=cityBuildingFootprints.find(item=>String(item.id)===String(door.id));return !!buildBuildingInteriorLayout(building);})};
      say('وارد فضای داخلی تقریبی ساختمان شدی. برای خروج از دکمهٔ خروج یا کلید E استفاده کن.');
      return true;
    }
