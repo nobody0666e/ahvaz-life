@@ -40,7 +40,7 @@ try {
       && roads.ways >= 1000
       && roads.segments >= 1000
       && roads.chunks >= 1
-      && roads.centerChunk === '0:0'
+      && roads.centerChunk === '-3:-3'
       && roads.sidewalkQuads > 0
       && roads.curbQuads > 0
       && roads.streetLights > 0
@@ -87,7 +87,7 @@ try {
       && buildings.chunkSizeMeters === 1000
       && buildings.footprints >= 1000
       && buildings.chunks >= 1
-      && buildings.centerChunk === '0:0'
+      && buildings.centerChunk === '-3:-3'
       && buildings.facadeWindowInstances > 0
       && buildings.facadeDoorInstances > 0
       && buildings.buildingMeshes > 100;
@@ -143,11 +143,11 @@ try {
       || state.roadNetwork?.worldSizeMeters !== 20000
       || state.roadNetwork?.ways < 1000
       || state.roadNetwork?.segments < 1000
-      || state.roadNetwork?.centerChunk !== '0:0'
+      || state.roadNetwork?.centerChunk !== '-3:-3'
       || state.roadNetwork?.sidewalkQuads < 1 || state.roadNetwork?.curbQuads < 1 || state.roadNetwork?.streetLights < 1
       || state.buildingNetwork?.status !== 'ready'
       || state.buildingNetwork?.footprints < 1000
-      || state.buildingNetwork?.centerChunk !== '0:0'
+      || state.buildingNetwork?.centerChunk !== '-3:-3'
       || state.buildingNetwork?.facadeWindowInstances < 1 || state.buildingNetwork?.facadeDoorInstances < 1 || state.buildingNetwork?.buildingMeshes < 1) {
     throw new Error('Game, road network, or interactive map did not become ready: ' + JSON.stringify(state));
   }
