@@ -4,7 +4,7 @@ import { applyGraphicsPreset } from '../src/core/graphics-settings.js';
 
 function createHarness() {
   const renderer = {
-    shadowMap: { autoUpdate: false, enabled: false, mapSize: 0 },
+    shadowMap: { autoUpdate: false, enabled: false },
     setPixelRatio(value) { this.pixelRatio = value; },
     setSize(width, height) { this.size = [width, height]; }
   };
@@ -25,8 +25,8 @@ test('mobile Ultra preset caps shadow-map allocation at 1024', () => {
   try {
     const harness = createHarness();
     applyGraphicsPreset({ ...harness, preset: 'Ultra', pixelRatio: 3, THREE: {} });
-    assert.equal(harness.renderer.shadowMap.mapSize.width, 1024);
-    assert.equal(harness.renderer.shadowMap.mapSize.height, 1024);
+    assert.equal(harness.sun.shadow.mapSize.width, 1024);
+    assert.equal(harness.sun.shadow.mapSize.height, 1024);
     assert.equal(harness.renderer.pixelRatio, 1.2);
     assert.equal(harness.renderer.shadowMap.enabled, true);
   } finally {
@@ -41,7 +41,8 @@ test('desktop keeps the selected shadow-map resolution', () => {
   try {
     const harness = createHarness();
     applyGraphicsPreset({ ...harness, preset: 'Ultra', pixelRatio: 2, THREE: {} });
-    assert.equal(harness.renderer.shadowMap.mapSize.width, 4096);
+    assert.equal(harness.sun.shadow.mapSize.width, 4096);
+    assert.equal(harness.sun.shadow.mapSize.height, 4096);
     assert.equal(harness.renderer.pixelRatio, 2);
   } finally {
     if (previousWidth === undefined) delete globalThis.innerWidth;
