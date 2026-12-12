@@ -22,3 +22,20 @@ test('findRoadRoute preserves one-way road direction', () => {
     []
   );
 });
+
+test('findRoadRoute chooses the lowest-cost path and ignores missing edge targets', () => {
+  const network = { nodes: [
+    node('start', 0, 0, [
+      { id: 'goal', cost: 50 },
+      { id: 'cheap', cost: 5 },
+      { id: 'missing-node', cost: 1 }
+    ]),
+    node('cheap', 10, 5, [{ id: 'goal', cost: 5 }]),
+    node('goal', 20, 0, [])
+  ] };
+
+  assert.deepEqual(
+    findRoadRoute(network, { x: 0, z: 0 }, { x: 20, z: 0 }).map(point => point.id),
+    ['start', 'cheap', 'goal']
+  );
+});
