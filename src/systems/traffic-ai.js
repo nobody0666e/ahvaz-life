@@ -3,10 +3,13 @@ import { findRoadRoute } from './citizen-ai.js';
 
 const ROUTE_RETRY_SECONDS = 5;
 
+export function normalizeTrafficDelta(delta) {
+  return Number.isFinite(delta) && delta > 0 ? delta : 0;
+}
+
 export function advanceTrafficRetry(agent, delta) {
   if (!agent || !Number.isFinite(agent.retryIn)) return false;
-  const elapsed = Number.isFinite(delta) && delta > 0 ? delta : 0;
-  agent.retryIn = Math.max(0, agent.retryIn - elapsed);
+  agent.retryIn = Math.max(0, agent.retryIn - normalizeTrafficDelta(delta));
   return agent.retryIn === 0;
 }
 
@@ -72,11 +75,12 @@ export async function createTrafficSimulation(cars, roadNetwork) {
     navigation: 'OSM road graph',
     count: agents.length,
     update(delta) {
-      manager.update(Math.min(delta,0.05));
+      const elapsed = normalizeTrafficDelta(delta);
+      manager.update(Math.min(elapsed,0.05));
       for (const agent of agents) {
         const {car,vehicle}=agent;
         if (!vehicle.active) {
-          if (!advanceTrafficRetry(agent, delta)) continue;
+          if (!advanceTrafficRetry(agent, elapsed)) continue;
           vehicle.active = true;
           if (!plan(agent)) {
             vehicle.active = false;
