@@ -137,6 +137,8 @@ export function findRoadRoute(network, fromPoint, toPoint) {
     if (currentId === String(goal.id)) break;
     const current = index.byId.get(currentId);
     for (const edge of current?.edges || []) {
+      // OSM imports can contain empty or partially mapped edge records.
+      if (!edge || edge.id == null) continue;
       const next = String(edge.id);
       if (!index.byId.has(next)) continue;
       const cost = Number(edge.cost);
