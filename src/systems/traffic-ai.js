@@ -1,6 +1,18 @@
 // Road-network traffic simulation using Yuka steering and OSM street topology.
 import { findRoadRoute } from './citizen-ai.js';
 
+const ROUTE_RETRY_SECONDS = 5;
+
+export function normalizeTrafficDelta(delta) {
+  return Number.isFinite(delta) && delta > 0 ? delta : 0;
+}
+
+export function advanceTrafficRetry(agent, delta) {
+  if (!agent || !Number.isFinite(agent.retryIn)) return false;
+  agent.retryIn = Math.max(0, agent.retryIn - normalizeTrafficDelta(delta));
+  return agent.retryIn === 0;
+}
+
 const YUKA_URL = 'https://esm.sh/yuka@0.7.8';
 let yukaPromise;
 function loadYuka() {
@@ -25,7 +37,7 @@ export async function createTrafficSimulation(cars, roadNetwork) {
     vehicle.updateNeighborhood = true;
     vehicle.neighborhoodRadius = 5.2;
     manager.add(vehicle);
-    return { car, vehicle, destination: null };
+    return { car, vehicle, destination: null, retryIn: null };
   });
 
   function plan(agent) {
@@ -47,11 +59,15 @@ export async function createTrafficSimulation(cars, roadNetwork) {
     separation.weight = 1.1;
     vehicle.steering.add(separation);
     agent.destination = {x:target.x,z:target.z};
+    agent.retryIn = null;
     return true;
   }
 
   agents.forEach(agent => {
-    if (!plan(agent)) agent.vehicle.active = false;
+    if (!plan(agent)) {
+      agent.vehicle.active = false;
+      agent.retryIn = ROUTE_RETRY_SECONDS;
+    }
   });
 
   return {
@@ -59,12 +75,24 @@ export async function createTrafficSimulation(cars, roadNetwork) {
     navigation: 'OSM road graph',
     count: agents.length,
     update(delta) {
-      manager.update(Math.min(delta,0.05));
+      const elapsed = normalizeTrafficDelta(delta);
+      manager.update(Math.min(elapsed,0.05));
       for (const agent of agents) {
         const {car,vehicle}=agent;
-        if (!vehicle.active) continue;
+        if (!vehicle.active) {
+          if (!advanceTrafficRetry(agent, elapsed)) continue;
+          vehicle.active = true;
+          if (!plan(agent)) {
+            vehicle.active = false;
+            agent.retryIn = ROUTE_RETRY_SECONDS;
+            continue;
+          }
+        }
         if (agent.destination && Math.hypot(vehicle.position.x-agent.destination.x,vehicle.position.z-agent.destination.z)<4.2) {
-          if (!plan(agent)) vehicle.active = false;
+          if (!plan(agent)) {
+            vehicle.active = false;
+            agent.retryIn = ROUTE_RETRY_SECONDS;
+          }
         }
         car.x=vehicle.position.x;
         car.z=vehicle.position.z;
