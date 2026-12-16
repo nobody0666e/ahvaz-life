@@ -116,6 +116,10 @@ function heapPop(heap) {
   return first;
 }
 
+export function normalizeCitizenDelta(delta) {
+  return Number.isFinite(delta) && delta > 0 ? Math.min(delta, 0.05) : 0;
+}
+
 export function findRoadRoute(network, fromPoint, toPoint) {
   const index = buildRoadGraphIndex(network);
   if (index.nodes.length < 2) return [];
@@ -275,7 +279,8 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     setClock,
     update(delta, nextClock) {
       if (nextClock) setClock(nextClock);
-      manager.update(Math.min(delta, 0.05));
+      const frameDelta = normalizeCitizenDelta(delta);
+      manager.update(frameDelta);
       social.update(clock);
       for (const agent of agents) {
         const { citizen, vehicle } = agent;
@@ -301,7 +306,7 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
         if (citizen.velocity.lengthSq() > 0.0064) {
           citizen.p.rotation.y = Math.atan2(citizen.velocity.x, citizen.velocity.z);
         }
-        citizen.locomotion.update(delta, citizen.velocity);
+        citizen.locomotion.update(frameDelta, citizen.velocity);
       }
     }
   };
