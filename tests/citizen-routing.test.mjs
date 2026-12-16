@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findRoadRoute } from '../src/systems/citizen-ai.js';
+import { findRoadRoute, normalizeCitizenDelta } from '../src/systems/citizen-ai.js';
 
 function node(id, x, z, edges = []) {
   return { id, x, z, edges };
@@ -50,4 +50,15 @@ test('findRoadRoute safely handles missing and invalid networks', () => {
   assert.deepEqual(findRoadRoute(null, { x: 0, z: 0 }, { x: 1, z: 1 }), []);
   assert.deepEqual(findRoadRoute({ nodes: [] }, { x: 0, z: 0 }, { x: 1, z: 1 }), []);
   assert.deepEqual(findRoadRoute({ nodes: [node('bad', NaN, 0)] }, { x: 0, z: 0 }, { x: 1, z: 1 }), []);
+});
+
+test('normalizeCitizenDelta rejects invalid and negative frame times', () => {
+  for (const value of [NaN, Infinity, -Infinity, -1, 0, '0.016']) {
+    assert.equal(normalizeCitizenDelta(value), 0);
+  }
+});
+
+test('normalizeCitizenDelta caps long frames and preserves normal frame time', () => {
+  assert.equal(normalizeCitizenDelta(0.016), 0.016);
+  assert.equal(normalizeCitizenDelta(0.2), 0.05);
 });
