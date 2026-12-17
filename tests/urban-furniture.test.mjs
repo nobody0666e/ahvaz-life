@@ -140,3 +140,12 @@ test('bus route planner finds the shortest connected street path between mapped 
   assert.equal(route.distance, 120);
   assert.equal(findAhvazBusRoadRoute(network, { x: 0, z: 0 }, { x: 500, z: 500 }), null);
 });
+
+
+test('bus route planner rejects disconnected street components', () => {
+  const network = { nodes: [
+    { id: 'a', x: 0, z: 0, edges: [] },
+    { id: 'b', x: 20, z: 0, edges: [] }
+  ] };
+  assert.equal(findAhvazBusRoadRoute(network, { x: 0, z: 0 }, { x: 20, z: 0 }), null);
+});
