@@ -993,3 +993,16 @@ test('repair dispatch status and completion persist across game-time ticks', () 
   assert.equal(saved.properties[0].condition, 100);
   assert.equal(saved.repairHistory.at(-1).technicianId, 'building-repair-hamid');
 });
+
+test('property repair jobs preserve mapped OSM building locations',()=>{
+  const state=createLifeState({money:500000000,cityDay:1});
+  const bought=purchaseProperty(state,'apartment_golestan');
+  bought.property.mapLocation={osmId:'way-123',x:42.5,z:-18.25,label:'ساختمان نمونه',source:'OpenStreetMap'};
+  state.properties[0].condition=70;
+  const ordered=orderPropertyRepair(state,bought.property.id);
+  assert.equal(ordered.ok,true);
+  assert.deepEqual(ordered.job.propertyLocation,{osmId:'way-123',x:42.5,z:-18.25,label:'ساختمان نمونه',source:'OpenStreetMap'});
+  const restored=createLifeState(JSON.parse(JSON.stringify(state)));
+  assert.equal(restored.repairJobs[0].propertyLocation.osmId,'way-123');
+  assert.equal(restored.properties[0].mapLocation.x,42.5);
+});
