@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createSaveSystem } from '../src/core/save-system.js';
-import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, renewPropertyLease, reletProperty, sellProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from '../src/systems/life-simulation.js';
+import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, renewPropertyLease, reletProperty, repairProperty, sellProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from '../src/systems/life-simulation.js';
 import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-settings.js';
 import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
 import { WORLD_SCALE, HUMAN_METRICS, getHumanEyeHeight, getHumanCollisionRadius, getAdultHumanHeight, getNpcWalkingSpeed } from '../src/core/human-scale.js';
@@ -646,6 +646,23 @@ test('district housing listings have different prices, named tenants and persist
   assert.equal(restored.properties.length, 2);
   assert.equal(restored.properties[0].tenantName, kianpars.property.tenantName);
   assert.equal(restored.properties[1].district, 'گلستان');
+});
+
+test('investment properties wear over time and can be repaired with a transparent cost', () => {
+  const state = createLifeState({ money: 500000000, hour: 0, minute: 0, cityDay: 1 });
+  const bought = purchaseProperty(state, 'apartment_kianpars');
+  assert.equal(bought.ok, true);
+  assert.equal(state.properties[0].condition, 100);
+  advanceCityMinutes(state, 14 * 1440, () => 1);
+  assert.equal(state.properties[0].condition, 98);
+  assert.equal(state.properties[0].wearDays, 0);
+  const before = state.money;
+  const repaired = repairProperty(state, bought.property.id);
+  assert.equal(repaired.ok, true);
+  assert.equal(repaired.repairCost, 50000);
+  assert.equal(state.properties[0].condition, 100);
+  assert.equal(state.money, before - 50000);
+  assert.equal(repairProperty(state, bought.property.id).ok, false);
 });
 
 test('NPC rental contracts expire after 30 paid days and stop passive income', () => {
