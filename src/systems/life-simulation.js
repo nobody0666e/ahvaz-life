@@ -131,6 +131,8 @@ export function createLifeState(input = {}, now = Date.now()) {
       };
       if (property.lease.daysRemaining === 0) property.lease.status = 'vacant';
     }
+    if (property.mapLocation && Number.isFinite(property.mapLocation.x) && Number.isFinite(property.mapLocation.z)) property.mapLocation = { ...property.mapLocation, x: Number(property.mapLocation.x), z: Number(property.mapLocation.z), osmId: String(property.mapLocation.osmId || '') };
+    else property.mapLocation = null;
     property.condition = Math.max(0, Math.min(100, Math.floor(Number(property.condition ?? 100) || 0)));
     property.tenantSatisfaction = Math.max(0, Math.min(100, Math.floor(Number(property.tenantSatisfaction ?? 100) || 0)));
     property.wearDays = Math.max(0, Math.floor(Number(property.wearDays) || 0));
@@ -462,7 +464,7 @@ export function purchaseProperty(state, propertyId) {
     id: propertyId, ...property, purchasedDay: state.cityDay,
     tenantId: tenant?.id || null, tenantName: tenant?.name || 'در انتظار مستأجر',
     occupied: Boolean(tenant),
-    condition: 100, wearDays: 0, tenantSatisfaction: 100,
+    condition: 100, wearDays: 0, tenantSatisfaction: 100, mapLocation: null,
     lease: { status: tenant ? 'active' : 'vacant', daysRemaining: tenant ? 30 : 0, dailyRent: property.dailyRent, startedDay: state.cityDay, renewals: 0 }
   };
   state.properties.push(ownedProperty);
@@ -548,6 +550,7 @@ export function orderPropertyRepair(state, propertyId) {
     arrivalAt: now + 45,
     finishAt: now + 120,
     conditionBefore: condition,
+    propertyLocation: property.mapLocation ? { ...property.mapLocation } : null,
     cost: repairCost
   };
   state.repairJobs.push(job);
