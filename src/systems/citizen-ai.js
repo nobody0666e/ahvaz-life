@@ -1,4 +1,5 @@
 import { createNpcSocialSimulation, getNpcActivity } from './npc-social.js';
+import { getAhvazBusPassengerPosition } from './bus-transit.js';
 // Yuka-backed pedestrian AI: OSM-road routing, daily routines and crowd separation.
 // Yuka is MIT licensed. ANIMA remains responsible for humanoid rigs and animation.
 const YUKA_MODULE_URL = 'https://esm.sh/yuka@0.7.8';
@@ -245,7 +246,7 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     vehicle.steering.add(new YUKA.WanderBehavior(1.2, 4, 2.4));
     vehicle.steering.add(new YUKA.SeparationBehavior());
     manager.add(vehicle);
-    return { citizen, vehicle, slot: -1, destination: null, reached: false, behavior: null };
+    return { citizen, vehicle, slot: -1, busSeatIndex: -1, destination: null, reached: false, behavior: null };
   });
 
   function routeAgent(agent, activity) {
@@ -317,22 +318,35 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
 
 
   const transitBusPositions = new Map();
+  function placePassengerInCabin(agent) {
+    if (!agent?.onBus || agent.busSeatIndex < 0) return false;
+    const busPosition = transitBusPositions.get(agent.transitBusId);
+    const position = getAhvazBusPassengerPosition(busPosition, agent.busSeatIndex);
+    if (!position) return false;
+    agent.vehicle.position.set(position.x, 0, position.z);
+    agent.vehicle.velocity.set(0, 0, 0);
+    agent.citizen.p.position.set(position.x, position.y, position.z);
+    agent.citizen.p.rotation.y = position.yaw;
+    agent.citizen.p.visible = true;
+    return true;
+  }
+
   function boardAtBusStop(stop, { capacity = 8, radius = 18, busId = 'player' } = {}) {
     if (!Number.isFinite(stop?.x) || !Number.isFinite(stop?.z)) return 0;
-    const id = String(busId);
+    const id = String(busId), safeCapacity = Math.max(0, Math.min(30, Math.floor(Number(capacity) || 0)));
+    const occupied = new Set(agents.filter(agent => agent.onBus && agent.transitBusId === id && agent.busSeatIndex >= 0).map(agent => agent.busSeatIndex));
+    const freeSeats = [];
+    for (let index = 0; index < safeCapacity; index++) if (!occupied.has(index)) freeSeats.push(index);
     const available = agents.filter(agent => !agent.onBus)
       .map(agent => ({ agent, distance: Math.hypot(agent.vehicle.position.x - stop.x, agent.vehicle.position.z - stop.z) }))
       .filter(item => item.distance <= Math.max(1, radius))
       .sort((a, b) => a.distance - b.distance);
-    const onboard = agents.filter(agent => agent.onBus && agent.transitBusId === id).length;
-    const seats = Math.max(0, Math.floor(capacity) - onboard);
-    const boarded = available.slice(0, seats);
-    for (const { agent } of boarded) {
-      agent.onBus = true;
-      agent.transitBusId = id;
-      agent.vehicle.steering.clear();
-      agent.vehicle.velocity.set(0, 0, 0);
-      agent.citizen.p.visible = false;
+    const boarded = available.slice(0, freeSeats.length);
+    for (let index = 0; index < boarded.length; index++) {
+      const agent = boarded[index].agent;
+      agent.onBus = true; agent.transitBusId = id; agent.busSeatIndex = freeSeats[index];
+      agent.vehicle.steering.clear(); agent.vehicle.velocity.set(0, 0, 0);
+      placePassengerInCabin(agent);
     }
     return boarded.length;
   }
@@ -340,28 +354,21 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
   function setTransitBusPosition(position, busId = 'player') {
     const id = String(busId);
     if (position && Number.isFinite(position.x) && Number.isFinite(position.z)) {
-      transitBusPositions.set(id, { x: position.x, z: position.z });
-    } else {
-      transitBusPositions.delete(id);
-    }
+      transitBusPositions.set(id, { x: position.x, z: position.z, yaw: Number.isFinite(position.yaw) ? position.yaw : 0 });
+      for (const agent of agents) if (agent.onBus && agent.transitBusId === id) placePassengerInCabin(agent);
+    } else transitBusPositions.delete(id);
     return agents.filter(agent => agent.onBus && agent.transitBusId === id).length;
   }
 
   function disembarkAtBusStop(stop, busId = 'player') {
     if (!Number.isFinite(stop?.x) || !Number.isFinite(stop?.z)) return 0;
-    const id = String(busId);
-    const passengers = agents.filter(agent => agent.onBus && agent.transitBusId === id);
+    const id = String(busId), passengers = agents.filter(agent => agent.onBus && agent.transitBusId === id);
     passengers.forEach((agent, index) => {
-      const angle = index * 2.399963229728653;
-      const radius = 2.2 + Math.floor(index / 8) * 1.1;
+      const angle = index * 2.399963229728653, radius = 2.2 + Math.floor(index / 8) * 1.1;
       const x = stop.x + Math.cos(angle) * radius, z = stop.z + Math.sin(angle) * radius;
-      agent.onBus = false;
-      agent.transitBusId = null;
-      agent.vehicle.position.set(x, 0, z);
-      agent.vehicle.velocity.set(0, 0, 0);
-      agent.citizen.p.position.set(x, 0, z);
-      agent.citizen.p.visible = true;
-      agent.slot = -1;
+      agent.onBus = false; agent.transitBusId = null; agent.busSeatIndex = -1;
+      agent.vehicle.position.set(x, 0, z); agent.vehicle.velocity.set(0, 0, 0);
+      agent.citizen.p.position.set(x, 0, z); agent.citizen.p.visible = true; agent.slot = -1;
     });
     transitBusPositions.delete(id);
     if (passengers.length) applySchedule();
@@ -396,11 +403,7 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
       for (const agent of agents) {
         const { citizen, vehicle } = agent;
         if (agent.onBus) {
-          const busPosition = transitBusPositions.get(agent.transitBusId);
-          if (busPosition) vehicle.position.set(busPosition.x, 0, busPosition.z);
-          vehicle.velocity.set(0, 0, 0);
-          citizen.p.visible = false;
-          citizen.p.position.set(vehicle.position.x, 0, vehicle.position.z);
+          placePassengerInCabin(agent);
           continue;
         }
         const distance = agent.destination
