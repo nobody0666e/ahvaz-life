@@ -17,6 +17,16 @@ export function getAhvazTrafficSignalPhase(signal, elapsedSeconds) {
  const cycle=((elapsedSeconds+(signal?.phaseOffset||0))%30+30)%30;
  return cycle<15?'green':cycle<18?'amber':'red';
 }
+
+// Traffic flow follows the in-game city clock, not the player's device clock.
+export function getAhvazTrafficProfile(hour) {
+ const h=((Math.floor(Number(hour)||0)%24)+24)%24;
+ if(h>=7&&h<10)return {period:'morning-rush',label:'اوج صبحگاهی',speedMultiplier:.62,congestion:1};
+ if(h>=16&&h<20)return {period:'evening-rush',label:'اوج عصرگاهی',speedMultiplier:.58,congestion:1};
+ if(h>=0&&h<5)return {period:'overnight',label:'نیمه‌شب',speedMultiplier:1.08,congestion:.12};
+ if(h>=10&&h<16)return {period:'daytime',label:'روز',speedMultiplier:.86,congestion:.48};
+ return {period:'off-peak',label:'خلوت',speedMultiplier:.96,congestion:.25};
+}
 function getSignalApproach(vehicle,signals,elapsedSeconds) {
  let nearest=null;const vx=vehicle.velocity.x,vz=vehicle.velocity.z,len=Math.hypot(vx,vz);
  const fx=len>.08?vx/len:vehicle.forward.x,fz=len>.08?vz/len:vehicle.forward.z;
@@ -65,17 +75,20 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
   });
 
   let elapsedSeconds=0;
+  let trafficProfile=getAhvazTrafficProfile(12);
   return {
     engine: 'Yuka 0.7.8',
     navigation: 'OSM road graph',
     count: agents.length,
     trafficSignals: trafficSignals.length,
-    update(delta) {
+    get trafficProfile() { return trafficProfile; },
+    update(delta, cityHour=12) {
+      trafficProfile=getAhvazTrafficProfile(cityHour);
       const step=Math.min(delta,0.05);elapsedSeconds+=step;
       for(const signal of trafficSignals){const phase=getAhvazTrafficSignalPhase(signal,elapsedSeconds);if(signal.lights)signal.lights.forEach((light,index)=>{light.material.emissiveIntensity=index===(phase==='red'?0:phase==='amber'?1:2)?1.8:.08;});}
       for(let index=0;index<agents.length;index++){
         const vehicle=agents[index].vehicle;if(!vehicle.active)continue;
-        const approach=getSignalApproach(vehicle,trafficSignals,elapsedSeconds),baseSpeed=3.2+(index%4)*.65;
+        const approach=getSignalApproach(vehicle,trafficSignals,elapsedSeconds),baseSpeed=(3.2+(index%4)*.65)*trafficProfile.speedMultiplier;
         if(approach&&(approach.phase==='red'||approach.phase==='amber')){vehicle.maxSpeed=baseSpeed*Math.max(0,Math.min(1,(approach.distance-3.1)/10));if(approach.distance<3.1)vehicle.velocity.set(0,0,0);}
         else vehicle.maxSpeed=baseSpeed;
       }
