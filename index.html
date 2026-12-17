@@ -496,6 +496,7 @@ if(a==='house'){
   if(rental.active||rental.depositHeld)actions.push({label:'صحبت با صاحب‌خانه',action:'landlord'});
   popup('مدیریت خانه و قرارداد',lines.join('\n'),actions);
  }
+}
 if(a==='phone')popup('گوشی همراه','شماره نمایشی: '+state.phone.number+'\\nاپراتور: '+state.phone.carrier+'\\nاعتبار: '+fmt(state.phone.credit)+' تومان\\nاینترنت باقی‌مانده: '+fmt(state.phone.dataGb)+' گیگابایت\\nبسته جدید ۱۰ گیگابایتی: ۵۰٬۰۰۰ تومان.',[{label:'خرید بسته اینترنت',action:'buyData'},{label:'بازکردن شبکه اجتماعی',action:'social'}]);
 if(a==='map'){openCityMap();return}
 if(a==='people')popup('شهروندان اهواز',CITY_NPCS.map(n=>n.name+' · '+n.role+' · رابطه: '+(state.relationships[n.id]||0)+'/100').join('\\n'),CITY_NPCS.map(n=>({label:'گفت‌وگو با '+n.name,action:'meetNpc:'+n.id})));
