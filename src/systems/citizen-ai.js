@@ -161,7 +161,6 @@ export function findRoadRoute(network, fromPoint, toPoint) {
   return route;
 }
 
-export 
 export function findPedestrianCrossingRoute(network, fromPoint, toPoint, crossings = []) {
   if (!fromPoint || !toPoint || !Number.isFinite(fromPoint.x) || !Number.isFinite(fromPoint.z) || !Number.isFinite(toPoint.x) || !Number.isFinite(toPoint.z)) return null;
   const dx=toPoint.x-fromPoint.x,dz=toPoint.z-fromPoint.z,lengthSquared=dx*dx+dz*dz;
