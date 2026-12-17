@@ -837,7 +837,11 @@ function updateAutonomousCityBuses(dt){
   if(sample){
    bus.visual.position.set(sample.x,0,sample.z);bus.visual.rotation.y=sample.yaw;
    citizenAI?.setTransitBusPosition(sample,busId);
-   if(sample.stopped){
+   if(sample.stopped&&sample.stop){
+    if(bus.trip.activeQueueStop&&String(bus.trip.activeQueueStop.id)!==String(sample.stop.id)){
+     citizenAI?.releaseBusStopQueue(bus.trip.activeQueueStop,{busId});
+    }
+    bus.trip.activeQueueStop=sample.stop;
     citizenAI?.queueAtBusStop(sample.stop,{radius:18,busId});
     const boarded=citizenAI?.boardAtBusStop(sample.stop,{capacity:8,radius:18,busId})||0;
     bus.trip.lastStopBoarded=(bus.trip.lastStopBoarded||0)+boarded;
@@ -845,6 +849,9 @@ function updateAutonomousCityBuses(dt){
      bus.trip.announcedStopId=sample.stop.id;
      bus.trip.lastStopBoarded=boarded;
     }
+   }else if(bus.trip.activeQueueStop){
+    citizenAI?.releaseBusStopQueue(bus.trip.activeQueueStop,{busId});
+    bus.trip.activeQueueStop=null;
    }
   }
   if(done){
