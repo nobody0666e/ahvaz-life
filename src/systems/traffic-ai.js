@@ -44,6 +44,38 @@ export function synchronizeTrafficSignalControllers(signals, radius = 12) {
  }
  return result;
 }
+
+export function getAhvazPedestrianCrossingId(crossing) {
+ if(crossing?.id!==undefined&&crossing?.id!==null)return String(crossing.id);
+ const road=String(crossing?.roadId??'road');
+ const x=Number.isFinite(crossing?.x)?Math.round(crossing.x*10):0;
+ const z=Number.isFinite(crossing?.z)?Math.round(crossing.z*10):0;
+ return road+':'+x+':'+z;
+}
+export function getAhvazPedestrianCrossingApproach(position,direction,crossings,maxDistance=28) {
+ const length=Math.hypot(direction?.x||0,direction?.z||0);
+ if(length<.001||!Number.isFinite(position?.x)||!Number.isFinite(position?.z))return null;
+ const fx=direction.x/length,fz=direction.z/length;
+ let nearest=null;
+ for(const crossing of crossings||[]){
+  if(!Number.isFinite(crossing?.x)||!Number.isFinite(crossing?.z))continue;
+  const dx=crossing.x-position.x,dz=crossing.z-position.z,distance=Math.hypot(dx,dz);
+  if(distance<.5||distance>maxDistance)continue;
+  const yaw=Number.isFinite(crossing.yaw)?crossing.yaw:Math.atan2(crossing.axisZ||0,crossing.axisX??1);
+  const alignment=Math.abs(fx*Math.cos(yaw)+fz*Math.sin(yaw));
+  if(alignment<.55)continue;
+  const along=dx*fx+dz*fz,lateral=Math.abs(dx*fz-dz*fx);
+  const lateralLimit=Math.max(2.6,Math.min(8,(Number(crossing.span)||3)*.5+1.4));
+  if(along<.5||lateral>lateralLimit)continue;
+  if(!nearest||distance<nearest.distance)nearest={crossing,crossingId:getAhvazPedestrianCrossingId(crossing),distance,lateral,along};
+ }
+ return nearest;
+}
+export function getAhvazPedestrianStopLimit(distance,movementLength,requested,stopOffset=4.8) {
+ if(!requested)return movementLength;
+ return Math.min(movementLength,Math.max(0,distance-stopOffset));
+}
+
 export function getAhvazSignalMovementLimit(distance,movementLength,phase,stopOffset=3.4) {
  if(phase!=='red'&&phase!=='amber')return movementLength;
  return Math.min(movementLength,Math.max(0,distance-stopOffset));
@@ -97,11 +129,43 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
   });
 
   let elapsedSeconds=0;
+  let pedestrianCrossings=[];
+  const pedestrianRequests=new Map();
+  function nearestPedestrianCrossing(position,maxDistance=7.5){
+    let nearest=null;
+    for(const crossing of pedestrianCrossings){
+      const distance=Math.hypot(crossing.x-position.x,crossing.z-position.z);
+      if(distance<=maxDistance&&(!nearest||distance<nearest.distance)){
+        const crossingId=getAhvazPedestrianCrossingId(crossing),expiresAt=pedestrianRequests.get(crossingId)||0;
+        nearest={...crossing,id:crossingId,distance,requested:expiresAt>elapsedSeconds,remainingSeconds:Math.max(0,expiresAt-elapsedSeconds)};
+      }
+    }
+    return nearest;
+  }
   return {
     engine: 'Yuka 0.7.8',
     navigation: 'OSM road graph',
     count: agents.length,
     trafficSignals: trafficSignals.length,
+    setPedestrianCrossings(records){
+      const unique=new Map();
+      for(const crossing of Array.isArray(records)?records:[]){
+        if(!Number.isFinite(crossing?.x)||!Number.isFinite(crossing?.z))continue;
+        const id=getAhvazPedestrianCrossingId(crossing);
+        if(!unique.has(id))unique.set(id,{...crossing,id});
+      }
+      pedestrianCrossings=[...unique.values()];
+      return pedestrianCrossings.length;
+    },
+    getNearbyPedestrianCrossing(position,maxDistance=7.5){return nearestPedestrianCrossing(position,maxDistance);},
+    requestPedestrianCrossing(position,durationSeconds=10){
+      const crossing=nearestPedestrianCrossing(position,7.5);
+      if(!crossing)return {ok:false,reason:'در نزدیکی تو گذرگاه عابر نقشه‌برداری‌شده‌ای نیست.'};
+      const duration=Math.max(4,Math.min(20,Number(durationSeconds)||10));
+      const expiresAt=Math.max(pedestrianRequests.get(crossing.id)||0,elapsedSeconds+duration);
+      pedestrianRequests.set(crossing.id,expiresAt);
+      return {ok:true,crossingId:crossing.id,distance:crossing.distance,expiresIn:expiresAt-elapsedSeconds};
+    },
     getPlayerSignalDirective(position,direction) {
       let nearest=null;
       const length=Math.hypot(direction.x,direction.z);
@@ -118,11 +182,22 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
     },
     update(delta) {
       const step=Math.min(delta,0.05);elapsedSeconds+=step;
+      for(const [id,expiresAt] of pedestrianRequests)if(expiresAt<=elapsedSeconds)pedestrianRequests.delete(id);
       for(const signal of trafficSignals){const phase=getAhvazTrafficSignalPhase(signal,elapsedSeconds);if(signal.lights)signal.lights.forEach((light,index)=>{light.material.emissiveIntensity=index===(phase==='red'?0:phase==='amber'?1:2)?1.8:.08;});}
       for(let index=0;index<agents.length;index++){
         const vehicle=agents[index].vehicle;if(!vehicle.active)continue;
-        const approach=getSignalApproach(vehicle,trafficSignals,elapsedSeconds),baseSpeed=3.2+(index%4)*.65;
-        if(approach&&(approach.phase==='red'||approach.phase==='amber')){vehicle.maxSpeed=baseSpeed*Math.max(0,Math.min(1,(approach.distance-3.1)/10));if(approach.distance<3.1)vehicle.velocity.set(0,0,0);}
+        const baseSpeed=3.2+(index%4)*.65;
+        const velocityLength=Math.hypot(vehicle.velocity.x,vehicle.velocity.z);
+        const direction=velocityLength>.08?{x:vehicle.velocity.x/velocityLength,z:vehicle.velocity.z/velocityLength}:{x:vehicle.forward.x,z:vehicle.forward.z};
+        const crossingApproach=getAhvazPedestrianCrossingApproach(vehicle.position,direction,pedestrianCrossings,28);
+        const crossingRequested=crossingApproach&&(pedestrianRequests.get(crossingApproach.crossingId)||0)>elapsedSeconds;
+        const approach=getSignalApproach(vehicle,trafficSignals,elapsedSeconds);
+        if(crossingRequested){
+          const stopOffset=4.8,stepMovement=baseSpeed*step;
+          const allowed=getAhvazPedestrianStopLimit(crossingApproach.distance,stepMovement,true,stopOffset);
+          vehicle.maxSpeed=baseSpeed*Math.max(0,Math.min(1,(crossingApproach.distance-stopOffset)/7.5));
+          if(allowed<=1e-6||crossingApproach.distance<=stopOffset){vehicle.maxSpeed=0;vehicle.velocity.set(0,0,0);}
+        }else if(approach&&(approach.phase==='red'||approach.phase==='amber')){vehicle.maxSpeed=baseSpeed*Math.max(0,Math.min(1,(approach.distance-3.1)/10));if(approach.distance<3.1)vehicle.velocity.set(0,0,0);}
         else vehicle.maxSpeed=baseSpeed;
       }
       manager.update(step);

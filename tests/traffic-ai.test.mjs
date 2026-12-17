@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getAhvazTrafficSignalPhase, getAhvazSignalMovementLimit, synchronizeTrafficSignalControllers } from '../src/systems/traffic-ai.js';
+import { getAhvazTrafficSignalPhase, getAhvazSignalMovementLimit, synchronizeTrafficSignalControllers, getAhvazPedestrianCrossingApproach, getAhvazPedestrianStopLimit, getAhvazPedestrianCrossingId } from '../src/systems/traffic-ai.js';
 test('mapped signal phases cycle green, amber, then red',()=>{const signal={phaseOffset:0};assert.equal(getAhvazTrafficSignalPhase(signal,0),'green');assert.equal(getAhvazTrafficSignalPhase(signal,15),'amber');assert.equal(getAhvazTrafficSignalPhase(signal,18),'red');assert.equal(getAhvazTrafficSignalPhase(signal,36),'green');});
 test('signal offsets are deterministic and wrap across cycles',()=>{const signal={phaseOffset:7.5};assert.equal(getAhvazTrafficSignalPhase(signal,0),'green');assert.equal(getAhvazTrafficSignalPhase(signal,8),'amber');assert.equal(getAhvazTrafficSignalPhase(signal,11),'red');assert.equal(getAhvazTrafficSignalPhase(signal,28.5),'green');});
 
@@ -32,4 +32,25 @@ test('nearby mapped signal heads share a deterministic junction controller',()=>
  assert.deepEqual(grouped,synchronizeTrafficSignalControllers(input));
  const separated=synchronizeTrafficSignalControllers([{id:'a',x:10,z:10,axisX:1,axisZ:0},{id:'d',x:33,z:12,axisX:1,axisZ:0}]);
  assert.notEqual(separated[0].controllerId,separated[1].controllerId);
+});
+
+test('vehicle approaches only aligned mapped pedestrian crossings in its lane',()=>{
+ const crossings=[{roadId:'r-1',x:0,z:0,yaw:0,span:6}];
+ const approach=getAhvazPedestrianCrossingApproach({x:-12,z:0},{x:1,z:0},crossings,24);
+ assert.ok(approach);
+ assert.equal(approach.crossingId,getAhvazPedestrianCrossingId(crossings[0]));
+ assert.equal(approach.distance,12);
+ assert.equal(getAhvazPedestrianCrossingApproach({x:-12,z:8},{x:1,z:0},crossings,24),null);
+ assert.equal(getAhvazPedestrianCrossingApproach({x:0,z:-12},{x:0,z:1},crossings,24),null);
+});
+test('pedestrian requests stop vehicles before zebra stripes but do not stop traffic without a request',()=>{
+ assert.equal(getAhvazPedestrianStopLimit(12,2,true),2);
+ assert.ok(Math.abs(getAhvazPedestrianStopLimit(5.5,2,true)-0.7)<1e-9);
+ assert.equal(getAhvazPedestrianStopLimit(4,2,true),0);
+ assert.equal(getAhvazPedestrianStopLimit(4,2,false),2);
+});
+test('mapped crossing IDs remain stable across streamed chunk reloads',()=>{
+ const first={roadId:'way-12',x:10.15,z:-4.24};
+ const second={roadId:'way-12',x:10.15,z:-4.24};
+ assert.equal(getAhvazPedestrianCrossingId(first),getAhvazPedestrianCrossingId(second));
 });

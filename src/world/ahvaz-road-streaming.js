@@ -112,7 +112,7 @@ function buildChunkGroup(THREE,scene,key,chunk,materials,heightGrid){
   const crossingTransforms=buildAhvazCrosswalkTransforms(chunk.segments,chunk.ways,{maxTotal:28});
   const crossingMesh=makePedestrianCrossings(THREE,crossingTransforms,key,heightAt);if(crossingMesh)group.add(crossingMesh);
   const bridges=makeBridgeStructures(THREE,bridgeSegments,key,heightAt);if(bridges)group.add(bridges);
-  group.userData={sidewalkQuads:sidewalkIndices.length/6,curbQuads:curbIndices.length/6,streetLights:lights?.userData.count||0,pedestrianCrossings:crossingTransforms.length,bridgeRails:bridges?.userData.bridgeRails||0,bridgePiers:bridges?.userData.bridgePiers||0};
+  group.userData={sidewalkQuads:sidewalkIndices.length/6,curbQuads:curbIndices.length/6,streetLights:lights?.userData.count||0,pedestrianCrossings:crossingTransforms.length,pedestrianCrossingRecords:crossingTransforms.map(crossing=>({...crossing,id:String(crossing.id??`${crossing.roadId??key}:${Math.round(crossing.x*10)}:${Math.round(crossing.z*10)}`)})),bridgeRails:bridges?.userData.bridgeRails||0,bridgePiers:bridges?.userData.bridgePiers||0};
   scene.add(group);return group;
 }
 function disposeGroup(group){if(!group)return;group.traverse(object=>{if(object.geometry)object.geometry.dispose();if(object.material){if(Array.isArray(object.material))object.material.forEach(material=>material.dispose());else if(object.material!==undefined&&object.material.userData?.ownedByChunk)object.material.dispose();}});group.parent?.remove(group);}
@@ -137,5 +137,5 @@ export async function createAhvazRoadStreaming({THREE,scene,materials={},heightG
     const visible=[...cache.values()];onProgress({status:'ready',centerChunk:nextCenterKey,visibleChunks:wanted.size,cachedChunks:cache.size,sidewalkQuads:visible.reduce((sum,g)=>sum+(g.userData.sidewalkQuads||0),0),curbQuads:visible.reduce((sum,g)=>sum+(g.userData.curbQuads||0),0),streetLights:visible.reduce((sum,g)=>sum+(g.userData.streetLights||0),0),pedestrianCrossings:visible.reduce((sum,g)=>sum+(g.userData.pedestrianCrossings||0),0),bridgeRails:visible.reduce((sum,g)=>sum+(g.userData.bridgeRails||0),0),bridgePiers:visible.reduce((sum,g)=>sum+(g.userData.bridgePiers||0),0)});return true;
   }
   function destroy(){for(const group of cache.values())disposeGroup(group);cache.clear();}
-  onProgress({status:'loaded',...stats});return {stats,update,destroy,get centerChunk(){return centerKey;},get cachedChunkCount(){return cache.size;}};
+  onProgress({status:'loaded',...stats});return {stats,update,destroy,get centerChunk(){return centerKey;},get cachedChunkCount(){return cache.size;},get pedestrianCrossings(){const records=new Map();for(const group of cache.values()){if(!group.visible)continue;for(const crossing of group.userData.pedestrianCrossingRecords||[])if(!records.has(crossing.id))records.set(crossing.id,crossing);}return [...records.values()];}};
 }
