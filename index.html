@@ -665,14 +665,36 @@ const player=new T.Group();player.name='AHVAZ_PLAYER_AVATAR';player.add(playerRi
 let playerLocomotion=new Locomotion(playerRig);const playerVelocity=new T.Vector3();
 scene.add(player);player.position.set(state.x,0,state.z);
 busVisual=new T.Group();busVisual.name='AHVAZ_CITY_BUS';
-const busBody=new T.Mesh(new T.BoxGeometry(2.45,2.25,7.2),new T.MeshStandardMaterial({color:0xf0c94b,roughness:.72}));
+const busBody=new T.Mesh(new T.BoxGeometry(2.45,2.25,7.2),new T.MeshStandardMaterial({color:0xf0c94b,roughness:.72,transparent:true,opacity:.18,depthWrite:false}));
 busBody.position.y=1.65;busVisual.add(busBody);
 const busLower=new T.Mesh(new T.BoxGeometry(2.48,.55,7.22),new T.MeshStandardMaterial({color:0x263746,roughness:.8}));
 busLower.position.y=.48;busVisual.add(busLower);
-const busGlass=new T.Mesh(new T.BoxGeometry(2.47,.9,6.4),new T.MeshStandardMaterial({color:0x8db5c5,roughness:.24,metalness:.12}));
+const busGlass=new T.Mesh(new T.BoxGeometry(2.47,.9,6.4),new T.MeshStandardMaterial({color:0x8db5c5,roughness:.24,metalness:.12,transparent:true,opacity:.2,depthWrite:false}));
 busGlass.position.y=2.15;busVisual.add(busGlass);
 const busFront=new T.Mesh(new T.BoxGeometry(2.46,.92,.12),new T.MeshStandardMaterial({color:0x263746,roughness:.3}));
 busFront.position.set(0,2.12,3.62);busVisual.add(busFront);
+
+const busCabin=new T.Group();busCabin.name='AHVAZ_BUS_CABIN';
+const seatFrameMat=new T.MeshStandardMaterial({color:0x263b4b,roughness:.82});
+const seatFabricMat=new T.MeshStandardMaterial({color:0x3f7f78,roughness:.9});
+const railMat=new T.MeshStandardMaterial({color:0xc2cbd0,metalness:.72,roughness:.3});
+for(const side of [-1,1])for(const z of [-2.05,-.68,.69,2.06]){
+ const seat=new T.Group();seat.name='BUS_PASSENGER_SEAT';
+ const cushion=new T.Mesh(new T.BoxGeometry(.58,.13,.58),seatFabricMat);cushion.position.set(side*.78,.88,z);seat.add(cushion);
+ const back=new T.Mesh(new T.BoxGeometry(.58,.68,.13),seatFabricMat);back.position.set(side*.78,1.22,z-.22);seat.add(back);
+ const pedestal=new T.Mesh(new T.BoxGeometry(.12,.22,.12),seatFrameMat);pedestal.position.set(side*.78,.7,z);seat.add(pedestal);
+ busCabin.add(seat);
+}
+function addBusRail(a,b,radius=.035){
+ const start=new T.Vector3(...a),end=new T.Vector3(...b),delta=new T.Vector3().subVectors(end,start);
+ const rail=new T.Mesh(new T.CylinderGeometry(radius,radius,delta.length(),8),railMat);
+ rail.position.copy(start).add(end).multiplyScalar(.5);rail.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),delta.normalize());busCabin.add(rail);
+}
+for(const x of [-.38,.38])for(const z of [-2.65,0,2.65])addBusRail([x,.88,z],[x,2.43,z],.045);
+addBusRail([-.38,2.43,-2.65],[-.38,2.43,2.65],.045);
+addBusRail([.38,2.43,-2.65],[.38,2.43,2.65],.045);
+addBusRail([-.38,2.43,2.65],[.38,2.43,2.65],.04);
+busVisual.add(busCabin);
 for(const wx of [-1.22,1.22])for(const wz of [-2.35,2.35]){
  const wheel=new T.Mesh(new T.CylinderGeometry(.48,.48,.22,12),new T.MeshStandardMaterial({color:0x202326,roughness:.9}));
  wheel.rotation.z=Math.PI/2;wheel.position.set(wx,.48,wz);busVisual.add(wheel);
