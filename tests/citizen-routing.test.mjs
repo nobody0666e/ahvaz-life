@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findRoadRoute, findPedestrianCrossingRoute } from '../src/systems/citizen-ai.js';
+import { findRoadRoute, findPedestrianCrossingRoute, poiMatches } from '../src/systems/citizen-ai.js';
 
 function node(id, x, z, edges = []) {
   return { id, x, z, edges };
@@ -55,3 +55,12 @@ test('findRoadRoute safely handles missing and invalid networks', () => {
 test('pedestrian route crosses at a mapped zebra crossing',()=>{const network={nodes:[node('south',0,-8,[{id:'north',cost:16}]),node('north',0,8,[{id:'south',cost:16}])]};const route=findPedestrianCrossingRoute(network,{x:0,z:-10},{x:0,z:10},[{id:'cw-1',x:0,z:0,yaw:0,span:4}]);assert.ok(route);assert.equal(route.crossing.id,'cw-1');assert.ok(route.entry.z<0);assert.ok(route.exit.z>0);assert.deepEqual(route.beforeRoute.map(p=>p.id),['south']);assert.deepEqual(route.afterRoute.map(p=>p.id),['north']);});
 test('pedestrian route does not use a crossing for a same-side destination',()=>{const network={nodes:[node('south',0,-8,[{id:'north',cost:16}]),node('north',0,8,[{id:'south',cost:16}])]};assert.equal(findPedestrianCrossingRoute(network,{x:-5,z:-10},{x:5,z:-10},[{x:0,z:0,yaw:0,span:4}]),null);});
 test('pedestrian route ignores crossings far from its path',()=>{const network={nodes:[node('a',0,-8,[{id:'b',cost:16}]),node('b',0,8,[{id:'a',cost:16}])]};assert.equal(findPedestrianCrossingRoute(network,{x:0,z:-10},{x:0,z:10},[{x:15,z:0,yaw:0,span:4}]),null);});
+
+test('building repair technician routes toward maintenance and hardware POIs', () => {
+  const role = 'تعمیرکار ساختمان';
+  assert.equal(poiMatches({ tags: { shop: 'hardware' } }, 'work', role), true);
+  assert.equal(poiMatches({ tags: { craft: 'plumber' } }, 'work', role), true);
+  assert.equal(poiMatches({ tags: { amenity: 'workshop' } }, 'work', role), true);
+  assert.equal(poiMatches({ tags: { shop: 'clothes' } }, 'work', role), false);
+  assert.equal(poiMatches({ tags: { amenity: 'cafe' } }, 'work', role), false);
+});
