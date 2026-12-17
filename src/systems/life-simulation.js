@@ -70,6 +70,20 @@ export function createLifeState(input = {}, now = Date.now()) {
   state.energy = Number.isFinite(energy) ? Math.max(0, Math.min(100, energy)) : 100;
   state.food = Number.isFinite(food) ? Math.max(0, food) : 0;
   state.bankBalance = Math.max(0, Number(state.bankBalance) || 0);
+  const savedMortgage = state.mortgageLoan && typeof state.mortgageLoan === 'object' ? state.mortgageLoan : null;
+  state.mortgageLoan = savedMortgage && Number(savedMortgage.remainingPrincipal) > 0
+    ? {
+        propertyId: String(savedMortgage.propertyId || ''),
+        principal: Math.max(0, Math.floor(Number(savedMortgage.principal) || 0)),
+        remainingPrincipal: Math.max(0, Math.floor(Number(savedMortgage.remainingPrincipal) || 0)),
+        monthlyPayment: Math.max(0, Math.floor(Number(savedMortgage.monthlyPayment) || 0)),
+        monthlyInterestRate: Math.max(0, Math.min(0.2, Number(savedMortgage.monthlyInterestRate) || 0.015)),
+        remainingPayments: Math.max(1, Math.floor(Number(savedMortgage.remainingPayments) || 1)),
+        nextDueDay: Math.max(1, Math.floor(Number(savedMortgage.nextDueDay) || state.cityDay + 30)),
+        totalInterestPaid: Math.max(0, Math.floor(Number(savedMortgage.totalInterestPaid) || 0)),
+        status: savedMortgage.status === 'overdue' ? 'overdue' : 'active'
+      }
+    : null;
   state.homeUtilityDebt = Math.max(0, Number(state.homeUtilityDebt) || 0);
   const rental = state.rentalHome && typeof state.rentalHome === 'object' ? state.rentalHome : {};
   const depositHeld = typeof rental.depositHeld === 'boolean' ? rental.depositHeld : Boolean(rental.active);
@@ -180,6 +194,7 @@ export function advanceCityMinutes(state, minutes, random = Math.random) {
   const end = start + amount;
   const daysPassed = Math.floor(end / 1440) - Math.floor(start / 1440);
   state.cityDay = Math.floor(end / 1440) + 1;
+  if (state.mortgageLoan && state.cityDay >= state.mortgageLoan.nextDueDay) state.mortgageLoan.status = 'overdue';
   const clock = end % 1440;
   state.hour = Math.floor(clock / 60);
   state.minute = clock % 60;
@@ -426,6 +441,76 @@ export function withdrawBank(state, amount) {
   state.bankBalance -= value;
   state.money += value;
   return { ok: true, message: value.toLocaleString('fa-IR') + ' تومان برداشت شد.' };
+}
+
+function mortgagePaymentFor(principal, monthlyRate, payments) {
+  if (monthlyRate <= 0) return Math.ceil(principal / payments);
+  return Math.ceil(principal * monthlyRate / (1 - Math.pow(1 + monthlyRate, -payments)));
+}
+
+export function purchasePropertyWithMortgage(state, propertyId, downPayment = null) {
+  Object.assign(state, createLifeState(state));
+  const property = PROPERTY_CATALOG[propertyId];
+  if (!property || !String(propertyId).startsWith('apartment_')) return { ok: false, message: 'وام مسکن فقط برای آپارتمان‌های مسکونی محله‌ای فعال است.' };
+  if (state.mortgageLoan) return { ok: false, message: 'تا زمان تسویه وام فعلی، وام مسکن جدید پرداخت نمی‌شود.' };
+  if (state.properties.some(item => item.id === propertyId)) return { ok: false, message: 'این آپارتمان را قبلاً خریده‌ای.' };
+  const minimumDown = Math.ceil(property.price * 0.30);
+  const paidDown = downPayment == null ? minimumDown : Math.floor(Number(downPayment));
+  if (!Number.isFinite(paidDown) || paidDown < minimumDown || paidDown >= property.price) return { ok: false, message: 'پیش‌پرداخت باید حداقل ۳۰٪ قیمت ملک و کمتر از کل قیمت باشد.' };
+  if (state.money + state.bankBalance < paidDown) return { ok: false, message: 'موجودی نقدی و بانکی برای پیش‌پرداخت کافی نیست.' };
+  const principal = property.price - paidDown;
+  const bankTopUp = Math.max(0, property.price - (state.money + principal));
+  if (bankTopUp > state.bankBalance) return { ok: false, message: 'موجودی برای تکمیل پیش‌پرداخت کافی نیست.' };
+  if (bankTopUp > 0) { state.bankBalance -= bankTopUp; state.money += bankTopUp; }
+  state.money += principal;
+  const purchase = purchaseProperty(state, propertyId);
+  if (!purchase.ok) { state.money -= principal; state.bankBalance += bankTopUp; return purchase; }
+  const monthlyInterestRate = 0.015;
+  const termMonths = 12;
+  const monthlyPayment = mortgagePaymentFor(principal, monthlyInterestRate, termMonths);
+  state.mortgageLoan = {
+    propertyId,
+    principal,
+    remainingPrincipal: principal,
+    monthlyPayment,
+    monthlyInterestRate,
+    remainingPayments: termMonths,
+    nextDueDay: state.cityDay + 30,
+    totalInterestPaid: 0,
+    status: 'active'
+  };
+  return {
+    ok: true,
+    property: purchase.property,
+    loan: state.mortgageLoan,
+    downPayment: paidDown,
+    message: purchase.message + ' خرید با وام انجام شد؛ پیش‌پرداخت ' + paidDown.toLocaleString('fa-IR') + ' تومان و مبلغ وام ' + principal.toLocaleString('fa-IR') + ' تومان است. قسط ماهانه ' + monthlyPayment.toLocaleString('fa-IR') + ' تومان.'
+  };
+}
+
+export function payMortgageInstallment(state) {
+  Object.assign(state, createLifeState(state));
+  const loan = state.mortgageLoan;
+  if (!loan) return { ok: false, message: 'وام مسکن فعالی برای پرداخت وجود ندارد.' };
+  if (state.cityDay < loan.nextDueDay) return { ok: false, message: 'هنوز موعد قسط نرسیده است؛ موعد پرداخت روز ' + loan.nextDueDay.toLocaleString('fa-IR') + ' است.' };
+  const interest = Math.round(loan.remainingPrincipal * loan.monthlyInterestRate);
+  const due = Math.min(loan.monthlyPayment, loan.remainingPrincipal + interest);
+  if (state.money + state.bankBalance < due) return { ok: false, message: 'موجودی نقدی و بانکی برای پرداخت کامل قسط کافی نیست؛ مبلغ قسط ' + due.toLocaleString('fa-IR') + ' تومان است.' };
+  const fromBank = Math.min(state.bankBalance, due);
+  state.bankBalance -= fromBank;
+  state.money -= due - fromBank;
+  const principalPaid = Math.min(loan.remainingPrincipal, Math.max(0, due - interest));
+  loan.remainingPrincipal = Math.max(0, loan.remainingPrincipal - principalPaid);
+  loan.totalInterestPaid += interest;
+  loan.remainingPayments = Math.max(0, loan.remainingPayments - 1);
+  loan.nextDueDay += 30;
+  if (loan.remainingPrincipal === 0 || loan.remainingPayments === 0) {
+    loan.remainingPrincipal = 0;
+    state.mortgageLoan = null;
+    return { ok: true, paid: due, principalPaid, interestPaid: interest, closed: true, message: 'آخرین قسط پرداخت شد؛ وام مسکن به‌طور کامل تسویه شد.' };
+  }
+  loan.status = state.cityDay >= loan.nextDueDay ? 'overdue' : 'active';
+  return { ok: true, paid: due, principalPaid, interestPaid: interest, remainingPrincipal: loan.remainingPrincipal, message: 'قسط پرداخت شد؛ ماندهٔ اصل وام ' + loan.remainingPrincipal.toLocaleString('fa-IR') + ' تومان است.' };
 }
 
 export function interactWithNpc(state, npcId, now = Date.now()) {
