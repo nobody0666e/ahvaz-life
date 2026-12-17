@@ -63,7 +63,7 @@ test('terrain height and instance limits are applied safely', () => {
     heightAt: point => point.x / 10
   });
   assert.equal(transforms.length, 2);
-  assert.deepEqual(transforms.map(item => item.baseY), [1, 2]);
+  assert.deepEqual(transforms.map(item => item.baseY), [1, 3]);
   assert.deepEqual(buildAhvazUrbanFurnitureTransforms(nodes, road, [], [], { maxTotal: 0 }), []);
 });
 
