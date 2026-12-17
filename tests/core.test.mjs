@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createSaveSystem } from '../src/core/save-system.js';
-import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, investInBusiness, getInvestmentSummary, payHomeUtilities } from '../src/systems/life-simulation.js';
+import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent } from '../src/systems/life-simulation.js';
 import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-settings.js';
 import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
 import { WORLD_SCALE, HUMAN_METRICS, getHumanEyeHeight, getHumanCollisionRadius, getAdultHumanHeight, getNpcWalkingSpeed } from '../src/core/human-scale.js';
@@ -660,4 +660,36 @@ test('home utility bills cannot be paid without a home or sufficient cash', () =
   const owner = createLifeState({ money: 0, home: true, homeUtilityDebt: 35000 });
   assert.equal(payHomeUtilities(owner).ok, false);
   assert.equal(owner.homeUtilityDebt, 35000);
+});
+
+test('rental home contracts accrue rent, expire after 30 days and allow rent payments', () => {
+  const state = createLifeState({ money: 1000000, hour: 0, minute: 0, cityDay: 1 });
+  const contract = rentHome(state);
+  assert.equal(contract.ok, true);
+  assert.equal(state.money, 640000);
+  assert.equal(state.rentalHome.daysRemaining, 30);
+  assert.equal(rentHome(state).ok, false);
+  advanceCityMinutes(state, 5 * 1440, () => 1);
+  assert.equal(state.rentalHome.rentDebt, 900000);
+  assert.equal(state.rentalHome.daysRemaining, 25);
+  assert.equal(payHomeRent(state, 300000).ok, true);
+  assert.equal(state.rentalHome.rentDebt, 600000);
+  advanceCityMinutes(state, 25 * 1440, () => 1);
+  assert.equal(state.rentalHome.active, false);
+  assert.equal(state.rentalHome.daysRemaining, 0);
+  assert.equal(restAtHome(state).ok, false);
+});
+
+test('rental contract requires a deposit and expires without deleting unpaid rent', () => {
+  const poor = createLifeState({ money: 100000 });
+  assert.equal(rentHome(poor).ok, false);
+  const state = createLifeState({ money: 1000000, hour: 0, minute: 0 });
+  rentHome(state);
+  advanceCityMinutes(state, 30 * 1440, () => 1);
+  assert.equal(state.rentalHome.rentDebt, 5400000);
+  assert.equal(state.rentalHome.active, false);
+  assert.equal(payHomeRent(state).ok, false);
+  state.money = 6000000;
+  assert.equal(payHomeRent(state).ok, true);
+  assert.equal(state.rentalHome.rentDebt, 0);
 });
