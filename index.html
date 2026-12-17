@@ -455,7 +455,7 @@ if(typeof a==='string'&&a.startsWith('courtReview:')){const result=requestCourtR
 if(typeof a==='string'&&a.startsWith('courtDismiss:')){const result=resolveCourtCase(state,a.slice(13),'dismissed');say(result.message);update();return}
 if(typeof a==='string'&&a.startsWith('courtUphold:')){const result=resolveCourtCase(state,a.slice(12),'upheld');say(result.message);update();return}
 if(typeof a==='string'&&a.startsWith('buyProperty:')){const result=purchaseProperty(state,a.slice(12));say(result.message);update();return}
-if(typeof a==='string'&&a.startsWith('repairProperty:')){const result=repairProperty(state,a.slice(14));say(result.message);update();return}
+if(typeof a==='string'&&a.startsWith('repairProperty:')){const result=repairProperty(state,a.slice(15));say(result.message);update();return}
 if(typeof a==='string'&&a.startsWith('renewProperty:')){const result=renewPropertyLease(state,a.slice(14));say(result.message);update();return}
 if(typeof a==='string'&&a.startsWith('reletProperty:')){const result=reletProperty(state,a.slice(13));say(result.message);update();return}
 if(typeof a==='string'&&a.startsWith('sellProperty:')){const result=sellProperty(state,a.slice(13));say(result.message);update();return}
