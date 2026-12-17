@@ -205,7 +205,11 @@ export function buildFacadeBalconyTransforms(buildings, options = {}) {
 // Outdoor AC units are inferred facade details, not surveyed equipment locations.
 export function buildFacadeACTransforms(buildings, options = {}) {
   const maxTotal = Number.isInteger(options.maxTotal) ? Math.max(0, options.maxTotal) : 1400;
-  const windows = buildFacadeWindowTransforms(buildings, {
+  const facadeBuildings = (Array.isArray(buildings) ? buildings : []).filter(building => {
+    const kind = String(building?.tags?.building || '').toLowerCase();
+    return ['apartments', 'residential', 'house', 'dormitory', 'terrace', 'commercial', 'retail', 'office'].includes(kind);
+  });
+  const windows = buildFacadeWindowTransforms(facadeBuildings, {
     spacing: Number.isFinite(options.spacing) ? Math.max(3.8, options.spacing) : 5.2,
     maxPerBuilding: 48,
     maxTotal: maxTotal * 3
