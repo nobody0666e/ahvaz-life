@@ -531,7 +531,7 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
         const distance = agent.destination
           ? Math.hypot(vehicle.position.x-agent.destination.x, vehicle.position.z-agent.destination.z)
           : Infinity;
-        if (distance < 2.1 && !agent.reached) {
+        if (distance < 2.1 && !agent.reached && !agent.busQueue) {
           agent.reached = true;
           vehicle.steering.clear();
           vehicle.steering.add(new YUKA.WanderBehavior(0.45, 1.5, 0.5));
