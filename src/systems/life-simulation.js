@@ -271,7 +271,7 @@ export function getRentalHomeSummary(state) {
   Object.assign(state, createLifeState(state));
   const lease = state.rentalHome;
   const warnings = [];
-  if (lease.active && lease.daysRemaining <= 5) warnings.push('اخطار صاحب‌خانه: فقط ' + lease.daysRemaining + ' روز تا پایان قرارداد باقی مانده است.');
+  if (lease.active && lease.daysRemaining <= 7) warnings.push('اخطار صاحب‌خانه: فقط ' + lease.daysRemaining + ' روز تا پایان قرارداد باقی مانده است.');
   if (lease.rentDebt > 0) warnings.push('اجارهٔ معوق: ' + lease.rentDebt.toLocaleString('fa-IR') + ' تومان.');
   if (state.homeUtilityDebt > 0) warnings.push('قبض خدمات پرداخت‌نشده: ' + state.homeUtilityDebt.toLocaleString('fa-IR') + ' تومان.');
   if (!lease.active && lease.depositHeld) warnings.push('قرارداد پایان یافته؛ پس از تسویه بدهی‌ها خانه را تحویل بده و ودیعه را پس بگیر.');
