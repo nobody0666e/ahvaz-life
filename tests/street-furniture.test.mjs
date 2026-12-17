@@ -20,3 +20,13 @@ test('street light generation is deterministic and bounded',()=>{
  assert.deepEqual(first,buildAhvazStreetLightTransforms(segments,{maxTotal:7}));
  assert.equal(first.length,7);
 });
+
+
+test('street lights sit on the sidewalk center beyond the curb',()=>{
+ const lights=buildAhvazStreetLightTransforms([
+  {way:{highway:'primary',width:14},a:{x:0,z:0},b:{x:120,z:0}}
+ ],{spacing:38,sidewalkWidth:1.7,curbWidth:.18});
+ const expectedOffset=14/2+.18+1.7/2;
+ assert.ok(lights.length>=4);
+ assert.ok(Math.abs(Math.abs(lights[0].z)-expectedOffset)<1e-9);
+});
