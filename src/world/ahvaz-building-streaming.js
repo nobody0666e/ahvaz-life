@@ -1,6 +1,7 @@
 import {AHVAZ_BUILDING_CONFIG,getAhvazBuildingChunkKey} from './ahvaz-building-data.js';
 import { buildFacadeWindowTransforms, buildFacadeDoorTransforms, buildRoofParapetTransforms, buildFacadeBalconyTransforms, buildFacadeACTransforms, buildCommercialFrontTransforms } from './building-facades.js';
 import { sampleTerrainHeight } from './terrain-heightfield.js';
+import { buildRooftopWaterTankTransforms } from './rooftop-equipment.js';
 
 function makeBuildingMesh(THREE,building,material,heightGrid){
   const points=building.points||[];if(points.length<4)return null;
@@ -101,6 +102,25 @@ function makeFacadeDetails(THREE,transforms,material,name,heightGrid=null){
   mesh.castShadow=false;mesh.receiveShadow=false;
   return mesh;
 }
+function makeRooftopWaterTanks(THREE,buildings,bodyMaterial,capMaterial,heightGrid){
+  const transforms=buildRooftopWaterTankTransforms(buildings,{maxTotal:700,selectionRate:.62});
+  if(!transforms.length||!THREE.InstancedMesh)return null;
+  const group=new THREE.Group();group.name='AHVAZ_OSM_ROOFTOP_WATER_TANKS';
+  const bodies=new THREE.InstancedMesh(new THREE.CylinderGeometry(.62,.68,1.55,12),bodyMaterial,transforms.length);
+  const caps=new THREE.InstancedMesh(new THREE.CylinderGeometry(.55,.62,.16,12),capMaterial,transforms.length);
+  const dummy=new THREE.Object3D();
+  transforms.forEach((item,index)=>{
+    const ground=heightGrid?(sampleTerrainHeight(heightGrid,item.x,item.z)??0):0;
+    dummy.position.set(item.x,ground+item.y,item.z);dummy.rotation.set(0,item.yaw,0);dummy.scale.set(1,1,1);dummy.updateMatrix();bodies.setMatrixAt(index,dummy.matrix);
+    dummy.position.y+=.82;dummy.scale.set(1,1,1);dummy.updateMatrix();caps.setMatrixAt(index,dummy.matrix);
+  });
+  bodies.instanceMatrix.needsUpdate=true;caps.instanceMatrix.needsUpdate=true;
+  bodies.userData={instanceCount:transforms.length,estimated:true};
+  caps.userData={instanceCount:transforms.length,estimated:true};
+  group.add(bodies,caps);group.userData={instanceCount:transforms.length,estimated:true};
+  return group;
+}
+
 function makeFacadeBalconies(THREE,buildings,baseMaterial,railMaterial,heightGrid){
   const transforms=buildFacadeBalconyTransforms(buildings,{maxTotal:900});
   if(!transforms.length||!THREE.InstancedMesh)return null;
@@ -142,6 +162,8 @@ export async function createAhvazBuildingStreaming({THREE,scene,heightGrid=null,
   const acMaterial=new THREE.MeshStandardMaterial({color:0xd9d5ca,roughness:.78,metalness:.04});
   const storefrontMaterial=new THREE.MeshStandardMaterial({color:0x426b78,roughness:.24,metalness:.16,emissive:0x10232a,emissiveIntensity:.08});
   const awningMaterial=new THREE.MeshStandardMaterial({color:0xb76f45,roughness:.82,metalness:0});
+  const tankMaterial=new THREE.MeshStandardMaterial({color:0xd9dedb,roughness:.76,metalness:.02});
+  const tankCapMaterial=new THREE.MeshStandardMaterial({color:0xbfc8c5,roughness:.7,metalness:.03});
   const cache=new Map();let centerKey=null;
   const stats=Object.freeze({...data.stats,worldSizeMeters:half*2,chunkSizeMeters:size});
   let activeFootprints=[];
@@ -166,6 +188,7 @@ export async function createAhvazBuildingStreaming({THREE,scene,heightGrid=null,
         const doors=makeFacadeDoors(THREE,chunk.buildings||[],doorMaterial,heightGrid);if(doors)group.add(doors);
         const parapets=makeRoofParapets(THREE,chunk.buildings||[],roofMaterial,heightGrid);if(parapets)group.add(parapets);
         const balconies=makeFacadeBalconies(THREE,chunk.buildings||[],balconyMaterial,balconyRailMaterial,heightGrid);if(balconies)group.add(balconies);
+        const rooftopTanks=makeRooftopWaterTanks(THREE,chunk.buildings||[],tankMaterial,tankCapMaterial,heightGrid);if(rooftopTanks)group.add(rooftopTanks);
         const acTransforms=buildFacadeACTransforms(chunk.buildings||[],{maxTotal:1400});
         const acUnits=makeFacadeDetails(THREE,acTransforms,acMaterial,'AHVAZ_OSM_FACADE_AC_UNITS',heightGrid);if(acUnits)group.add(acUnits);
         const commercialFronts=buildCommercialFrontTransforms(chunk.buildings||[],{maxTotal:500});
@@ -176,6 +199,7 @@ export async function createAhvazBuildingStreaming({THREE,scene,heightGrid=null,
         group.userData.facadeDoorInstances=doors?.count||doors?.userData?.instanceCount||0;
         group.userData.roofParapetInstances=parapets?.count||parapets?.userData?.instanceCount||0;
         group.userData.balconyInstances=balconies?.children?.[0]?.count||balconies?.children?.[0]?.userData?.instanceCount||0;
+        group.userData.rooftopWaterTankInstances=rooftopTanks?.userData?.instanceCount||0;
         group.userData.acUnitInstances=acUnits?.count||acUnits?.userData?.instanceCount||0;
         group.userData.commercialFrontInstances=shopWindows?.count||shopWindows?.userData?.instanceCount||0;
         group.userData.awningInstances=awnings?.count||awnings?.userData?.instanceCount||0;
@@ -190,11 +214,11 @@ export async function createAhvazBuildingStreaming({THREE,scene,heightGrid=null,
       if(Math.abs(x0-cx)>cacheRadiusChunks||Math.abs(z0-cz)>cacheRadiusChunks){group.traverse(o=>{if(o.geometry)o.geometry.dispose();});group.parent?.remove(group);cache.delete(key);}
     }
     activeFootprints=nextFootprints;
-    onProgress({status:'ready',centerChunk:next,visibleChunks:wanted.size,cachedChunks:cache.size,collisionFootprints:activeFootprints.length,facadeWindowInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.facadeWindowInstances||0),0),facadeDoorInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.facadeDoorInstances||0),0),roofParapetInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.roofParapetInstances||0),0),balconyInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.balconyInstances||0),0),acUnitInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.acUnitInstances||0),0),commercialFrontInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.commercialFrontInstances||0),0),awningInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.awningInstances||0),0),buildingMeshes:[...cache.values()].reduce((sum,group)=>sum+(group.userData.buildingMeshes||0),0)});
+    onProgress({status:'ready',centerChunk:next,visibleChunks:wanted.size,cachedChunks:cache.size,collisionFootprints:activeFootprints.length,facadeWindowInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.facadeWindowInstances||0),0),facadeDoorInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.facadeDoorInstances||0),0),roofParapetInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.roofParapetInstances||0),0),balconyInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.balconyInstances||0),0),rooftopWaterTankInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.rooftopWaterTankInstances||0),0),acUnitInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.acUnitInstances||0),0),commercialFrontInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.commercialFrontInstances||0),0),awningInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.awningInstances||0),0),buildingMeshes:[...cache.values()].reduce((sum,group)=>sum+(group.userData.buildingMeshes||0),0)});
     return true;
   }
   function setExteriorVisible(visible){for(const group of cache.values())group.visible=Boolean(visible);}
-  function destroy(){for(const group of cache.values()){group.traverse(o=>{if(o.geometry)o.geometry.dispose();});group.parent?.remove(group);}cache.clear();material.dispose();windowMaterial.dispose();doorMaterial.dispose();roofMaterial.dispose();balconyMaterial.dispose();balconyRailMaterial.dispose();acMaterial.dispose();storefrontMaterial.dispose();awningMaterial.dispose();}
+  function destroy(){for(const group of cache.values()){group.traverse(o=>{if(o.geometry)o.geometry.dispose();});group.parent?.remove(group);}cache.clear();material.dispose();windowMaterial.dispose();doorMaterial.dispose();roofMaterial.dispose();balconyMaterial.dispose();balconyRailMaterial.dispose();acMaterial.dispose();storefrontMaterial.dispose();awningMaterial.dispose();tankMaterial.dispose();tankCapMaterial.dispose();}
   onProgress({status:'loaded',...stats});
   return {stats,update,destroy,setExteriorVisible,get centerChunk(){return centerKey;},get cachedChunkCount(){return cache.size;},get footprints(){return activeFootprints;}};
 }
