@@ -808,6 +808,7 @@ createCitizenAI(npcs,{savedState:state.citizenWorld||{}}).then(ai => {
  if(trafficAI?.busStops?.length){
   const assigned=citizenAI.setTransitStops(trafficAI.busStops);
   window.__AHVAZ_CITIZENS__.transitAssigned=assigned;
+  if(window.__AHVAZ_TRAFFIC__)window.__AHVAZ_TRAFFIC__.transitAssigned=assigned;
  }
  window.__AHVAZ_CITIZENS__.engine = 'ANIMA 0.70.0 + Yuka 0.7.8';
  window.__AHVAZ_CITIZENS__.ai = ai.engine;
