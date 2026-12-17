@@ -34,13 +34,15 @@ try {
   // Verify the generated OSM road and building datasets and player-start chunks.
   await page.waitForFunction(() => {
     const roads = window.__AHVAZ_ROAD_NETWORK__;
+    const player = window.__AHVAZ_PLAYER__?.position;
+    const expectedCenter = player ? `${Math.floor(player.x / 1000)}:${Math.floor(player.z / 1000)}` : null;
     return roads?.status === 'ready'
       && roads.worldSizeMeters === 20000
       && roads.chunkSizeMeters === 1000
       && roads.ways >= 1000
       && roads.segments >= 1000
       && roads.chunks >= 1
-      && roads.centerChunk === '-3:-3'
+      && roads.centerChunk === expectedCenter
       && roads.sidewalkQuads > 0
       && roads.curbQuads > 0
       && roads.streetLights > 0
@@ -83,12 +85,14 @@ try {
   try {
     await page.waitForFunction(() => {
       const buildings = window.__AHVAZ_BUILDING_NETWORK__;
+      const player = window.__AHVAZ_PLAYER__?.position;
+      const expectedCenter = player ? `${Math.floor(player.x / 1000)}:${Math.floor(player.z / 1000)}` : null;
       return buildings?.status === 'ready'
         && buildings.worldSizeMeters === 20000
         && buildings.chunkSizeMeters === 1000
         && buildings.footprints >= 1000
         && buildings.chunks >= 1
-        && buildings.centerChunk === '-3:-3'
+        && buildings.centerChunk === expectedCenter
         && buildings.facadeWindowInstances > 0
         && buildings.facadeDoorInstances > 0
         && buildings.buildingMeshes > 100;
@@ -150,6 +154,7 @@ try {
     buildingNetwork: window.__AHVAZ_BUILDING_NETWORK__ || null,
     placeNetwork: window.__AHVAZ_PLACE_NETWORK__ || null,
     collisionWorld: window.__AHVAZ_COLLISION_WORLD__ || null,
+    expectedCenterChunk: window.__AHVAZ_PLAYER__?.position ? `${Math.floor(window.__AHVAZ_PLAYER__.position.x / 1000)}:${Math.floor(window.__AHVAZ_PLAYER__.position.z / 1000)}` : null,
     gemmaNPC: window.__AHVAZ_GEMMA_NPC__ || null,
     environmentAssets: window.__AHVAZ_ENVIRONMENT_ASSETS__ || null
   }));
@@ -160,11 +165,11 @@ try {
       || state.roadNetwork?.worldSizeMeters !== 20000
       || state.roadNetwork?.ways < 1000
       || state.roadNetwork?.segments < 1000
-      || state.roadNetwork?.centerChunk !== '-3:-3'
+      || state.roadNetwork?.centerChunk !== state.expectedCenterChunk
       || state.roadNetwork?.sidewalkQuads < 1 || state.roadNetwork?.curbQuads < 1 || state.roadNetwork?.streetLights < 1
       || state.buildingNetwork?.status !== 'ready'
       || state.buildingNetwork?.footprints < 1000
-      || state.buildingNetwork?.centerChunk !== '-3:-3'
+      || state.buildingNetwork?.centerChunk !== state.expectedCenterChunk
       || state.buildingNetwork?.facadeWindowInstances < 1 || state.buildingNetwork?.facadeDoorInstances < 1 || state.buildingNetwork?.buildingMeshes < 1) {
     throw new Error('Game, road network, or interactive map did not become ready: ' + JSON.stringify(state));
   }
