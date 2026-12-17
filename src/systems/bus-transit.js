@@ -2,6 +2,24 @@
 import { findRoadRoute } from './citizen-ai.js';
 
 export const AHVAZ_BUS_FARE = 5000;
+export const AHVAZ_BUS_SPEED = 7.2;
+
+export function getAhvazBusArrivalEstimate({ vehicleDistances = [], stopDistance, totalRouteLength, speed = AHVAZ_BUS_SPEED, dwellSeconds = 0 } = {}) {
+  const length = Number(totalRouteLength);
+  const target = Number(stopDistance);
+  const velocity = Number(speed);
+  if (!(length > 0) || !Number.isFinite(target) || !(velocity > 0) || !Number.isFinite(velocity)) return null;
+  let best = Infinity;
+  for (const vehicle of vehicleDistances) {
+    const current = Number(vehicle?.distance);
+    const dwell = Math.max(0, Number(vehicle?.dwell) || 0);
+    if (!Number.isFinite(current)) continue;
+    const remaining = ((target - current) % length + length) % length;
+    const eta = (remaining + Math.max(0, Number(dwellSeconds) || 0) + dwell) / velocity;
+    best = Math.min(best, eta);
+  }
+  return Number.isFinite(best) ? Math.ceil(best) : null;
+}
 
 export function getAhvazBusServiceState(hour) {
   const normalized = ((Math.floor(Number(hour) || 0) % 24) + 24) % 24;
@@ -187,6 +205,11 @@ export function createAhvazBusTransit({ THREE, scene, stops = [], roadNetwork } 
       distance: nearest.distance,
       busArrived: Boolean(waitingVehicle),
       fare: AHVAZ_BUS_FARE,
+      nextBusEtaSeconds: waitingVehicle ? 0 : getAhvazBusArrivalEstimate({
+        vehicleDistances: vehicles.map(vehicle => ({ distance: vehicle.distance, dwell: vehicle.dwell })),
+        stopDistance: stopMarkers.find(marker => String(marker.stop.id) === String(nearest.stop.id))?.distance,
+        totalRouteLength: totalLength
+      }),
       message: waitingVehicle
         ? 'اتوبوس در ایستگاه حاضر است.'
         : 'اتوبوس بعدی هنوز به این ایستگاه نرسیده است.'
