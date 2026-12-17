@@ -1,0 +1,48 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createAhvazBusTrip, advanceAhvazBusTrip, sampleAhvazBusTrip } from '../src/systems/bus-transit.js';
+
+const route = { nodes: [{ id: 'a', x: 0, z: 0 }, { id: 'b', x: 100, z: 0 }, { id: 'c', x: 200, z: 0 }] };
+const from = { x: 0, z: 0 }, to = { x: 300, z: 0 };
+
+test('mapped intermediate stops are projected onto the route and add dwell time', () => {
+  const trip = createAhvazBusTrip(route, {
+    from, to, speed: 10, dwellSeconds: 5, stopRadius: 8,
+    stops: [
+      { id: 'mid-1', x: 150, z: 2, tags: { name: 'ایستگاه یک' } },
+      { id: 'mid-2', x: 250, z: -1, tags: { 'name:fa': 'ایستگاه دو' } },
+      { id: 'off-route', x: 170, z: 30, tags: { name: 'خارج مسیر' } }
+    ]
+  });
+  assert.deepEqual(trip.stops.map(stop => stop.id), ['mid-1', 'mid-2']);
+  assert.equal(trip.durationSeconds, 40);
+  advanceAhvazBusTrip(trip, 15);
+  const firstStop = sampleAhvazBusTrip(trip);
+  assert.equal(firstStop.stopped, true);
+  assert.equal(firstStop.stop.name, 'ایستگاه یک');
+  assert.equal(firstStop.x, 150);
+  advanceAhvazBusTrip(trip, 5);
+  assert.equal(sampleAhvazBusTrip(trip).stopped, false);
+  assert.equal(sampleAhvazBusTrip(trip).x, 150);
+});
+
+test('bus trip completes only after all intermediate stop dwell periods', () => {
+  const trip = createAhvazBusTrip(route, {
+    from, to, speed: 10, dwellSeconds: 5,
+    stops: [{ id: 'mid', x: 150, z: 0, tags: {} }]
+  });
+  assert.equal(trip.durationSeconds, 35);
+  assert.equal(advanceAhvazBusTrip(trip, 30), false);
+  assert.equal(advanceAhvazBusTrip(trip, 5), true);
+  assert.equal(sampleAhvazBusTrip(trip).progress, 1);
+});
+
+test('invalid routes and distant stops are ignored safely', () => {
+  assert.equal(createAhvazBusTrip({ nodes: [] }, { from, to }), null);
+  const trip = createAhvazBusTrip(route, {
+    from, to, speed: 10,
+    stops: [{ id: 'far', x: 150, z: 90, tags: {} }]
+  });
+  assert.equal(trip.stops.length, 0);
+  assert.equal(trip.durationSeconds, 30);
+});
