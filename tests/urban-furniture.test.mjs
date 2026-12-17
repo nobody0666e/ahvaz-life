@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { buildAhvazUrbanFurnitureTransforms } from '../src/world/urban-furniture.js';
+import { buildAhvazUrbanFurnitureTransforms, findNearestAhvazBench } from '../src/world/urban-furniture.js';
 import { buildOverpassQuery } from '../src/world/ahvaz-osm-world.js';
 
 const road = [{ a: { x: 0, z: 0 }, b: { x: 100, z: 0 } }];
@@ -83,4 +83,15 @@ test('OSM query and world loader connect the mapped furniture renderer', () => {
   assert.ok(source.includes('addUrbanFurniture'));
   assert.ok(source.includes('urbanFurniture'));
   assert.ok(source.includes('recyclingBins'));
+});
+
+test('nearest bench lookup is distance-limited and ignores non-benches', () => {
+  const records = [
+    { id: 'bin', kind: 'waste-basket', x: 1, z: 0 },
+    { id: 'far', kind: 'bench', x: 5, z: 0 },
+    { id: 'near', kind: 'bench', x: 1.2, z: 0 }
+  ];
+  assert.equal(findNearestAhvazBench({ x: 0, z: 0 }, records, 2).id, 'near');
+  assert.equal(findNearestAhvazBench({ x: 0, z: 0 }, records, 1), null);
+  assert.equal(findNearestAhvazBench({ x: NaN, z: 0 }, records), null);
 });
