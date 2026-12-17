@@ -38,7 +38,7 @@ test('bus trip completes only after all intermediate stop dwell periods', () => 
 });
 
 test('invalid routes and distant stops are ignored safely', () => {
-  assert.equal(createAhvazBusTrip({ nodes: [] }, { from, to }), null);
+  assert.equal(createAhvazBusTrip({ nodes: [{ x: 0, z: 0 }] }), null);
   const trip = createAhvazBusTrip(route, {
     from, to, speed: 10,
     stops: [{ id: 'far', x: 150, z: 90, tags: {} }]
