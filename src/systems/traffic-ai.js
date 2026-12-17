@@ -13,7 +13,17 @@ function loadYuka() {
   return yukaPromise;
 }
 
-export async function createTrafficSimulation(cars, roadNetwork) {
+export function getAhvazTrafficSignalPhase(signal, elapsedSeconds) {
+ const cycle=((elapsedSeconds+(signal?.phaseOffset||0))%30+30)%30;
+ return cycle<15?'green':cycle<18?'amber':'red';
+}
+function getSignalApproach(vehicle,signals,elapsedSeconds) {
+ let nearest=null;const vx=vehicle.velocity.x,vz=vehicle.velocity.z,len=Math.hypot(vx,vz);
+ const fx=len>.08?vx/len:vehicle.forward.x,fz=len>.08?vz/len:vehicle.forward.z;
+ for(const signal of signals||[]){const dx=signal.x-vehicle.position.x,dz=signal.z-vehicle.position.z,distance=Math.hypot(dx,dz);if(distance<.5||distance>17)continue;const along=(dx*fx+dz*fz)/distance,lateral=Math.abs(dx*fz-dz*fx);if(along<.58||lateral>4.5)continue;if(!nearest||distance<nearest.distance)nearest={distance,phase:getAhvazTrafficSignalPhase(signal,elapsedSeconds)};}
+ return nearest;
+}
+export async function createTrafficSimulation(cars, roadNetwork, trafficSignals = []) {
   const YUKA = await loadYuka();
   const manager = new YUKA.EntityManager();
   const agents = (cars || []).map((car,index) => {
@@ -54,12 +64,22 @@ export async function createTrafficSimulation(cars, roadNetwork) {
     if (!plan(agent)) agent.vehicle.active = false;
   });
 
+  let elapsedSeconds=0;
   return {
     engine: 'Yuka 0.7.8',
     navigation: 'OSM road graph',
     count: agents.length,
+    trafficSignals: trafficSignals.length,
     update(delta) {
-      manager.update(Math.min(delta,0.05));
+      const step=Math.min(delta,0.05);elapsedSeconds+=step;
+      for(const signal of trafficSignals){const phase=getAhvazTrafficSignalPhase(signal,elapsedSeconds);if(signal.lights)signal.lights.forEach((light,index)=>{light.material.emissiveIntensity=index===(phase==='red'?0:phase==='amber'?1:2)?1.8:.08;});}
+      for(let index=0;index<agents.length;index++){
+        const vehicle=agents[index].vehicle;if(!vehicle.active)continue;
+        const approach=getSignalApproach(vehicle,trafficSignals,elapsedSeconds),baseSpeed=3.2+(index%4)*.65;
+        if(approach&&(approach.phase==='red'||approach.phase==='amber')){vehicle.maxSpeed=baseSpeed*Math.max(0,Math.min(1,(approach.distance-3.1)/10));if(approach.distance<3.1)vehicle.velocity.set(0,0,0);}
+        else vehicle.maxSpeed=baseSpeed;
+      }
+      manager.update(step);
       for (const agent of agents) {
         const {car,vehicle}=agent;
         if (!vehicle.active) continue;
