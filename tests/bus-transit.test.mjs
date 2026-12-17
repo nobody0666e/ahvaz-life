@@ -71,7 +71,7 @@ test('autonomous buses keep passenger groups isolated by vehicle id', () => {
   assert.ok(ai.includes('transitBusId === id'));
   assert.ok(ai.includes('transitBusPositions.get(agent.transitBusId)'));
   assert.ok(html.includes("const busId='city-'+bus.lineIndex"));
-  assert.ok(html.includes('boardAtBusStop(sample.stop,{capacity:8,radius:18,busId})'));
+  assert.ok(html.includes('boardAtBusStop(sample.stop,{capacity:bus.capacity,radius:18,busId})'));
   assert.ok(html.includes('disembarkAtBusStop(previousTo,busId)'));
 });
 
@@ -191,6 +191,6 @@ test('citizen AI exposes isolated per-bus passenger counts for live capacity dis
   assert.ok(ai.includes('getTransitBusPassengerCount,'));
   assert.ok(html.includes('capacity:8,routeSign:createAutonomousBusRouteSign'));
   assert.ok(html.includes('getTransitBusPassengerCount(\'city-\'+item.bus.lineIndex)'));
-  assert.ok(html.includes('مسافر '+ ' + passengers + ' + ' از '));
+  assert.ok(html.includes("occupancy.textContent='مسافر '+passengers+' از '+item.bus.capacity"));
   assert.ok(html.includes('capacity:bus.capacity'));
 });
