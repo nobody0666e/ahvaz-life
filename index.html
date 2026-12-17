@@ -837,10 +837,14 @@ function updateAutonomousCityBuses(dt){
   if(sample){
    bus.visual.position.set(sample.x,0,sample.z);bus.visual.rotation.y=sample.yaw;
    citizenAI?.setTransitBusPosition(sample,busId);
-   if(sample.stopped&&sample.stop?.id!==bus.trip.announcedStopId){
-    bus.trip.announcedStopId=sample.stop.id;
+   if(sample.stopped){
+    citizenAI?.queueAtBusStop(sample.stop,{radius:18,busId});
     const boarded=citizenAI?.boardAtBusStop(sample.stop,{capacity:8,radius:18,busId})||0;
-    bus.trip.lastStopBoarded=boarded;
+    bus.trip.lastStopBoarded=(bus.trip.lastStopBoarded||0)+boarded;
+    if(sample.stop?.id!==bus.trip.announcedStopId){
+     bus.trip.announcedStopId=sample.stop.id;
+     bus.trip.lastStopBoarded=boarded;
+    }
    }
   }
   if(done){
