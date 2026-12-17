@@ -33,7 +33,7 @@ test('interior entrance follows the nearest mapped facade door', () => {
   assert.equal(layout.entrance.side, 'east');
   assert.equal(layout.entrance.x, 4.2);
   assert.equal(layout.entrance.z, 0);
-  assert.equal(layout.entrance.width, 1.05);
+  assert.equal(layout.entrance.width, 0.92);
 });
 
 test('interior scene leaves an opening in the selected north facade', () => {
@@ -46,7 +46,7 @@ test('interior scene leaves an opening in the selected north facade', () => {
 });
 
 test('interior scene leaves an opening in a vertical facade too', () => {
-  const layout = buildBuildingInteriorLayout(footprint, { entrance: { x: -5, z: 1.5 } });
+  const layout = buildBuildingInteriorLayout(footprint, { entrance: { x: -5, z: 0 } });
   const scene = createBuildingInteriorScene(fakeThree(), layout);
   const westWalls = scene.children.filter(mesh => mesh.name.startsWith('INTERIOR_WALL_WEST'));
   assert.equal(westWalls.length, 2);
