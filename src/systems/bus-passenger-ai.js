@@ -73,3 +73,16 @@ export function getWaitingPassengersAtStop(citizens, stopId) {
     citizen.onBus !== true
   );
 }
+
+
+export function interpolatePassengerPosition(from, to, progress) {
+  if (![from?.x, from?.z, to?.x, to?.z].every(Number.isFinite)) return null;
+  const t = Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : 0;
+  // Smoothstep avoids abrupt starts and stops when a pedestrian enters or exits.
+  const eased = t * t * (3 - 2 * t);
+  return {
+    x: from.x + (to.x - from.x) * eased,
+    y: (Number.isFinite(from.y) ? from.y : 0) + ((Number.isFinite(to.y) ? to.y : 0) - (Number.isFinite(from.y) ? from.y : 0)) * eased,
+    z: from.z + (to.z - from.z) * eased
+  };
+}
