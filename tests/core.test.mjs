@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createSaveSystem } from '../src/core/save-system.js';
-import { estimateTaxiTrip } from '../src/systems/taxi-service.js';
+import { estimateTaxiTrip, createTaxiRoadTrip, advanceTaxiRoadTrip } from '../src/systems/taxi-service.js';
 import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, sellProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from '../src/systems/life-simulation.js';
 import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-settings.js';
 import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
@@ -851,4 +851,43 @@ test('the in-game Snapp phone app offers mapped destinations and completes paid 
   assert.ok(html.includes("a.startsWith('taxiTo:')"));
   assert.ok(html.includes("target==='snapp'?'taxi':target"));
   assert.ok(html.includes('state.money-=estimate.fare'));
+});
+
+
+test('taxi road trips follow the mapped road graph and calculate fares from route distance', () => {
+  const network={nodes:[
+    {id:'a',x:0,z:0,edges:[{id:'b',cost:100}]},
+    {id:'b',x:100,z:0,edges:[{id:'a',cost:100},{id:'c',cost:100}]},
+    {id:'c',x:200,z:0,edges:[{id:'b',cost:100}]}
+  ]};
+  const trip=createTaxiRoadTrip(network,{x:0,z:0},{x:200,z:0});
+  assert.equal(trip.ok,true);
+  assert.equal(trip.distanceMeters,200);
+  assert.equal(trip.fare,15000);
+  assert.equal(trip.route.length,3);
+  const step=advanceTaxiRoadTrip(trip,1);
+  assert.equal(step.done,false);
+  assert.equal(step.position.x,10);
+  const arrival=advanceTaxiRoadTrip(trip,30);
+  assert.equal(arrival.done,true);
+  assert.equal(arrival.progress,1);
+  assert.equal(arrival.position.x,200);
+});
+
+test('taxi road trips reject unavailable and disconnected street networks', () => {
+  assert.equal(createTaxiRoadTrip(null,{x:0,z:0},{x:20,z:0}).reason,'road-network-unavailable');
+  const disconnected={nodes:[
+    {id:'a',x:0,z:0,edges:[]},
+    {id:'b',x:100,z:0,edges:[]}
+  ]};
+  assert.equal(createTaxiRoadTrip(disconnected,{x:0,z:0},{x:100,z:0}).reason,'no-road-route');
+});
+
+test('the Snapp app drives a visible taxi along the street route before completing the ride', () => {
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  assert.ok(html.includes('createTaxiRoadTrip(citizenRoadNetwork'));
+  assert.ok(html.includes('advanceTaxiRoadTrip(ride.trip,deltaSeconds)'));
+  assert.ok(html.includes('ride.vehicle.rotation.y=step.heading'));
+  assert.ok(html.includes("window.__AHVAZ_TAXI_RIDE__={status:'completed'"));
+  assert.ok(html.includes('if(activeTaxiRide)updateTaxiRide(dt)'));
 });
