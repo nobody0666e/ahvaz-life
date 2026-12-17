@@ -883,6 +883,7 @@ ahvazTerrainPromise.then(heightGrid=>createAhvazRoadStreaming({THREE:T,scene,mat
 }})).then(stream=>{
   ahvazRoadStream=stream;
   ahvazRoadStream.update(player.position.x,player.position.z);
+  ahvazRoadStream.setBusStops(mappedBusStopRecords);
   if(trafficAI)trafficAI.setPedestrianCrossings(ahvazRoadStream.pedestrianCrossings);
   proceduralRoads.forEach(mesh=>mesh.visible=false);
   hideOverlappingLocalRoads();
