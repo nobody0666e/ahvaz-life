@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFacadeWindowTransforms, buildFacadeDoorTransforms, buildRoofParapetTransforms, buildFacadeWindowFrameTransforms, buildShopAwningTransforms } from '../src/world/building-facades.js';
+import { buildFacadeWindowTransforms, buildFacadeDoorTransforms, buildRoofParapetTransforms, buildFacadeWindowFrameTransforms, buildShopAwningTransforms, buildShopStorefrontTransforms, buildShopSignTransforms, getFacadeMaterialTint } from '../src/world/building-facades.js';
 import { buildBuildingInteriorLayout, getInteriorEntranceWallSegments, createBuildingInteriorScene } from '../src/world/building-interiors.js';
 
 const house = { id: 'h1', height: 6.4, points: [[0,0],[12,0],[12,9],[0,9]] };
@@ -200,4 +200,56 @@ test('commercial awning generation respects limits and ignores malformed shops',
   assert.deepEqual(buildShopAwningTransforms([
     { height: 5, tags: { shop: 'yes' }, points: [[0,0],[1,0],[1,1]] }
   ]), []);
+});
+
+
+test('commercial awnings require a mapped shop or food venue, not a generic office', () => {
+  const office = { ...house, id: 'office', tags: { building: 'commercial' } };
+  const shop = { ...house, id: 'shop', tags: { building: 'yes', shop: 'supermarket' } };
+  const restaurant = { ...house, id: 'restaurant', tags: { building: 'yes', amenity: 'restaurant' } };
+  const awnings = buildShopAwningTransforms([office, shop, restaurant]);
+  assert.deepEqual(awnings.map(item => item.id), ['shop', 'restaurant']);
+});
+
+test('storefront glazing is generated only for mapped shops and food venues', () => {
+  const shop = { ...house, id: 'shop-front', tags: { shop: 'greengrocer' } };
+  const restaurant = { ...house, id: 'restaurant-front', tags: { amenity: 'restaurant' } };
+  const office = { ...house, id: 'office-front', tags: { building: 'commercial' } };
+  const canopy = { ...house, id: 'fuel-canopy', tags: { amenity: 'fuel', building: 'roof' } };
+  const fronts = buildShopStorefrontTransforms([shop, restaurant, office, canopy]);
+  assert.deepEqual(fronts.map(item => item.id), ['shop-front', 'restaurant-front']);
+  assert.ok(fronts.every(item => item.width > 0 && item.height > 0 && item.depth > 0));
+  assert.ok(fronts.every(item => Number.isFinite(item.yaw)));
+});
+
+test('shop signs preserve mapped Persian names and skip unnamed commercial offices', () => {
+  const shop = { ...house, id: 'named-shop', tags: { shop: 'supermarket', name: 'پرهام مارکت' } };
+  const bank = { ...house, id: 'named-bank', tags: { amenity: 'bank', name: 'بانک ملی' } };
+  const office = { ...house, id: 'unnamed-office', tags: { building: 'commercial' } };
+  const fuelCanopy = { ...house, id: 'fuel-canopy', tags: { amenity: 'fuel', building: 'roof', name: 'جایگاه سوخت' } };
+  const signs = buildShopSignTransforms([shop, bank, office, fuelCanopy]);
+  assert.deepEqual(signs.map(item => item.label), ['پرهام مارکت', 'بانک ملی']);
+  assert.ok(signs.every(item => item.width > 0 && item.height > 0 && item.shopType));
+});
+
+test('storefront and sign transforms reject malformed footprints and respect total limits', () => {
+  const invalid = { height: 5, tags: { shop: 'yes' }, points: [[0,0],[1,0],[1,1]] };
+  const small = { height: 5, tags: { shop: 'yes' }, points: [[0,0],[2,0],[2,2],[0,2]] };
+  assert.deepEqual(buildShopStorefrontTransforms([invalid, small]), []);
+  assert.deepEqual(buildShopSignTransforms([invalid, small]), []);
+  const shops = Array.from({ length: 4 }, (_, index) => ({
+    ...house, id: 'shop-' + index, tags: { shop: 'yes', name: 'Shop ' + index }
+  }));
+  assert.equal(buildShopStorefrontTransforms(shops, { maxTotal: 2 }).length, 2);
+  assert.equal(buildShopSignTransforms(shops, { maxTotal: 1 }).length, 1);
+});
+
+test('facade material palettes distinguish residential, industrial and religious buildings', () => {
+  const houseTint = getFacadeMaterialTint({ tags: { building: 'house' } });
+  const industrialTint = getFacadeMaterialTint({ tags: { building: 'industrial' } });
+  const mosqueTint = getFacadeMaterialTint({ tags: { building: 'mosque' } });
+  assert.ok(houseTint.r > industrialTint.r);
+  assert.ok(houseTint.g > industrialTint.g);
+  assert.ok(mosqueTint.r > 0 && mosqueTint.g > 0 && mosqueTint.b > 0);
+  assert.deepEqual(getFacadeMaterialTint({ tags: { building: 'house' } }), houseTint);
 });
