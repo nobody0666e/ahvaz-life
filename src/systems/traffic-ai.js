@@ -354,12 +354,12 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
           (vehicle.velocity.length()<.18 && vehicle.maxSpeed<baseSpeed*.99);
         car.lightState=getAhvazVehicleLightState(car.turnSignal,braking,elapsedSeconds);
         applyAhvazVehicleLightState(car,car.lightState);
-        if (car.lights) {car.lights.position.set(car.x,0,car.z);car.lights.rotation.y=car.angle;}
         car.x=vehicle.position.x;
         car.z=vehicle.position.z;
         car.angle=vehicle.velocity.lengthSq()>0.04?Math.atan2(vehicle.velocity.x,vehicle.velocity.z):car.angle;
         if (car.g) {car.g.position.set(car.x,0,car.z);car.g.rotation.y=car.angle;}
         if (car.visual) {car.visual.position.set(car.x,0,car.z);car.visual.rotation.y=car.angle;}
+        if (car.lights) {car.lights.position.set(car.x,0,car.z);car.lights.rotation.y=car.angle;}
       }
     }
   };
