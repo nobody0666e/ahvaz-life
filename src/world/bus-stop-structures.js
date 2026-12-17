@@ -107,3 +107,19 @@ export function collectAhvazBusStopRecords(...sources) {
   }
   return [...records.values()];
 }
+
+
+// Only explicit OSM bus-station tags qualify as a mapped terminal.
+export function isAhvazMappedBusTerminal(stop) {
+  const tags = stop?.tags || {};
+  return tags.amenity === 'bus_station'
+    || (tags.public_transport === 'station' && (tags.bus === 'yes' || tags.train !== 'yes'));
+}
+
+export function getAhvazBusStopCategory(stop) {
+  if (isAhvazMappedBusTerminal(stop)) return 'terminal';
+  const tags = stop?.tags || {};
+  if (tags.public_transport === 'platform' || tags.highway === 'bus_stop') return 'stop';
+  if (tags.public_transport === 'stop_position') return 'stop-position';
+  return 'mapped-stop';
+}

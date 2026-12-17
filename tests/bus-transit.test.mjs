@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createAhvazBusTrip, advanceAhvazBusTrip, sampleAhvazBusTrip } from '../src/systems/bus-transit.js';
+import { isAhvazMappedBusTerminal, getAhvazBusStopCategory } from '../src/world/bus-stop-structures.js';
 
 const route = { nodes: [{ id: 'a', x: 0, z: 0 }, { id: 'b', x: 100, z: 0 }, { id: 'c', x: 200, z: 0 }] };
 const from = { x: 0, z: 0 }, to = { x: 300, z: 0 };
@@ -119,4 +120,25 @@ test('road chunk streaming builds instanced mapped bus-stop shelters and refresh
   assert.ok(html.includes('ahvazRoadStream?.setBusStops(mappedBusStopRecords)'));
   assert.ok(html.includes('ahvazRoadStream.setBusStops(mappedBusStopRecords)'));
   assert.ok(html.includes('render:{roads:false,buildings:false,busStops:false}'));
+});
+
+
+test('only explicit OSM bus-station tags are classified as mapped terminals', () => {
+  const terminal = { tags: { amenity: 'bus_station', name: 'پایانه ثبت‌شده' } };
+  const platform = { tags: { public_transport: 'platform', bus: 'yes' } };
+  const genericStop = { tags: { highway: 'bus_stop' } };
+  assert.equal(isAhvazMappedBusTerminal(terminal), true);
+  assert.equal(getAhvazBusStopCategory(terminal), 'terminal');
+  assert.equal(isAhvazMappedBusTerminal(platform), false);
+  assert.equal(getAhvazBusStopCategory(platform), 'stop');
+  assert.equal(isAhvazMappedBusTerminal(genericStop), false);
+  assert.equal(getAhvazBusStopCategory(genericStop), 'stop');
+  assert.equal(isAhvazMappedBusTerminal({ tags: { public_transport: 'station', train: 'yes' } }), false);
+});
+
+test('destination picker prioritizes mapped terminals and distinguishes them from ordinary stops', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('isAhvazMappedBusTerminal(stop)?Math.hypot(stop.x-origin.x,stop.z-origin.z)<6000'));
+  assert.ok(html.includes('پایانه‌ها فقط وقتی نمایش داده می‌شوند'));
+  assert.ok(html.includes("isAhvazMappedBusTerminal(item.stop)?'پایانه · ':'ایستگاه · '"));
 });
