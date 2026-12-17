@@ -288,7 +288,8 @@ test('mapped Ahvaz street lights render instanced poles, arms and lamp heads', (
   assert.ok(world.includes('AHVAZ_OSM_STREET_LIGHT_POLES'));
   assert.ok(world.includes('AHVAZ_OSM_STREET_LIGHT_ARMS'));
   assert.ok(world.includes('AHVAZ_OSM_STREET_LIGHT_HEADS'));
-  assert.ok(world.includes('streetLights,trafficSignals'));
+  assert.ok(world.includes('streetLights,benches:urbanFurniture.benches'));
+  assert.ok(world.includes('trafficSignals:trafficSignals.length'));
 });
 
 test('mapped Ahvaz shopfronts render striped awnings and supporting posts', () => {
