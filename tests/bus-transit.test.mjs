@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createAhvazBusTrip, advanceAhvazBusTrip, sampleAhvazBusTrip } from '../src/systems/bus-transit.js';
+import { createAhvazBusTrip, advanceAhvazBusTrip, sampleAhvazBusTrip, advanceAhvazBusDoorState } from '../src/systems/bus-transit.js';
 
 const route = { nodes: [{ id: 'a', x: 0, z: 0 }, { id: 'b', x: 100, z: 0 }, { id: 'c', x: 200, z: 0 }] };
 const from = { x: 0, z: 0 }, to = { x: 300, z: 0 };
@@ -106,4 +106,28 @@ test('next-stop ETA counts intermediate dwell and falls back to the destination'
   assert.equal(destination.stop.name, 'پایانه');
   assert.equal(destination.destination, true);
   assert.equal(destination.etaSeconds, 15);
+});
+
+
+test('passenger doors ease open during a stop and close after departure', () => {
+  let doors = advanceAhvazBusDoorState(null, true, 0.325);
+  assert.equal(doors.openAmount, 0.5);
+  assert.equal(doors.targetOpen, true);
+  assert.equal(doors.isOpen, false);
+  doors = advanceAhvazBusDoorState(doors, true, 0.325);
+  assert.equal(doors.openAmount, 1);
+  assert.equal(doors.isOpen, true);
+  doors = advanceAhvazBusDoorState(doors, false, 0.275);
+  assert.equal(doors.openAmount, 0.5);
+  assert.equal(doors.targetOpen, false);
+  doors = advanceAhvazBusDoorState(doors, false, 0.275);
+  assert.equal(doors.openAmount, 0);
+  assert.equal(doors.isOpen, false);
+});
+
+test('door animation ignores invalid time steps and clamps the open amount', () => {
+  const doors = advanceAhvazBusDoorState({ openAmount: 4 }, true, -2);
+  assert.equal(doors.openAmount, 1);
+  const closed = advanceAhvazBusDoorState({ openAmount: -4 }, false, Infinity);
+  assert.equal(closed.openAmount, 0);
 });
