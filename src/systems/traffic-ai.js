@@ -53,6 +53,22 @@ export function getAhvazRouteTurnIntent(route, minimumAngle = 28) {
 }
 
 
+export function isAhvazVehicleBraking(previousSpeed, currentSpeed, brakeInput = false, threshold = 0.35) {
+  if (brakeInput) return true;
+  if (!Number.isFinite(previousSpeed) || !Number.isFinite(currentSpeed)) return false;
+  const minimumDrop = Number.isFinite(threshold) ? Math.max(0, threshold) : 0.35;
+  return previousSpeed - currentSpeed > minimumDrop;
+}
+
+export function hasAhvazPlayerCompletedTurn(startHeading, currentHeading, minimumAngle = 38) {
+  if (!Number.isFinite(startHeading) || !Number.isFinite(currentHeading)) return false;
+  const threshold = Number.isFinite(minimumAngle)
+    ? Math.max(5, Math.min(150, minimumAngle))
+    : 38;
+  const difference = Math.atan2(Math.sin(currentHeading - startHeading), Math.cos(currentHeading - startHeading));
+  return Math.abs(difference) >= threshold * Math.PI / 180;
+}
+
 export function getAhvazVehicleLightState(turnSignal, braking, elapsedSeconds = 0, headlightsEnabled = false) {
   const validSignal = turnSignal === 'left' || turnSignal === 'right' || turnSignal === 'hazard' ? turnSignal : null;
   const time = Number.isFinite(elapsedSeconds) ? Math.max(0, elapsedSeconds) : 0;
