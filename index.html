@@ -342,14 +342,25 @@ import { buildTerrainHeightfieldGeometry, sampleTerrainHeight } from "./src/worl
 import { createAhvazMapView } from "./src/world/ahvaz-map-view.js";
 import { createRealisticCityMaterials } from "./src/world/realistic-city-materials.js";
 import { loadGeneratedAhvazStreet } from "./src/world/generated-ahvaz-street.js";
-import { createHumanoid, Locomotion } from "https://esm.sh/anima3d@0.70.0?external=three";
+let createHumanoid, Locomotion;
+try {
+  ({ createHumanoid, Locomotion } = await import("https://esm.sh/anima3d@0.70.0?external=three"));
+} catch (error) {
+  console.warn("AHVAZ: optional Anima avatar engine unavailable; using local humanoid rig.", error);
+  ({ createHumanoid, Locomotion } = await import("./src/world/humanoid-fallback.js"));
+}
 import { createCitizenAI } from "./src/systems/citizen-ai.js";
 import { createGemmaNpcClient } from "./src/systems/gemma-npc.js";
 import { loadCommunityEnvironmentAssets } from "./src/world/community-environment-assets.js";
 import { createTrafficSimulation, shouldAhvazBusWaitAtSignal } from "./src/systems/traffic-ai.js";
 import { getLawSummary, reportOffense, payFine, requestCourtReview, resolveCourtCase } from "./src/systems/law-system.js";
 import { DEFAULT_CHARACTER_PROFILE, normalizeCharacterProfile, deriveCharacterFromPrompt, validateCharacterReferenceImage } from "./src/systems/character-studio.js";
-import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js";
+let GLTFLoader = null;
+try {
+  ({ GLTFLoader } = await import("https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js"));
+} catch (error) {
+  console.warn("AHVAZ: optional GLTF loader unavailable; procedural world assets remain active.", error);
+}
 window.THREE = THREE;
 (()=>{'use strict';
 const $=s=>document.querySelector(s),fmt=n=>Math.round(n).toLocaleString('fa-IR');
