@@ -6,6 +6,7 @@ export function createProceduralCityBus(THREE, options = {}) {
   }
 
   const group = new THREE.Group();
+  const passengerDoors = [];
   group.name = 'AHVAZ_PROCEDURAL_CITY_BUS';
   const bodyMaterial = new THREE.MeshStandardMaterial({
     color: options.bodyColor ?? 0xe7d8b8, roughness: 0.72, metalness: 0.04
@@ -45,7 +46,9 @@ export function createProceduralCityBus(THREE, options = {}) {
       const z = -3.25 + index * 1.08;
       addBox('BUS_SIDE_WINDOW_' + side + '_' + index, 0.045, 0.83, 0.88, x, 2.57, z, glassMaterial);
     }
-    addBox('BUS_PASSENGER_DOOR_' + side, 0.055, 1.12, 0.92, side * 1.247, 1.94, 3.37, glassMaterial);
+    const passengerDoor = addBox('BUS_PASSENGER_DOOR_' + side, 0.055, 1.12, 0.92, side * 1.247, 1.94, 3.37, glassMaterial);
+    passengerDoor.userData.openAngle = side * 0.92;
+    passengerDoors.push(passengerDoor);
     addBox('BUS_SIDE_STRIPE_' + side, 0.035, 0.16, 8.7, side * 1.255, 1.56, -0.05, bodyMaterial);
     const mirror = addBox('BUS_MIRROR_' + side, 0.12, 0.14, 0.36, side * 1.42, 2.82, 4.0, lowerMaterial);
     mirror.castShadow = false;
@@ -81,7 +84,9 @@ export function createProceduralCityBus(THREE, options = {}) {
     procedural: true,
     lengthMeters: 9.5,
     widthMeters: 2.5,
-    heightMeters: 3.35
+    heightMeters: 3.35,
+    passengerDoors,
+    doorState: 'closed'
   };
   return group;
 }
