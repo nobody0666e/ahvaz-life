@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getAhvazBusRouteStops } from '../src/systems/traffic-ai.js';
+import { getAhvazBusRouteStops, syncBusPassengerVisuals } from '../src/systems/traffic-ai.js';
 
 test('bus route stops include mapped platforms and highway bus stops only', () => {
   const stops = getAhvazBusRouteStops([
@@ -62,4 +62,28 @@ test('bus stop queue orientation follows the nearest mapped road segment', async
 test('road yaw safely handles stops without adjacent mapped road edges', async () => {
   const { getBusStopRoadYaw } = await import('../src/systems/traffic-ai.js');
   assert.equal(getBusStopRoadYaw({ x: 1, z: 2 }, { nodes: [{ id: 'isolated', x: 0, z: 0, edges: [] }] }), null);
+});
+
+
+test('bus passenger visual slots keep citizen identity stable and release departed riders', () => {
+  const first = { id: 'citizen-a', onBus: true };
+  const second = { id: 'citizen-b', onBus: true };
+  const third = { id: 'citizen-c', onBus: true };
+  const visuals = Array.from({ length: 3 }, (_, slotIndex) => ({
+    visible: false,
+    userData: { slotIndex, citizen: null, citizenId: null }
+  }));
+  const bus = { userData: { passengers: [{ citizen: first }, { citizen: second }], passengerVisuals: visuals } };
+
+  syncBusPassengerVisuals(bus);
+  assert.equal(bus.userData.visiblePassengerCount, 2);
+  assert.equal(visuals[0].userData.citizen, first);
+  assert.equal(visuals[1].userData.citizen, second);
+
+  bus.userData.passengers = [{ citizen: first }, { citizen: third }];
+  syncBusPassengerVisuals(bus);
+  assert.equal(visuals[0].userData.citizen, first, 'existing rider keeps the same visual slot');
+  assert.equal(visuals[1].userData.citizen, third, 'new rider reuses the departed rider slot');
+  assert.equal(visuals[2].visible, false);
+  assert.equal(bus.userData.visiblePassengerCount, 2);
 });
