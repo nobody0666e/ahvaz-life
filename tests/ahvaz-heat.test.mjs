@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { getAhvazHeatState } from '../src/systems/ahvaz-heat.js';
 
 test('Ahvaz summer afternoon is hotter than winter afternoon', () => {
@@ -38,4 +39,14 @@ test('heat model returns finite values and useful advice', () => {
     assert.ok(heat.advice.length > 0);
     assert.ok(['comfortable', 'elevated', 'high', 'extreme'].includes(heat.heatLevel));
   }
+});
+
+test('player phone weather is driven by the live Ahvaz game clock', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('import { getAhvazHeatState } from "./src/systems/ahvaz-heat.js";'));
+  assert.ok(html.includes('id="phoneTemperature"'));
+  assert.ok(html.includes('id="phoneWeatherAdvice"'));
+  assert.ok(html.includes('getAhvazHeatState({hour:state.hour,minute:state.minute,dayOfYear})'));
+  assert.ok(html.includes("temperature.textContent=heat.airTemperatureC+'°'"));
+  assert.ok(html.includes('advice.textContent=heat.advice'));
 });
