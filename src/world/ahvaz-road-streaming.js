@@ -114,6 +114,20 @@ function createBusStopShelterAssets(THREE) {
     terminalContext.fillStyle='#f0c77e';terminalContext.font='bold 30px Tahoma,Arial';terminalContext.fillText('سکوهای سوار و پیاده شدن',256,174);
   }
   const terminalSignTexture=new THREE.CanvasTexture(terminalCanvas);terminalSignTexture.colorSpace=THREE.SRGBColorSpace;
+  const platformSignMaterials=[1,2,3].map(number=>{
+    const signCanvas=document.createElement('canvas');signCanvas.width=256;signCanvas.height=192;
+    const signContext=signCanvas.getContext('2d');
+    if(signContext){
+      signContext.fillStyle='#102b43';signContext.fillRect(0,0,256,192);
+      signContext.strokeStyle='#e2b65f';signContext.lineWidth=10;signContext.strokeRect(6,6,244,180);
+      signContext.textAlign='center';signContext.textBaseline='middle';signContext.direction='rtl';
+      signContext.fillStyle='#f0c77e';signContext.font='bold 34px Tahoma,Arial';signContext.fillText('سکوی',128,55);
+      signContext.fillStyle='#fff';signContext.font='bold 92px Tahoma,Arial';signContext.fillText(['۱','۲','۳'][number-1],128,132);
+    }
+    const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace;
+    const material=new THREE.MeshStandardMaterial({color:0xffffff,map:signTexture,roughness:.62});
+    material.userData.ownedPlatformTexture=signTexture;return material;
+  });
   const makeMaterial=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.72,...extra});
   return {
     geometry,texture,terminalSignTexture,
@@ -126,8 +140,9 @@ function createBusStopShelterAssets(THREE) {
     terminalGlass:makeMaterial(0x78a9b9,{metalness:.12,roughness:.22,transparent:true,opacity:.72}),
     terminalBench:makeMaterial(0x8c6844),
     terminalSign:makeMaterial(0xffffff,{map:terminalSignTexture,roughness:.62}),
+    platformSignMaterials,
     boarding:makeMaterial(0xd4a34c,{roughness:.86}),
-    dispose(){geometry.dispose();texture.dispose();terminalSignTexture.dispose();this.roof.dispose();this.post.dispose();this.bench.dispose();this.sign.dispose();this.terminalRoof.dispose();this.terminalWall.dispose();this.terminalGlass.dispose();this.terminalBench.dispose();this.terminalSign.dispose();this.boarding.dispose();}
+    dispose(){geometry.dispose();texture.dispose();terminalSignTexture.dispose();for(const material of platformSignMaterials){material.userData.ownedPlatformTexture?.dispose();material.dispose();}this.roof.dispose();this.post.dispose();this.bench.dispose();this.sign.dispose();this.terminalRoof.dispose();this.terminalWall.dispose();this.terminalGlass.dispose();this.terminalBench.dispose();this.terminalSign.dispose();this.boarding.dispose();}
   };
 }
 function createBusStopShelterGroup(THREE,key,stops,roadSegments,heightAt,assets) {
@@ -179,7 +194,14 @@ function createBusStopShelterGroup(THREE,key,stops,roadSegments,heightAt,assets)
     ]);
     addInstances(terminalGroup,'AHVAZ_TERMINAL_TICKET_OFFICES',assets.terminalWall,terminals,[{offset:[-2.65,1.45,-.65],scale:[2.6,2.9,2.35]}]);
     addInstances(terminalGroup,'AHVAZ_TERMINAL_TICKET_WINDOWS',assets.terminalGlass,terminals,[{offset:[-2.65,1.8,.56],scale:[1.65,.78,.045]}]);
-    addInstances(terminalGroup,'AHVAZ_TERMINAL_BOARDING_BAYS',assets.boarding,terminals,[{offset:[0,.105,3.35],scale:[7.4,.07,.58]}]);
+    addInstances(terminalGroup,'AHVAZ_TERMINAL_BOARDING_BAYS',assets.boarding,terminals,[
+      {offset:[-2.65,.105,3.35],scale:[2.15,.07,.62]},
+      {offset:[0,.105,3.35],scale:[2.15,.07,.62]},
+      {offset:[2.65,.105,3.35],scale:[2.15,.07,.62]}
+    ]);
+    for(let platformIndex=0;platformIndex<3;platformIndex++){
+      addInstances(terminalGroup,'AHVAZ_TERMINAL_PLATFORM_SIGN_'+(platformIndex+1),assets.platformSignMaterials[platformIndex],terminals,[{offset:[(platformIndex-1)*2.65,2.85,3.02],scale:[1.08,.82,.1]}]);
+    }
     addInstances(terminalGroup,'AHVAZ_TERMINAL_BENCHES',assets.terminalBench,terminals,[
       {offset:[1.2,.55,.95],scale:[2.4,.14,.5]},
       {offset:[3.1,.55,-.85],scale:[1.7,.14,.5]}
