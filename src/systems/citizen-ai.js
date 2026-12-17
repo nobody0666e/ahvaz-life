@@ -391,6 +391,21 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     return repositionBusQueue(stop, id);
   }
 
+  function releaseBusStopQueue(stop, { busId = 'player' } = {}) {
+    if (!Number.isFinite(stop?.x) || !Number.isFinite(stop?.z)) return 0;
+    const stopId = getBusStopQueueId(stop), id = String(busId);
+    busStopQueue.clear(stopId, id);
+    let released = 0;
+    for (const agent of agents) {
+      if (agent.busQueue?.stopId !== stopId || agent.busQueue?.busId !== id) continue;
+      agent.busQueue = null;
+      agent.slot = -1;
+      released++;
+    }
+    if (released) applySchedule();
+    return released;
+  }
+
   function boardAtBusStop(stop, { capacity = 8, radius = 18, busId = 'player' } = {}) {
     if (!Number.isFinite(stop?.x) || !Number.isFinite(stop?.z)) return 0;
     const id = String(busId);
@@ -490,6 +505,7 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     setPedestrianCrossings,
     setClock,
     queueAtBusStop,
+    releaseBusStopQueue,
     boardAtBusStop,
     setTransitBusPosition,
     disembarkAtBusStop,
