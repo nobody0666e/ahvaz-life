@@ -67,17 +67,23 @@ export function buildFacadeDoorTransforms(buildings, options = {}) {
       z: sum.z + point.z / points.length
     }), { x: 0, z: 0 });
 
-    let longest = null;
+    // Keep the exterior entrance on the north-facing footprint edge because
+    // the prototype interior doorway is generated on its north wall.
+    const minZ = Math.min(...points.map(point => point.z));
+    let entranceEdge = null;
     for (let edge = 0; edge < points.length; edge++) {
       const a = points[edge], b = points[(edge + 1) % points.length];
       const dx = b.x - a.x, dz = b.z - a.z;
       const length = Math.hypot(dx, dz);
-      if (length > (longest?.length || 2.8)) longest = { a, b, dx, dz, length };
+      if (length < 1.2) continue;
+      const midX = (a.x + b.x) / 2, midZ = (a.z + b.z) / 2;
+      const score = Math.abs(midZ - minZ) + Math.abs(midX - center.x) * 0.015;
+      if (!entranceEdge || score < entranceEdge.score) entranceEdge = { a, b, dx, dz, length, score };
     }
-    if (!longest) continue;
+    if (!entranceEdge) continue;
 
-    const midX = (longest.a.x + longest.b.x) / 2;
-    const midZ = (longest.a.z + longest.b.z) / 2;
+    const midX = (entranceEdge.a.x + entranceEdge.b.x) / 2;
+    const midZ = (entranceEdge.a.z + entranceEdge.b.z) / 2;
     let nx = midX - center.x, nz = midZ - center.z;
     const normalLength = Math.hypot(nx, nz) || 1;
     nx /= normalLength;
