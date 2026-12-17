@@ -35,3 +35,35 @@ export function payTransitFare(state, baseFare = DEFAULT_TRANSIT_FARE) {
   state.money = cash - fromCash;
   return { ok: true, fare, fromWallet, fromCash, walletBalance: state.transitWalletBalance, cashBalance: state.money };
 }
+
+
+export function ensureTransitCardId(state, idFactory = null) {
+  if (!state || typeof state !== 'object') return '';
+  if (typeof state.transitCardId === 'string' && /^AHV-[A-Z0-9]{6,14}$/.test(state.transitCardId)) return state.transitCardId;
+  const generated = typeof idFactory === 'function'
+    ? idFactory()
+    : (globalThis.crypto?.randomUUID?.() || (Date.now().toString(36) + Math.random().toString(36).slice(2, 10))).replace(/-/g, '').slice(0, 12).toUpperCase();
+  state.transitCardId = 'AHV-' + String(generated).replace(/[^a-z0-9]/gi, '').toUpperCase().slice(0, 12).padEnd(6, '0');
+  return state.transitCardId;
+}
+
+export function recordTransitTrip(state, { from, to, payment, kind = 'one-way', timestamp = Date.now() } = {}) {
+  if (!state || typeof state !== 'object' || !payment?.ok) return { ok: false, message: 'رسید سفر قابل ثبت نیست.' };
+  ensureTransitCardId(state);
+  const sequence = Math.max(0, Math.floor(Number(state.transitReceiptSequence) || 0)) + 1;
+  state.transitReceiptSequence = sequence;
+  const clean = value => String(value?.tags?.['name:fa'] || value?.tags?.name || value?.name || 'ایستگاه ثبت‌شده').slice(0, 100);
+  const receipt = {
+    id: 'AL-' + String(sequence).padStart(6, '0'),
+    from: clean(from),
+    to: clean(to),
+    kind: kind === 'return' ? 'return' : 'one-way',
+    fare: Math.max(0, Math.floor(Number(payment.fare) || 0)),
+    fromWallet: Math.max(0, Math.floor(Number(payment.fromWallet) || 0)),
+    fromCash: Math.max(0, Math.floor(Number(payment.fromCash) || 0)),
+    timestamp: Math.max(0, Number(timestamp) || Date.now())
+  };
+  const history = Array.isArray(state.transitTripHistory) ? state.transitTripHistory : [];
+  state.transitTripHistory = [...history, receipt].slice(-20);
+  return { ok: true, receipt };
+}
