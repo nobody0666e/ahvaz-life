@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getAhvazTrafficSignalPhase, getAhvazSignalMovementLimit, synchronizeTrafficSignalControllers, getAhvazPedestrianCrossingApproach, getAhvazPedestrianStopLimit, getAhvazPedestrianCrossingId, isAhvazPedestrianCrossingOccupied, shouldAhvazBusWaitAtSignal, getAhvazVehicleFollowingLimit, getAhvazVehicleFollowingSpeed, createAhvazTrafficRandom, getAhvazRouteTurnIntent, getAhvazVehicleLightState } from '../src/systems/traffic-ai.js';
+import { getAhvazTrafficSignalPhase, getAhvazSignalMovementLimit, synchronizeTrafficSignalControllers, getAhvazPedestrianCrossingApproach, getAhvazPedestrianStopLimit, getAhvazPedestrianCrossingId, isAhvazPedestrianCrossingOccupied, shouldAhvazBusWaitAtSignal, getAhvazVehicleFollowingLimit, getAhvazVehicleFollowingSpeed, createAhvazTrafficRandom, getAhvazRouteTurnIntent, getAhvazVehicleLightState, applyAhvazVehicleLightState } from '../src/systems/traffic-ai.js';
 test('mapped signal phases cycle green, amber, then red',()=>{const signal={phaseOffset:0};assert.equal(getAhvazTrafficSignalPhase(signal,0),'green');assert.equal(getAhvazTrafficSignalPhase(signal,15),'amber');assert.equal(getAhvazTrafficSignalPhase(signal,18),'red');assert.equal(getAhvazTrafficSignalPhase(signal,36),'green');});
 test('signal offsets are deterministic and wrap across cycles',()=>{const signal={phaseOffset:7.5};assert.equal(getAhvazTrafficSignalPhase(signal,0),'green');assert.equal(getAhvazTrafficSignalPhase(signal,8),'amber');assert.equal(getAhvazTrafficSignalPhase(signal,11),'red');assert.equal(getAhvazTrafficSignalPhase(signal,28.5),'green');});
 
@@ -112,4 +112,19 @@ test('vehicle light state blinks only the selected turn indicator and keeps brak
  assert.deepEqual(getAhvazVehicleLightState(null,true,.9),{turnSignal:null,turnSignalOn:false,brakeLights:true});
  assert.deepEqual(getAhvazVehicleLightState('hazard',false,1),{turnSignal:null,turnSignalOn:false,brakeLights:false});
  assert.equal(getAhvazVehicleLightState('left',false,1.3).turnSignalOn,true);
+});
+
+test('vehicle light state drives only the matching 3D lamp materials',()=>{
+ const makeLamp=()=>({material:{emissiveIntensity:0}});
+ const car={lightMeshes:{leftIndicator:makeLamp(),rightIndicator:makeLamp(),leftBrake:makeLamp(),rightBrake:makeLamp()}};
+ assert.equal(applyAhvazVehicleLightState(car,{turnSignal:'left',turnSignalOn:true,brakeLights:true}),true);
+ assert.equal(car.lightMeshes.leftIndicator.material.emissiveIntensity,2.4);
+ assert.equal(car.lightMeshes.rightIndicator.material.emissiveIntensity,.04);
+ assert.equal(car.lightMeshes.leftBrake.material.emissiveIntensity,2.1);
+ assert.equal(car.lightMeshes.rightBrake.material.emissiveIntensity,2.1);
+ applyAhvazVehicleLightState(car,{turnSignal:'right',turnSignalOn:false,brakeLights:false});
+ assert.equal(car.lightMeshes.leftIndicator.material.emissiveIntensity,.04);
+ assert.equal(car.lightMeshes.rightIndicator.material.emissiveIntensity,.04);
+ assert.equal(car.lightMeshes.leftBrake.material.emissiveIntensity,.035);
+ assert.equal(applyAhvazVehicleLightState({},{}),false);
 });
