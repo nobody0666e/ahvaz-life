@@ -40,7 +40,7 @@ export function taxiCancellationRefund(ride) {
 
 /**
  * Cancel an active ride. A pickup cancellation is fully refundable;
- * once the passenger is aboard, the fare is retained.
+ * once the passenger is aboard, half the fare is refunded.
  */
 export function cancelTaxiDispatch(ride) {
   if (!ride || ride.status === 'completed' || ride.status === 'cancelled') {
