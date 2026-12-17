@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getAhvazTrafficSignalPhase, getAhvazSignalMovementLimit, synchronizeTrafficSignalControllers, getAhvazPedestrianCrossingApproach, getAhvazPedestrianStopLimit, getAhvazPedestrianCrossingId, isAhvazPedestrianCrossingOccupied, shouldAhvazBusWaitAtSignal, getAhvazVehicleFollowingLimit } from '../src/systems/traffic-ai.js';
+import { getAhvazTrafficSignalPhase, getAhvazSignalMovementLimit, synchronizeTrafficSignalControllers, getAhvazPedestrianCrossingApproach, getAhvazPedestrianStopLimit, getAhvazPedestrianCrossingId, isAhvazPedestrianCrossingOccupied, shouldAhvazBusWaitAtSignal, getAhvazVehicleFollowingLimit, getAhvazVehicleFollowingSpeed } from '../src/systems/traffic-ai.js';
 test('mapped signal phases cycle green, amber, then red',()=>{const signal={phaseOffset:0};assert.equal(getAhvazTrafficSignalPhase(signal,0),'green');assert.equal(getAhvazTrafficSignalPhase(signal,15),'amber');assert.equal(getAhvazTrafficSignalPhase(signal,18),'red');assert.equal(getAhvazTrafficSignalPhase(signal,36),'green');});
 test('signal offsets are deterministic and wrap across cycles',()=>{const signal={phaseOffset:7.5};assert.equal(getAhvazTrafficSignalPhase(signal,0),'green');assert.equal(getAhvazTrafficSignalPhase(signal,8),'amber');assert.equal(getAhvazTrafficSignalPhase(signal,11),'red');assert.equal(getAhvazTrafficSignalPhase(signal,28.5),'green');});
 
@@ -72,4 +72,13 @@ test('autonomous vehicles preserve a safe gap behind a same-lane leader',()=>{
  assert.equal(getAhvazVehicleFollowingLimit(4,2,5.2),0);
  assert.equal(getAhvazVehicleFollowingLimit(Infinity,2,5.2),2);
  assert.equal(getAhvazVehicleFollowingLimit(8,-1,5.2),0);
+});
+
+test('autonomous following speed uses leader speed and a braking-distance envelope',()=>{
+ assert.equal(getAhvazVehicleFollowingSpeed(Infinity,0,3.2),3.2);
+ assert.equal(getAhvazVehicleFollowingSpeed(5.2,0,3.2),0);
+ assert.ok(getAhvazVehicleFollowingSpeed(6.2,0,3.2)<3.2);
+ assert.ok(getAhvazVehicleFollowingSpeed(6.2,2,3.2)>getAhvazVehicleFollowingSpeed(6.2,0,3.2));
+ assert.equal(getAhvazVehicleFollowingSpeed(20,2,3.2),3.2);
+ assert.equal(getAhvazVehicleFollowingSpeed(10,2,-1),0);
 });
