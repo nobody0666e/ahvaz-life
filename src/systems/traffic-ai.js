@@ -193,6 +193,15 @@ export async function createTrafficSimulation(cars, roadNetwork) {
     agent.passengerTransitions = active;
   }
 
+  function syncBusPassengerVisuals(bus) {
+    if (!bus?.userData) return;
+    const passengers = Array.isArray(bus.userData.passengers) ? bus.userData.passengers : [];
+    const onboard = passengers.filter(passenger => passenger?.citizen?.onBus === true).length;
+    const visuals = Array.isArray(bus.userData.passengerVisuals) ? bus.userData.passengerVisuals : [];
+    visuals.forEach((visual, index) => { visual.visible = index < onboard; });
+    bus.userData.visiblePassengerCount = onboard;
+  }
+
   function exchangeBusPassengers(agent) {
     const bus = agent.car.g;
     if (!bus?.userData || !agent.targetStop) return;
@@ -225,6 +234,7 @@ export async function createTrafficSimulation(cars, roadNetwork) {
     });
     bus.userData.passengers = remaining.concat(boardingRecords);
     bus.userData.passengerCount = bus.userData.passengers.length;
+    syncBusPassengerVisuals(bus);
     bus.userData.lastPassengerExchange = { stopId: stop.id, boarded: boardingRecords.length, alighted: alighting.length };
   }
 
@@ -251,6 +261,7 @@ export async function createTrafficSimulation(cars, roadNetwork) {
       for (const agent of agents) {
         const {car,vehicle}=agent;
         updatePassengerTransitions(agent, step);
+        if (car.isBus) syncBusPassengerVisuals(car.g);
         if (car.isBus && Array.isArray(car.g?.userData?.passengerDoors)) {
           const opening = car.g.userData.doorState === 'open';
           for (const door of car.g.userData.passengerDoors) {
