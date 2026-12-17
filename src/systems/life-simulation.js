@@ -22,9 +22,13 @@ export const CITY_EVENTS = Object.freeze([
 ]);
 
 export const PROPERTY_CATALOG = Object.freeze({
-  rentalApartment: { title: 'آپارتمان اجاره‌ای', price: 120000000, dailyRent: 250000 },
-  retailShop: { title: 'واحد تجاری', price: 180000000, dailyRent: 420000 },
-  officeUnit: { title: 'دفتر اداری', price: 220000000, dailyRent: 520000 }
+  rentalApartment: { title: 'آپارتمان اجاره‌ای', district: 'مرکزی', price: 120000000, dailyRent: 250000 },
+  retailShop: { title: 'واحد تجاری', district: 'مرکزی', price: 180000000, dailyRent: 420000 },
+  officeUnit: { title: 'دفتر اداری', district: 'مرکزی', price: 220000000, dailyRent: 520000 },
+  apartment_kianpars: { title: 'آپارتمان مسکونی کیانپارس', district: 'کیانپارس', price: 185000000, dailyRent: 390000 },
+  apartment_golestan: { title: 'آپارتمان مسکونی گلستان', district: 'گلستان', price: 125000000, dailyRent: 275000 },
+  apartment_zeytoon: { title: 'آپارتمان مسکونی زیتون کارمندی', district: 'زیتون کارمندی', price: 145000000, dailyRent: 310000 },
+  apartment_amanieh: { title: 'آپارتمان مسکونی امانیه', district: 'امانیه', price: 165000000, dailyRent: 350000 }
 });
 
 export const BUSINESS_CATALOG = Object.freeze({
@@ -378,10 +382,22 @@ export function purchaseProperty(state, propertyId) {
   if (!property) return { ok: false, message: 'این ملک در فهرست املاک نیست.' };
   if (state.properties.some(item => item.id === propertyId)) return { ok: false, message: 'این ملک را قبلاً خریده‌ای.' };
   if (state.money < property.price) return { ok: false, message: 'موجودی نقدی برای خرید این ملک کافی نیست.' };
+  const tenantPool = CITY_NPCS.filter(person => person.id !== LANDLORD_NPC.id && !state.properties.some(item => item.tenantId === person.id));
+  const tenant = tenantPool[0] || null;
   state.money -= property.price;
-  state.properties.push({ id: propertyId, ...property, purchasedDay: state.cityDay });
+  const ownedProperty = {
+    id: propertyId, ...property, purchasedDay: state.cityDay,
+    tenantId: tenant?.id || null, tenantName: tenant?.name || 'در انتظار مستأجر',
+    occupied: Boolean(tenant)
+  };
+  state.properties.push(ownedProperty);
   state.investedCapital += property.price;
-  return { ok: true, property, message: property.title + ' خریداری شد؛ اجاره روزانه فعال شد.' };
+  return {
+    ok: true, property: ownedProperty,
+    message: property.title + ' در محلهٔ ' + property.district + ' خریداری شد. ' +
+      (tenant ? 'مستأجر: ' + tenant.name + '؛' : 'ملک فعلاً خالی است؛') +
+      ' درآمد اجارهٔ روزانه ' + property.dailyRent.toLocaleString('fa-IR') + ' تومان.'
+  };
 }
 
 export function sellProperty(state, propertyId) {
