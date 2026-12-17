@@ -519,8 +519,26 @@ function addShopFront(THREE,scene,points,roads,nodes,tags,id,materials) {
   const glass=materials.glass||new THREE.MeshStandardMaterial({color:0x79a9b5,roughness:.2,metalness:.15});
   const dark=materials.dark||new THREE.MeshStandardMaterial({color:0x26343b,roughness:.55});
   const signMat=new THREE.MeshStandardMaterial({color:0x183e48,emissive:0x09252b,roughness:.55});
-  const awning=new THREE.Mesh(new THREE.BoxGeometry(width,.32,.88),dark);
-  awning.position.set(x,3.05,z);awning.rotation.y=front.angle;scene.add(awning);
+  const awningMaterial=new THREE.MeshStandardMaterial({color:0xc9a66b,roughness:.82});
+  const stripeMaterials=[dark,awningMaterial];
+  const stripeCount=6,stripeWidth=width/stripeCount;
+  for(let stripe=0;stripe<stripeCount;stripe++){
+    const band=new THREE.Mesh(new THREE.BoxGeometry(stripeWidth+.012,.3,.92),stripeMaterials[stripe%2]);
+    const localX=(stripe-(stripeCount-1)/2)*stripeWidth;
+    band.position.set(x+localX*Math.cos(front.angle),3.05,z-localX*Math.sin(front.angle));
+    band.rotation.y=front.angle;band.castShadow=true;band.receiveShadow=true;
+    band.name='AHVAZ_OSM_SHOP_AWNING_STRIPE_'+id+'_'+stripe;scene.add(band);
+  }
+  const supportMaterial=materials.metal||new THREE.MeshStandardMaterial({color:0x454e52,metalness:.62,roughness:.48});
+  const supports=new THREE.InstancedMesh(new THREE.CylinderGeometry(.035,.045,1.05,6),supportMaterial,2);
+  const supportDummy=new THREE.Object3D();
+  for(let side=0;side<2;side++){
+    const localX=(side===0?-1:1)*width*.43;
+    supportDummy.position.set(x+localX*Math.cos(front.angle)+front.nx*.38,2.52,z-localX*Math.sin(front.angle)+front.nz*.38);
+    supportDummy.rotation.set(0,0,0);supportDummy.updateMatrix();supports.setMatrixAt(side,supportDummy.matrix);
+  }
+  supports.instanceMatrix.needsUpdate=true;supports.castShadow=true;supports.receiveShadow=true;
+  supports.name='AHVAZ_OSM_SHOP_AWNING_SUPPORTS_'+id;scene.add(supports);
   const windowMesh=new THREE.Mesh(new THREE.PlaneGeometry(width*.78,2.1),glass);
   windowMesh.position.set(x+front.nx*.06,1.48,z+front.nz*.06);
   windowMesh.rotation.y=front.angle;scene.add(windowMesh);
