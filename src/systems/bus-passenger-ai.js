@@ -64,3 +64,12 @@ export function getBusStopQueuePosition(stop, index = 0, options = {}) {
     z: stop.z - Math.sin(yaw) * lateral - Math.cos(yaw) * queueDepth
   };
 }
+
+
+export function getWaitingPassengersAtStop(citizens, stopId) {
+  return (Array.isArray(citizens) ? citizens : []).filter(citizen =>
+    citizen?.transitState === 'waiting' &&
+    String(citizen.transitStopId) === String(stopId) &&
+    citizen.onBus !== true
+  );
+}
