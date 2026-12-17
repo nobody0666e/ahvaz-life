@@ -130,6 +130,8 @@ export function createLifeState(input = {}, now = Date.now()) {
       };
       if (property.lease.daysRemaining === 0) property.lease.status = 'vacant';
     }
+    property.condition = Math.max(0, Math.min(100, Math.floor(Number(property.condition ?? 100) || 0)));
+    property.wearDays = Math.max(0, Math.floor(Number(property.wearDays) || 0));
     property.occupied = property.lease.status === 'active' && property.lease.daysRemaining > 0;
     if (!property.occupied) { property.tenantId = null; property.tenantName = 'واحد خالی'; }
     return property;
@@ -183,6 +185,12 @@ export function advanceCityMinutes(state, minutes, random = Math.random) {
     }
     let propertyIncome = 0;
     for (const item of state.properties) {
+      item.wearDays = (Number(item.wearDays) || 0) + daysPassed;
+      const wearPoints = Math.floor(item.wearDays / 7);
+      if (wearPoints > 0) {
+        item.condition = Math.max(0, (Number(item.condition) || 0) - wearPoints);
+        item.wearDays %= 7;
+      }
       const lease = item.lease;
       if (!lease || lease.status !== 'active' || lease.daysRemaining <= 0 || item.occupied === false) continue;
       const paidDays = Math.min(daysPassed, lease.daysRemaining);
@@ -427,6 +435,7 @@ export function purchaseProperty(state, propertyId) {
     id: propertyId, ...property, purchasedDay: state.cityDay,
     tenantId: tenant?.id || null, tenantName: tenant?.name || 'در انتظار مستأجر',
     occupied: Boolean(tenant),
+    condition: 100, wearDays: 0,
     lease: { status: tenant ? 'active' : 'vacant', daysRemaining: tenant ? 30 : 0, dailyRent: property.dailyRent, startedDay: state.cityDay, renewals: 0 }
   };
   state.properties.push(ownedProperty);
@@ -462,6 +471,21 @@ export function reletProperty(state, propertyId) {
   property.occupied = true;
   property.lease = { status: 'active', daysRemaining: 30, dailyRent: Math.max(0, Number(property.dailyRent) || 0), startedDay: state.cityDay, renewals: 0 };
   return { ok: true, tenant, message: 'قرارداد ۳۰ روزه با ' + tenant.name + ' برای ' + property.title + ' ثبت شد.' };
+}
+
+export function repairProperty(state, propertyId) {
+  Object.assign(state, createLifeState(state));
+  const property = state.properties.find(item => item.id === propertyId);
+  if (!property) return { ok: false, message: 'ملک در سبد دارایی‌ها پیدا نشد.' };
+  const condition = Math.max(0, Math.min(100, Number(property.condition) || 0));
+  const missing = 100 - condition;
+  if (missing <= 0) return { ok: false, message: 'این ملک در وضعیت سالم قرار دارد و به تعمیر نیاز ندارد.' };
+  const repairCost = missing * 25000;
+  if (state.money < repairCost) return { ok: false, message: 'برای تعمیر کامل ملک ' + repairCost.toLocaleString('fa-IR') + ' تومان لازم است.' };
+  state.money -= repairCost;
+  property.condition = 100;
+  property.wearDays = 0;
+  return { ok: true, repairCost, property, message: property.title + ' تعمیر شد؛ کیفیت ساختمان به ۱۰۰٪ برگشت و ' + repairCost.toLocaleString('fa-IR') + ' تومان هزینه شد.' };
 }
 
 export function sellProperty(state, propertyId) {
