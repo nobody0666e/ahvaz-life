@@ -194,3 +194,42 @@ test('citizen AI exposes isolated per-bus passenger counts for live capacity dis
   assert.ok(html.includes("occupancy.textContent='مسافر '+passengers+' از '+item.bus.capacity"));
   assert.ok(html.includes('capacity:bus.capacity'));
 });
+
+
+test('transit wallet top-ups and fare payments are atomic and discount-aware', async () => {
+  const { getTransitFare, topUpTransitWallet, payTransitFare } = await import('../src/systems/transit-wallet.js');
+  const state = { money: 100000, transitWalletBalance: 0, activeEvent: null };
+  assert.equal(getTransitFare(state), 5000);
+  assert.equal(topUpTransitWallet(state, 50000).ok, true);
+  assert.equal(state.money, 50000);
+  assert.equal(state.transitWalletBalance, 50000);
+  const paidFromWallet = payTransitFare(state, 5000);
+  assert.equal(paidFromWallet.fromWallet, 5000);
+  assert.equal(paidFromWallet.fromCash, 0);
+  assert.equal(state.transitWalletBalance, 45000);
+  state.activeEvent = { id: 'bus-discount' };
+  assert.equal(getTransitFare(state), 4000);
+  state.transitWalletBalance = 1000;
+  const split = payTransitFare(state, 5000);
+  assert.equal(split.fare, 4000);
+  assert.equal(split.fromWallet, 1000);
+  assert.equal(split.fromCash, 3000);
+  assert.equal(state.money, 47000);
+  const before = { money: state.money, wallet: state.transitWalletBalance };
+  assert.equal(payTransitFare(state, 90000).ok, false);
+  assert.deepEqual({ money: state.money, wallet: state.transitWalletBalance }, before);
+  assert.equal(topUpTransitWallet(state, 100000).ok, false);
+  assert.deepEqual({ money: state.money, wallet: state.transitWalletBalance }, before);
+});
+
+test('save migration initializes and sanitizes transit wallet balance', async () => {
+  const { createSaveSystem } = await import('../src/core/save-system.js');
+  const values = new Map([['ahvaz-life-save-v5', JSON.stringify({ saveVersion: 5, money: 1200, transitWalletBalance: -90 })]]);
+  const store = { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
+  const system = createSaveSystem(store);
+  const state = system.load();
+  assert.equal(state.transitWalletBalance, 0);
+  state.transitWalletBalance = 7500;
+  system.save(state);
+  assert.equal(JSON.parse(values.get('ahvaz-life-save-v5')).transitWalletBalance, 7500);
+});
