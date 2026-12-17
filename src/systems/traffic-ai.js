@@ -124,15 +124,22 @@ export async function createTrafficSimulation(cars, roadNetwork) {
       citizen.p.position.set(stop.x + offset * 0.9, 0, stop.z + 2.4);
       citizen.p.visible = true;
       citizen.onBus = false;
+      citizen.transitState = 'arrived';
+      citizen.transitStopId = null;
+      citizen.transitDestinationStopId = null;
       citizen.velocity?.set?.(0, 0, 0);
     });
     const capacity = getBusPassengerCapacity(bus);
-    const boarded = planPassengerBoarding(citizens, { x: agent.vehicle.position.x, z: agent.vehicle.position.z }, remaining, capacity, 7);
+    const waitingAtThisStop = citizens.filter(citizen =>
+      citizen.transitState === 'waiting' && String(citizen.transitStopId) === String(stop.id));
+    const boarded = planPassengerBoarding(waitingAtThisStop, { x: agent.vehicle.position.x, z: agent.vehicle.position.z }, remaining, capacity, 7);
     const destinations = busStops.filter(candidate => candidate.id !== stop.id);
     boarded.forEach((citizen, index) => {
       if (!destinations.length) return;
       const destination = destinations[(busStops.indexOf(stop) + index + 1) % destinations.length];
       citizen.onBus = true;
+      citizen.transitState = 'onboard';
+      citizen.transitDestinationStopId = destination.id;
       citizen.p.visible = false;
       citizen.velocity?.set?.(0, 0, 0);
       remaining.push({ citizen, destinationStopId: destination.id });
@@ -151,6 +158,10 @@ export async function createTrafficSimulation(cars, roadNetwork) {
     navigation: 'OSM road graph',
     count: agents.length,
     busStopCount: busStops.length,
+    busStops: busStops.map(stop => ({ ...stop })),
+    get waitingPassengerCount() {
+      return citizens.filter(citizen => citizen.transitState === 'waiting').length;
+    },
     setCitizens(nextCitizens) { citizens = Array.isArray(nextCitizens) ? nextCitizens : []; },
     update(delta) {
       const step = Math.min(delta,0.05);
