@@ -44,6 +44,11 @@ test('procedural city bus is created without external model assets', () => {
   assert.equal(bus.userData.passengerCapacity, 30);
   assert.equal(bus.userData.passengerCount, 0);
   assert.deepEqual(bus.userData.passengers, []);
+  assert.equal(bus.userData.passengerVisuals.length, 30);
+  assert.ok(bus.userData.passengerVisuals.every(rider => rider.visible === false));
+  assert.equal(bus.children.filter(child => child.name.startsWith('BUS_PASSENGER_SEAT_')).length, 12);
+  assert.equal(bus.children.filter(child => child.name.startsWith('BUS_SIDE_WINDOW_')).length, 14);
+  assert.equal(bus.children.some(child => child.name === 'BUS_UPPER_BODY'), false);
   assert.ok(bus.children.length > 25);
 });
 
