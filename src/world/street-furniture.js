@@ -16,7 +16,9 @@ export function buildAhvazStreetLightTransforms(segments, options = {}) {
     if (length < spacing) continue;
     const width=Math.max(1,Math.min(45,Number(way.width)||3.5));
     const nx=-dz/length,nz=dx/length;
-    const offset=width/2+0.18+Math.min(0.55,sidewalkWidth*0.3);
+    const curbWidth=Number.isFinite(options.curbWidth)?Math.max(0.08,options.curbWidth):0.18;
+    // Put the pole at the sidewalk center, outside the curb instead of in the roadway.
+    const offset=width/2+curbWidth+sidewalkWidth/2;
     for(let distance=spacing/2;distance<length;distance+=spacing){
       const x=a.x+dx*distance/length,z=a.z+dz*distance/length;
       for(const side of [-1,1]){
