@@ -622,3 +622,26 @@ test('law and court system is accessible from the live game menu', () => {
   assert.ok(html.includes('reportOffense(state'));
   assert.ok(html.includes('requestCourtReview(state,a.slice(12))'));
 });
+
+
+test('Ahvaz traffic signals follow a deterministic 15/3/12 second cycle', async () => {
+  const { getAhvazTrafficSignalPhase } = await import('../src/systems/traffic-ai.js');
+  const signal = { phaseOffset: 0 };
+  assert.equal(getAhvazTrafficSignalPhase(signal, 0), 'green');
+  assert.equal(getAhvazTrafficSignalPhase(signal, 14.99), 'green');
+  assert.equal(getAhvazTrafficSignalPhase(signal, 15), 'amber');
+  assert.equal(getAhvazTrafficSignalPhase(signal, 17.99), 'amber');
+  assert.equal(getAhvazTrafficSignalPhase(signal, 18), 'red');
+  assert.equal(getAhvazTrafficSignalPhase(signal, 29.99), 'red');
+  assert.equal(getAhvazTrafficSignalPhase(signal, 30), 'green');
+});
+
+test('traffic signal phase offsets are stable and invalid clock values fail safely', async () => {
+  const { getAhvazTrafficSignalPhase } = await import('../src/systems/traffic-ai.js');
+  assert.equal(getAhvazTrafficSignalPhase({ phaseOffset: 7 }, 0), 'green');
+  assert.equal(getAhvazTrafficSignalPhase({ phaseOffset: 15 }, 0), 'amber');
+  assert.equal(getAhvazTrafficSignalPhase({ phaseOffset: 18 }, 0), 'red');
+  assert.equal(getAhvazTrafficSignalPhase({ phaseOffset: Number.NaN }, Number.NaN), 'green');
+  assert.equal(getAhvazTrafficSignalPhase({}, -12), 'red');
+  assert.equal(getAhvazTrafficSignalPhase({}, 60), 'green');
+});

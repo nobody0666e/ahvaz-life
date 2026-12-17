@@ -14,7 +14,9 @@ function loadYuka() {
 }
 
 export function getAhvazTrafficSignalPhase(signal, elapsedSeconds) {
- const cycle=((elapsedSeconds+(signal?.phaseOffset||0))%30+30)%30;
+ const elapsed=Number.isFinite(Number(elapsedSeconds))?Number(elapsedSeconds):0;
+ const offset=Number.isFinite(Number(signal?.phaseOffset))?Number(signal.phaseOffset):0;
+ const cycle=((elapsed+offset)%30+30)%30;
  return cycle<15?'green':cycle<18?'amber':'red';
 }
 function getSignalApproach(vehicle,signals,elapsedSeconds) {
@@ -71,7 +73,8 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
     count: agents.length,
     trafficSignals: trafficSignals.length,
     update(delta) {
-      const step=Math.min(delta,0.05);elapsedSeconds+=step;
+      const frameDelta=Number.isFinite(Number(delta))?Math.max(0,Number(delta)):0;
+      const step=Math.min(frameDelta,0.05);elapsedSeconds+=step;
       for(const signal of trafficSignals){const phase=getAhvazTrafficSignalPhase(signal,elapsedSeconds);if(signal.lights)signal.lights.forEach((light,index)=>{light.material.emissiveIntensity=index===(phase==='red'?0:phase==='amber'?1:2)?1.8:.08;});}
       for(let index=0;index<agents.length;index++){
         const vehicle=agents[index].vehicle;if(!vehicle.active)continue;
