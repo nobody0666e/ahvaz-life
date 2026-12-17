@@ -216,25 +216,25 @@ export function advanceCityMinutes(state, minutes, random = Math.random) {
         item.tenantName = 'واحد خالی';
       }
     }
-    const absoluteEnd = end;
-    for (const job of [...state.repairJobs]) {
-      const property = state.properties.find(item => item.id === job.propertyId);
-      if (!property) { state.repairJobs = state.repairJobs.filter(item => item.id !== job.id); continue; }
-      if (absoluteEnd >= job.finishAt) {
-        property.condition = 100;
-        property.wearDays = 0;
-        property.tenantSatisfaction = Math.min(100, Math.max(0, Number(property.tenantSatisfaction ?? 100)) + 15);
-        state.repairHistory.push({ propertyId: property.id, propertyTitle: property.title, day: state.cityDay, method: 'technician', technicianId: job.technicianId, technicianName: job.technicianName, conditionBefore: job.conditionBefore, conditionAfter: 100, cost: job.cost });
-        state.repairHistory = state.repairHistory.slice(-30);
-        state.repairJobs = state.repairJobs.filter(item => item.id !== job.id);
-      } else {
-        job.status = absoluteEnd >= job.arrivalAt ? 'working' : 'travelling';
-      }
-    }
     const businessIncome = state.businesses.reduce((sum, item) => sum + Math.max(0, Number(item.dailyProfit) || 0), 0);
     const income = propertyIncome + businessIncome * daysPassed;
     state.money += income;
     state.economyIncome += income;
+  }
+  const absoluteEnd = end;
+  for (const job of [...state.repairJobs]) {
+    const property = state.properties.find(item => item.id === job.propertyId);
+    if (!property) { state.repairJobs = state.repairJobs.filter(item => item.id !== job.id); continue; }
+    if (absoluteEnd >= job.finishAt) {
+      property.condition = 100;
+      property.wearDays = 0;
+      property.tenantSatisfaction = Math.min(100, Math.max(0, Number(property.tenantSatisfaction ?? 100)) + 15);
+      state.repairHistory.push({ propertyId: property.id, propertyTitle: property.title, day: state.cityDay, method: 'technician', technicianId: job.technicianId, technicianName: job.technicianName, conditionBefore: job.conditionBefore, conditionAfter: 100, cost: job.cost });
+      state.repairHistory = state.repairHistory.slice(-30);
+      state.repairJobs = state.repairJobs.filter(item => item.id !== job.id);
+    } else {
+      job.status = absoluteEnd >= job.arrivalAt ? 'working' : 'travelling';
+    }
   }
   let newEvent = null;
   const crossedHours = Math.floor(end / 60) - Math.floor(start / 60);
