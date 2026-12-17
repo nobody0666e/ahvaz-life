@@ -57,6 +57,8 @@ test('city bus includes passenger windows, doors, wheels and front/rear lights',
   assert.equal(names.filter(name => name === 'BUS_TAILLIGHT').length, 2);
   assert.equal(bus.userData.passengerDoors.length, 2);
   assert.ok(bus.userData.passengerDoors.every(door => Number.isFinite(door.userData.openAngle)));
+  assert.ok(bus.userData.passengerDoors.every(door => door.userData.openAngle * Math.sign(door.position.x) < 0),
+    'doors should swing outward from the bus body');
   for (const door of bus.userData.passengerDoors) {
     const panel = door.children.find(child => child.name.startsWith('BUS_PASSENGER_DOOR_PANEL_'));
     assert.ok(panel, 'door pivot should contain a separate glass panel');
