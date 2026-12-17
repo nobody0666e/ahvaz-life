@@ -251,6 +251,9 @@ export async function createTrafficSimulation(cars, roadNetwork) {
     get waitingPassengerCount() {
       return citizens.filter(citizen => citizen.transitState === 'waiting').length;
     },
+    get onboardPassengerCount() {
+      return agents.reduce((total, agent) => total + (agent.car.isBus ? Number(agent.car.g?.userData?.visiblePassengerCount || 0) : 0), 0);
+    },
     get activePassengerTransitionCount() {
       return agents.reduce((total, agent) => total + agent.passengerTransitions.length, 0);
     },
