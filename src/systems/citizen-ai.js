@@ -303,7 +303,7 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     const agent = agents.find(item => item.citizen.id === citizenId);
     if (!agent) return { ok: false, message: 'شهروند موردنظر در شهر فعال نیست.' };
     if (!activeNetwork?.nodes?.length) return { ok: false, message: 'شبکه مسیرهای شهر هنوز آماده نیست.' };
-    const maintenancePois = (activeNetwork.pois || []).filter(poi => poiMatches(poi, 'work', agent.citizen.role));
+    const maintenancePois = (activeNetwork.pois || []).filter(poi => Number.isFinite(poi?.x) && Number.isFinite(poi?.z) && poiMatches(poi, 'work', agent.citizen.role));
     if (!maintenancePois.length) return { ok: false, message: 'مقصد تعمیرگاهی معتبر در داده‌های نقشه پیدا نشد.' };
     const candidates = maintenancePois.slice().sort((a, b) =>
       Math.hypot(a.x - agent.vehicle.position.x, a.z - agent.vehicle.position.z) -
