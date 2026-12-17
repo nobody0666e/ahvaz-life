@@ -37,3 +37,54 @@ export function findNearestAhvazBusStop(point, stopRecords, maxDistance = 8) {
   }
   return nearest;
 }
+
+
+export function findAhvazBusRoadRoute(roadNetwork, fromStop, toStop) {
+  const graphNodes = Array.isArray(roadNetwork?.nodes) ? roadNetwork.nodes : [];
+  if (!fromStop || !toStop || !Number.isFinite(fromStop.x) || !Number.isFinite(fromStop.z) ||
+      !Number.isFinite(toStop.x) || !Number.isFinite(toStop.z) || graphNodes.length < 2) return null;
+  let start = null, goal = null, startDistance = Infinity, goalDistance = Infinity;
+  for (const node of graphNodes) {
+    if (!Number.isFinite(node?.x) || !Number.isFinite(node?.z) || node.id == null) continue;
+    const a = Math.hypot(node.x - fromStop.x, node.z - fromStop.z);
+    const b = Math.hypot(node.x - toStop.x, node.z - toStop.z);
+    if (a < startDistance) { start = node; startDistance = a; }
+    if (b < goalDistance) { goal = node; goalDistance = b; }
+  }
+  if (!start || !goal || startDistance > 80 || goalDistance > 80) return null;
+  const startId = String(start.id), goalId = String(goal.id);
+  if (startId === goalId) return { nodes: [start], distance: startDistance + goalDistance };
+  const byId = new Map(graphNodes.map(node => [String(node.id), node]));
+  const distances = new Map([[startId, 0]]);
+  const previous = new Map();
+  const open = [{ id: startId, distance: 0 }];
+  while (open.length) {
+    open.sort((a,b) => a.distance - b.distance);
+    const currentEntry = open.shift();
+    if (currentEntry.distance !== distances.get(currentEntry.id)) continue;
+    if (currentEntry.id === goalId) break;
+    const current = byId.get(currentEntry.id);
+    for (const edge of current?.edges || []) {
+      const nextId = String(edge.id);
+      if (!byId.has(nextId)) continue;
+      const cost = Number(edge.cost);
+      if (!Number.isFinite(cost) || cost <= 0) continue;
+      const candidate = currentEntry.distance + cost;
+      if (candidate < (distances.get(nextId) ?? Infinity)) {
+        distances.set(nextId, candidate);
+        previous.set(nextId, currentEntry.id);
+        open.push({ id: nextId, distance: candidate });
+      }
+    }
+  }
+  if (!distances.has(goalId)) return null;
+  const route = [goal];
+  let cursor = goalId;
+  while (cursor !== startId) {
+    cursor = previous.get(cursor);
+    if (!cursor || !byId.has(cursor)) return null;
+    route.push(byId.get(cursor));
+  }
+  route.reverse();
+  return { nodes: route, distance: startDistance + distances.get(goalId) + goalDistance };
+}
