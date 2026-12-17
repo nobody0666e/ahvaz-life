@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createSaveSystem } from '../src/core/save-system.js';
-import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, assignPropertyUnit, listPropertyUnitForSale, cancelPropertyUnitListing, renewPropertyLease, reletProperty, repairProperty, orderPropertyRepair, sellProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from '../src/systems/life-simulation.js';
+import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, assignPropertyUnit, listPropertyUnitForSale, cancelPropertyUnitListing, createPropertyUnitOffer, resolvePropertyUnitOffer, renewPropertyLease, reletProperty, repairProperty, orderPropertyRepair, sellProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from '../src/systems/life-simulation.js';
 import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-settings.js';
 import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
 import { WORLD_SCALE, HUMAN_METRICS, getHumanEyeHeight, getHumanCollisionRadius, getAdultHumanHeight, getNpcWalkingSpeed } from '../src/core/human-scale.js';
@@ -1040,6 +1040,41 @@ test('unit assignment clearly marks missing building details as estimated and pa
   assert.equal(result.unit.totalUnits,1);
 });
 
+
+test('NPC buyers make persistent offers and accepted offers sell only the listed apartment unit', () => {
+  const state = createLifeState({ money: 0, cityDay: 4 });
+  state.properties = [
+    { id: 'unit-offer-a', title: 'آپارتمان کیانپارس', price: 200000000, dailyRent: 100000, occupied: true, tenantId: 'tenant-a', tenantName: 'مستأجر', lease: { status: 'active', daysRemaining: 18, dailyRent: 100000 }, condition: 100, mapLocation: { osmId: 'way/900', x: 1, z: 2 }, unitAssignment: { buildingId: 'way/900', floor: 2, unitNumber: 3, parking: 'unknown', listing: { active: true, askingPrice: 220000000, listedDay: 4 } } },
+    { id: 'unit-offer-b', title: 'واحد دوم همان ساختمان', price: 190000000, dailyRent: 90000, occupied: true, tenantId: 'tenant-b', tenantName: 'مستأجر دوم', lease: { status: 'active', daysRemaining: 18, dailyRent: 90000 }, condition: 100, mapLocation: { osmId: 'way/900', x: 1, z: 2 }, unitAssignment: { buildingId: 'way/900', floor: 1, unitNumber: 2, parking: 'unknown' } }
+  ];
+  const offerResult = createPropertyUnitOffer(state, 'unit-offer-a');
+  assert.equal(offerResult.ok, true);
+  assert.ok(offerResult.offer.amount >= 198000000 && offerResult.offer.amount < 220000000);
+  const restored = createLifeState(JSON.parse(JSON.stringify(state)));
+  assert.equal(restored.properties[0].unitAssignment.listing.offer.buyerName, offerResult.offer.buyerName);
+  assert.equal(createPropertyUnitOffer(restored, 'unit-offer-a').ok, false);
+  const beforeMoney = restored.money;
+  const accepted = resolvePropertyUnitOffer(restored, 'unit-offer-a', 'accept');
+  assert.equal(accepted.ok, true);
+  assert.equal(accepted.offer.buyerId, offerResult.offer.buyerId);
+  assert.equal(restored.properties.length, 1);
+  assert.equal(restored.properties[0].id, 'unit-offer-b');
+  assert.equal(restored.properties[0].tenantName, 'مستأجر دوم');
+  assert.equal(restored.money - beforeMoney, accepted.salePrice);
+});
+
+test('NPC buyer offers can be rejected without removing the listing or changing ownership', () => {
+  const state = createLifeState({ cityDay: 2, properties: [
+    { id: 'unit-reject', title: 'واحد گلستان', price: 125000000, condition: 100, mapLocation: { osmId: 'way/901', x: 0, z: 0 }, unitAssignment: { buildingId: 'way/901', unitNumber: 1, floor: 1, parking: 'unknown', listing: { active: true, askingPrice: 130000000, listedDay: 2 } } }
+  ] });
+  assert.equal(createPropertyUnitOffer(state, 'unit-reject').ok, true);
+  const rejected = resolvePropertyUnitOffer(state, 'unit-reject', 'reject');
+  assert.equal(rejected.ok, true);
+  assert.equal(state.properties.length, 1);
+  assert.equal(state.properties[0].unitAssignment.listing.active, true);
+  assert.equal(state.properties[0].unitAssignment.listing.offer.status, 'rejected');
+  assert.equal(createPropertyUnitOffer(state, 'unit-reject').ok, true);
+});
 
 test('apartment unit sale listings validate ownership, persist and can be cancelled', () => {
   const state = createLifeState({ money: 500000000, cityDay: 4 });
