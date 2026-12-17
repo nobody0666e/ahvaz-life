@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildAhvazUrbanFurnitureTransforms, findNearestAhvazBench } from '../src/world/urban-furniture.js';
-import { findNearestAhvazBusStop } from '../src/world/bus-stop-structures.js';
+import { findNearestAhvazBusStop, findAhvazBusRoadRoute } from '../src/world/bus-stop-structures.js';
 import { buildOverpassQuery } from '../src/world/ahvaz-osm-world.js';
 
 const road = [{ a: { x: 0, z: 0 }, b: { x: 100, z: 0 } }];
@@ -125,4 +125,18 @@ test('browser exposes OSM bus stops as a grounded waiting interaction', () => {
   assert.ok(html.includes("action:'waitBusStop'"));
   assert.ok(html.includes('advanceCityMinutes(state,5)'));
   assert.ok(world.includes('busStopRecords'));
+});
+
+
+test('bus route planner finds the shortest connected street path between mapped stops', () => {
+  const network = { nodes: [
+    { id: 'a', x: 0, z: 0, edges: [{ id: 'b', cost: 100 }, { id: 'c', cost: 60 }] },
+    { id: 'b', x: 100, z: 0, edges: [{ id: 'a', cost: 100 }, { id: 'd', cost: 100 }] },
+    { id: 'c', x: 0, z: 60, edges: [{ id: 'a', cost: 60 }, { id: 'd', cost: 60 }] },
+    { id: 'd', x: 100, z: 60, edges: [{ id: 'b', cost: 100 }, { id: 'c', cost: 60 }] }
+  ] };
+  const route = findAhvazBusRoadRoute(network, { x: 0, z: 0 }, { x: 100, z: 60 });
+  assert.deepEqual(route.nodes.map(node => node.id), ['a', 'c', 'd']);
+  assert.equal(route.distance, 120);
+  assert.equal(findAhvazBusRoadRoute(network, { x: 0, z: 0 }, { x: 500, z: 500 }), null);
 });
