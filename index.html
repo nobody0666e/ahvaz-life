@@ -902,7 +902,7 @@ function frame(){
    n.locomotion.update(dt,n.velocity);
   });
  }
- if(trafficAI)trafficAI.update(dt);environmentAssets.update(elapsed);
+ if(trafficAI)trafficAI.update(dt,state.hour);environmentAssets.update(elapsed);
   if(ahvazHeightGrid){for(const citizen of npcs){const y=sampleTerrainHeight(ahvazHeightGrid,citizen.p.position.x,citizen.p.position.z);if(y!==null)citizen.p.position.y=y;}for(const car of cars){const y=sampleTerrainHeight(ahvazHeightGrid,car.g.position.x,car.g.position.z);if(y!==null)car.g.position.y=y;}if(state.inMotorcycle){const y=sampleTerrainHeight(ahvazHeightGrid,motorcycle.position.x,motorcycle.position.z);if(y!==null)motorcycle.position.y=y;}}
  cameraController.setMode(state.cameraMode);cameraController.update(yaw);if(state.inCar)player.visible=false;
  if(acc>1){acc=0;const cityEvent=advanceCityMinutes(state,2);if(cityEvent)say('رویداد شهری: '+cityEvent.title);updateAhvazClimate();update()}
