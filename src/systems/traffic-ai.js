@@ -63,27 +63,36 @@ export async function createTrafficSimulation(cars, roadNetwork) {
         if (car.g) car.g.position.set(car.x,0,car.z);
       }
     }
-    let target;
+    let target, route;
     if (car.isBus && busStops.length) {
       const candidates = busStops
         .filter(stop => stop.id !== agent.lastStopId)
         .map(stop => ({stop,distance:Math.hypot(stop.x-vehicle.position.x,stop.z-vehicle.position.z)}))
         .filter(item => item.distance > 12)
         .sort((a,b) => a.distance-b.distance);
-      const selected = candidates[0] || busStops
-        .map(stop => ({stop,distance:Math.hypot(stop.x-vehicle.position.x,stop.z-vehicle.position.z)}))
-        .sort((a,b) => b.distance-a.distance)[0];
-      if (!selected) return false;
-      agent.targetStop = selected.stop;
-      target = selected.stop;
+      if (!candidates.length) {
+        candidates.push(...busStops
+          .map(stop => ({stop,distance:Math.hypot(stop.x-vehicle.position.x,stop.z-vehicle.position.z)}))
+          .sort((a,b) => b.distance-a.distance));
+      }
+      for (const candidate of candidates) {
+        const candidateRoute = findRoadRoute(roadNetwork,{x:vehicle.position.x,z:vehicle.position.z},candidate.stop);
+        if (candidateRoute.length >= 2) {
+          agent.targetStop = candidate.stop;
+          target = candidate.stop;
+          route = candidateRoute;
+          break;
+        }
+      }
+      if (!route) return false;
     } else {
       const candidates = nodes.filter(node => Math.hypot(node.x-vehicle.position.x,node.z-vehicle.position.z)>35);
       const pool = candidates.length ? candidates : nodes;
       target = pool[Math.floor(Math.random()*pool.length)];
       agent.targetStop = null;
+      route = findRoadRoute(roadNetwork,{x:vehicle.position.x,z:vehicle.position.z},target);
+      if (route.length < 2) return false;
     }
-    const route = findRoadRoute(roadNetwork,{x:vehicle.position.x,z:vehicle.position.z},target);
-    if (route.length < 2) return false;
     const path = new YUKA.Path();
     path.add(new YUKA.Vector3(vehicle.position.x,0,vehicle.position.z));
     for (const node of route) {
