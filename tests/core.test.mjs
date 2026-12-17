@@ -653,7 +653,9 @@ test('property condition affects rent, resale value and tenant satisfaction', ()
   const bought = purchaseProperty(state, 'apartment_kianpars');
   const property = state.properties[0];
   assert.equal(property.tenantSatisfaction, 100);
-  property.condition = 40;
+  const baseIncome = getInvestmentSummary(state).dailyIncome;
+  assert.equal(baseIncome, 390000);
+  state.properties[0].condition = 40;
   assert.equal(getInvestmentSummary(state).dailyIncome, 292500);
   advanceCityMinutes(state, 2 * 1440, () => 1);
   let currentProperty = state.properties[0];
