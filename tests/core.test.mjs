@@ -13,6 +13,8 @@ import { AHVAZ_OSM_CONFIG, buildOverpassQuery, buildRoadNetwork, isBlockedByFoot
 import { reportOffense, payFine, requestCourtReview, resolveCourtCase, getLawSummary } from '../src/systems/law-system.js';
 import { createNpcSocialSimulation, getNpcActivity } from '../src/systems/npc-social.js';
 import { findRoadRoute, poiMatches } from '../src/systems/citizen-ai.js';
+import { createTaxiRoadTrip, advanceTaxiRoadTrip } from '../src/systems/taxi-service.js';
+import { dispatchNearestTaxi, cancelTaxiDispatch, createTaxiFleet, setTaxiAvailability } from '../src/systems/taxi-dispatch.js';
 import { GEMMA_NPC_MODEL, buildNpcMessages, buildNpcSystemPrompt } from '../src/systems/gemma-npc.js';
 import { AHVAZ_GENERATED_STREET_ASSET, normalizeGeneratedAsset } from '../src/world/generated-ahvaz-street.js';
 
@@ -959,4 +961,79 @@ test('landlord Mahmoud is a named walking citizen and seeks mapped real-estate o
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(html.includes('const profile=CITY_NPCS[i]||null'));
   assert.ok(html.includes('if(citizen?.profileId)openNpcChat(citizen.profileId)'));
+});
+
+
+test('taxi road trips follow mapped streets and calculate a route-based fare', () => {
+  const network = { nodes: [
+    { id: 'a', x: 0, z: 0, edges: [{ id: 'b', cost: 100 }] },
+    { id: 'b', x: 100, z: 0, edges: [{ id: 'a', cost: 100 }, { id: 'c', cost: 100 }] },
+    { id: 'c', x: 200, z: 0, edges: [{ id: 'b', cost: 100 }] }
+  ] };
+  const trip = createTaxiRoadTrip(network, { x: 0, z: 0 }, { x: 200, z: 0 });
+  assert.equal(trip.ok, true);
+  assert.equal(trip.distanceMeters, 200);
+  assert.equal(trip.route.length, 3);
+  assert.equal(advanceTaxiRoadTrip(trip, 20).done, true);
+});
+
+test('taxi dispatch chooses the closest reachable available cab by road distance', () => {
+  const network = { nodes: [
+    { id: 'a', x: 0, z: 0, edges: [{ id: 'b', cost: 100 }] },
+    { id: 'b', x: 100, z: 0, edges: [{ id: 'a', cost: 100 }, { id: 'c', cost: 100 }, { id: 'e', cost: 10 }] },
+    { id: 'c', x: 200, z: 0, edges: [{ id: 'b', cost: 100 }] },
+    { id: 'e', x: 90, z: 0, edges: [{ id: 'b', cost: 10 }] }
+  ] };
+  const result = dispatchNearestTaxi(network, [
+    { id: 'far', x: 200, z: 0 }, { id: 'near', x: 90, z: 0 },
+    { id: 'busy', x: 0, z: 0, available: false }
+  ], { x: 100, z: 0 });
+  assert.equal(result.ok, true);
+  assert.equal(result.taxi.id, 'near');
+});
+
+test('taxi fleet is deterministic, distributed across the road graph and stateful', () => {
+  const nodes = Array.from({ length: 30 }, (_, i) => ({ id: String(i), x: i * 10, z: -i * 3 }));
+  const fleet = createTaxiFleet(nodes, 8);
+  assert.equal(fleet.length, 8);
+  assert.deepEqual(fleet, createTaxiFleet(nodes, 8));
+  assert.equal(new Set(fleet.map(taxi => taxi.x + ':' + taxi.z)).size, fleet.length);
+  assert.ok(fleet.at(-1).x > fleet[0].x);
+  assert.equal(setTaxiAvailability(fleet, fleet[0].id, false), true);
+  assert.equal(fleet[0].status, 'busy');
+  assert.equal(setTaxiAvailability(fleet, fleet[0].id, true, { x: 12, z: 13 }), true);
+  assert.deepEqual({ x: fleet[0].x, z: fleet[0].z }, { x: 12, z: 13 });
+});
+
+test('live world creates a persistent taxi fleet from OSM roads and streams visibility around the player', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const world = readFileSync(new URL('../src/world/taxi-fleet-world.js', import.meta.url), 'utf8');
+  assert.ok(html.includes('createAhvazTaxiFleetWorld({THREE:T,scene,roadNodes:citizenRoadNetwork.nodes,count:12})'));
+  assert.ok(html.includes('taxiFleetWorld.update({x:player.position.x,z:player.position.z})'));
+  assert.ok(html.includes('window.__AHVAZ_TAXI_FLEET__'));
+  assert.ok(world.includes('AHVAZ_IDLE_TAXI_'));
+  assert.ok(world.includes('visibleRadius = 240'));
+  assert.ok(world.includes('setAvailability'));
+});
+
+test('Snapp app is connected to mapped-road taxi dispatch and trip completion in the live game', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes("if(a==='taxiCancel')"));
+  assert.ok(html.includes("a.startsWith('taxiTo:')"));
+  assert.ok(html.includes('dispatchNearestTaxi(citizenRoadNetwork,fleet'));
+  assert.ok(html.includes('function updateTaxiRide(seconds)'));
+  assert.ok(html.includes('advanceTaxiRoadTrip(ride.trip,seconds)'));
+  assert.ok(html.includes('if(activeTaxiRide)updateTaxiRide(dt)'));
+  assert.ok(html.includes("target==='snapp'?'taxi':target"));
+  assert.ok(html.includes('taxiFleetWorld.setAvailability(dispatch.taxi.id,false)'));
+});
+
+test('taxi cancellation restores the cab to the free fleet and applies stage-based refunds', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('function cancelActiveTaxiRide()'));
+  assert.ok(html.includes('taxiFleetWorld?.setAvailability(ride.taxiId,true,cabPosition)'));
+  assert.ok(html.includes('taxiFleetWorld?.setAvailability(ride.taxiId,true,ride.destination)'));
+  assert.ok(html.includes("window.__AHVAZ_TAXI_RIDE__={status:'cancelled',refund:result.refund}"));
+  assert.deepEqual(cancelTaxiDispatch({ stage: 'pickup', destinationTrip: { fare: 15000 } }), { ok: true, status: 'cancelled', refund: 15000 });
+  assert.deepEqual(cancelTaxiDispatch({ stage: 'ride', trip: { fare: 15000 } }), { ok: true, status: 'cancelled', refund: 7500 });
 });
