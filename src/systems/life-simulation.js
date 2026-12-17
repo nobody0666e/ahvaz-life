@@ -67,10 +67,12 @@ export function createLifeState(input = {}, now = Date.now()) {
   state.homeUtilityDebt = Math.max(0, Number(state.homeUtilityDebt) || 0);
   const rental = state.rentalHome && typeof state.rentalHome === 'object' ? state.rentalHome : {};
   const depositHeld = typeof rental.depositHeld === 'boolean' ? rental.depositHeld : Boolean(rental.active);
+  const normalizedLeaseDays = Math.max(0, Math.floor(Number(rental.daysRemaining) || 0));
+  const leaseIsActive = Boolean(rental.active) && normalizedLeaseDays > 0;
   state.rentalHome = {
-    active: Boolean(rental.active),
-    status: rental.active ? 'active' : (depositHeld ? 'expired' : 'none'),
-    daysRemaining: Math.max(0, Math.floor(Number(rental.daysRemaining) || 0)),
+    active: leaseIsActive,
+    status: leaseIsActive ? 'active' : (depositHeld ? 'expired' : 'none'),
+    daysRemaining: normalizedLeaseDays,
     dailyRent: 180000,
     rentDebt: Math.max(0, Number(rental.rentDebt) || 0),
     deposit: 360000,
@@ -198,6 +200,7 @@ export function purchaseItem(state, itemId) {
   const item = SHOP_CATALOG[itemId];
   if (!item) return { ok: false, message: 'این کالا در فروشگاه موجود نیست.' };
   if (itemId === 'home' && state.home) return { ok: false, message: 'از قبل خانه داری.' };
+  if (itemId === 'home' && (state.rentalHome.active || state.rentalHome.depositHeld || state.rentalHome.rentDebt > 0 || state.homeUtilityDebt > 0)) return { ok: false, message: 'پیش از خرید خانه، قرارداد اجاره و بدهی‌های قبلی را تسویه و تحویل بده.' };
   if (itemId === 'vehicle' && state.vehicle.owned) return { ok: false, message: 'از قبل خودرو داری.' };
   if (itemId === 'motorcycle' && state.vehicle.motorcycleOwned) return { ok: false, message: 'از قبل موتورسیکلت داری.' };
   const discount = state.activeEvent?.id === 'market-sale' && ['food', 'water'].includes(itemId) ? 0.8 : 1;
