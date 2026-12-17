@@ -222,7 +222,7 @@ test('browser entry point does not add randomly positioned environment buildings
   assert.ok(html.includes("groups:['palms','street-props']"));
   assert.ok(html.includes('isPlacementSafe:({x,z,group})=>!isBlockedByFootprints'));
   assert.ok(!html.includes("groups:['palms','pedestrians','street-props']"));
-  assert.ok(html.includes('loadAhvazOsmWorld({THREE:T,scene,materials:mats,cars,render:{roads:false,buildings:false,busStops:false},onProgress:'));
+  assert.ok(html.includes('loadAhvazOsmWorld({THREE:T,scene,materials:mats,cars,render:{roads:true,buildings:true,busStops:true},onProgress:'));
 });
 
 test('environment assets support collision-safe placement and selected groups', () => {
