@@ -84,13 +84,13 @@ function makeRoofParapets(THREE,buildings,material,heightGrid){
 }
 
 
-function makeFacadeDetails(THREE,transforms,material,name,groundOffset=0){
+function makeFacadeDetails(THREE,transforms,material,name,heightGrid=null){
   if(!transforms.length||!THREE.InstancedMesh)return null;
   const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),material,transforms.length);
   mesh.name=name;
   const dummy=new THREE.Object3D();
   transforms.forEach((item,index)=>{
-    const ground=groundOffset&&heightGrid?0:0;
+    const ground=heightGrid?(sampleTerrainHeight(heightGrid,item.x,item.z)??0):0;
     dummy.position.set(item.x,item.y+ground,item.z);
     dummy.rotation.set(0,item.yaw,0);
     dummy.scale.set(item.width,item.height,item.depth);
@@ -165,7 +165,7 @@ export async function createAhvazBuildingStreaming({THREE,scene,heightGrid=null,
         const parapets=makeRoofParapets(THREE,chunk.buildings||[],roofMaterial,heightGrid);if(parapets)group.add(parapets);
         const balconies=makeFacadeBalconies(THREE,chunk.buildings||[],balconyMaterial,balconyRailMaterial,heightGrid);if(balconies)group.add(balconies);
         const acTransforms=buildFacadeACTransforms(chunk.buildings||[],{maxTotal:1400});
-        const acUnits=makeFacadeDetails(THREE,acTransforms,acMaterial,'AHVAZ_OSM_FACADE_AC_UNITS');if(acUnits)group.add(acUnits);
+        const acUnits=makeFacadeDetails(THREE,acTransforms,acMaterial,'AHVAZ_OSM_FACADE_AC_UNITS',heightGrid);if(acUnits)group.add(acUnits);
         group.userData.facadeWindowInstances=windows?.count||windows?.userData?.instanceCount||0;
         group.userData.facadeDoorInstances=doors?.count||doors?.userData?.instanceCount||0;
         group.userData.roofParapetInstances=parapets?.count||parapets?.userData?.instanceCount||0;
