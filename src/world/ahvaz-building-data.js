@@ -8,6 +8,19 @@ export const AHVAZ_BUILDING_CONFIG = Object.freeze({
 
 export function getAhvazBuildingChunkKey(x,z){return x+':'+z;}
 
+export const AHVAZ_NEIGHBORHOOD_CENTERS = Object.freeze({
+  'کیانپارس': Object.freeze({ lat: 31.3413, lon: 48.6835 }),
+  'گلستان': Object.freeze({ lat: 31.2895, lon: 48.6431 }),
+  'زیتون کارمندی': Object.freeze({ lat: 31.3359, lon: 48.7094 }),
+  'امانیه': Object.freeze({ lat: 31.3211, lon: 48.6663 })
+});
+
+export function getAhvazNeighborhoodAnchor(district) {
+  const center = AHVAZ_NEIGHBORHOOD_CENTERS[district];
+  if (!center) return null;
+  return { ...center, ...projectAhvazBuildingCoordinate([center.lon, center.lat]) };
+}
+
 export function projectAhvazBuildingCoordinate(coord,center=AHVAZ_BUILDING_CONFIG.center){
   const metersPerLat=111320;
   const metersPerLon=metersPerLat*Math.cos(center.lat*Math.PI/180);
@@ -37,7 +50,7 @@ export function findNearestAhvazBuilding(chunks, point, options = {}) {
     for (const building of chunk?.buildings || []) {
       const tags = building?.tags || {};
       const kind = String(tags.building || tags['building:part'] || '').toLowerCase();
-      if (use === 'residential' && (tags.shop || tags.amenity || tags.office || ['retail','commercial','industrial'].includes(kind))) continue;
+      if (use === 'residential' && (!['yes','house','detached','semidetached_house','terrace','apartments','residential','dormitory','bungalow','houseboat'].includes(kind) || tags.shop || tags.amenity || tags.office)) continue;
       if (use === 'commercial' && !tags.shop && !tags.amenity && !['retail','commercial','supermarket','kiosk'].includes(kind)) continue;
       if (use === 'office' && !tags.office && !['office','commercial'].includes(kind)) continue;
       const points = building.points;
