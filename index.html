@@ -764,8 +764,8 @@ ahvazTerrainPromise.then(heightGrid=>createAhvazBuildingStreaming({THREE:T,scene
      player.position.set(layout.bounds.centerX,baseY+0.14,layout.bounds.centerZ);
      activeBuildingInterior={id:layout.buildingId,baseY,layout};
      setInteriorButton(true);
-     window.__AHVAZ_BUILDING_INTERIORS__={status:'ready',active:true,buildingId:layout.buildingId,estimated:true,roomCount:layout.rooms.length,interact:enterNearestBuilding,findEntrances:()=>buildFacadeDoorTransforms(cityBuildingFootprints,{maxTotal:1800}).filter(door=>{const building=cityBuildingFootprints.find(item=>String(item.id)===String(door.id));return !!buildBuildingInteriorLayout(building);})};
-     say('وارد فضای داخلی تقریبی ساختمان شدی. برای خروج از دکمهٔ خروج یا کلید E استفاده کن.');
+     window.__AHVAZ_BUILDING_INTERIORS__={status:'ready',active:true,buildingId:layout.buildingId,estimated:true,usage:layout.usage||'residential',commercialCategory:layout.commercialCategory||null,roomCount:layout.rooms.length,interactables:interiorSceneGroup.userData.interactables||[],interact:enterNearestBuilding,findEntrances:()=>buildFacadeDoorTransforms(cityBuildingFootprints,{maxTotal:1800}).filter(door=>{const building=cityBuildingFootprints.find(item=>String(item.id)===String(door.id));return !!buildBuildingInteriorLayout(building);})};
+     const useLabels={residential:'خانه',shop:'فروشگاه',restaurant:'رستوران',cafe:'کافه',pharmacy:'داروخانه',bank:'بانک'};say('وارد '+(useLabels[layout.usage]||'فضای داخلی')+' شدی. این چیدمان تخمینی است؛ برای خروج از دکمهٔ خروج یا کلید E استفاده کن.');
      return true;
    }
    interactWithBuilding=enterNearestBuilding;
