@@ -661,6 +661,7 @@ test('property condition affects rent, resale value and tenant satisfaction', ()
   let currentProperty = state.properties[0];
   assert.equal(currentProperty.tenantSatisfaction, 96);
   currentProperty.tenantSatisfaction = 20;
+  currentProperty.lease.daysRemaining = 5;
   const renewed = renewPropertyLease(state, currentProperty.id);
   assert.equal(renewed.ok, false);
   currentProperty = state.properties[0];
