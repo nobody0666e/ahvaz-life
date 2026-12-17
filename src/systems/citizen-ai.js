@@ -367,6 +367,11 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     return boarded.length;
   }
 
+  function getTransitBusPassengerCount(busId = 'player') {
+    const id = String(busId);
+    return agents.filter(agent => agent.onBus && agent.transitBusId === id).length;
+  }
+
   function setTransitBusPosition(position, busId = 'player') {
     const id = String(busId);
     if (position && Number.isFinite(position.x) && Number.isFinite(position.z)) {
@@ -419,6 +424,7 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     setClock,
     boardAtBusStop,
     setTransitBusPosition,
+    getTransitBusPassengerCount,
     disembarkAtBusStop,
     get onboardPassengers() { return agents.filter(agent => agent.onBus).length; },
     update(delta, nextClock) {

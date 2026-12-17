@@ -425,7 +425,11 @@ function refreshTransitArrivalBoard(){
   const stop=document.createElement('span');stop.className='transit-board-stop';stop.textContent=item.next.stop?.name||'ایستگاه بعدی';
   const eta=document.createElement('span');eta.className='transit-board-eta';
   eta.textContent=item.bus.waitingAtSignal?'توقف پشت چراغ':item.next.etaSeconds<=0?'همین حالا':Math.ceil(item.next.etaSeconds/60)+' دقیقه';
-  row.append(route,stop,eta);list.appendChild(row);
+  const occupancy=document.createElement('span');occupancy.className='transit-board-occupancy';
+  const passengers=citizenAI?.getTransitBusPassengerCount('city-'+item.bus.lineIndex)||0;
+  occupancy.textContent='مسافر '+passengers+' از '+item.bus.capacity;
+  occupancy.setAttribute('aria-label','ظرفیت اتوبوس: '+passengers+' مسافر از '+item.bus.capacity);
+  row.append(route,stop,eta,occupancy);list.appendChild(row);
  }
 }
 function refreshMappedBusStops(){mappedBusStopRecords=collectAhvazBusStopRecords(liveBusStopRecords,offlineCityPois);const visibleShelters=ahvazRoadStream?.setBusStops(mappedBusStopRecords)||0;window.__AHVAZ_TRANSIT__={status:'ready',source:'OpenStreetMap live + offline chunks',mappedStops:mappedBusStopRecords.length,liveStops:collectAhvazBusStopRecords(liveBusStopRecords).length,offlineStops:collectAhvazBusStopRecords(offlineCityPois).length,visibleShelters};return mappedBusStopRecords;}
@@ -801,7 +805,7 @@ function dispatchAutonomousCityBus(bus){
   const busId='city-'+bus.lineIndex;
   const first=sampleAhvazBusTrip(trip);
   if(first){bus.visual.position.set(first.x,0,first.z);bus.visual.rotation.y=first.yaw;citizenAI?.setTransitBusPosition(first,busId);}
-  const boarded=citizenAI?.boardAtBusStop(from,{capacity:8,radius:18,busId})||0;
+  const boarded=citizenAI?.boardAtBusStop(from,{capacity:bus.capacity,radius:18,busId})||0;
   bus.trip.boardedAtOrigin=boarded;
   return true;
  }
@@ -815,7 +819,7 @@ function ensureAutonomousCityBuses(){
   const body=visual.children[0];
   if(body?.material){body.material=body.material.clone();body.material.color.setHex(autonomousBusLineColors[lineIndex]);}
   scene.add(visual);
-  const bus={lineIndex,visual,trip:null,from:null,to:null,routeSign:createAutonomousBusRouteSign(visual,lineIndex),launchDelaySeconds:lineIndex*35,retrySeconds:0};
+  const bus={lineIndex,visual,trip:null,from:null,to:null,capacity:8,routeSign:createAutonomousBusRouteSign(visual,lineIndex),launchDelaySeconds:lineIndex*35,retrySeconds:0};
   autonomousCityBuses.push(bus);
  }
 }
@@ -839,7 +843,7 @@ function updateAutonomousCityBuses(dt){
    citizenAI?.setTransitBusPosition(sample,busId);
    if(sample.stopped&&sample.stop?.id!==bus.trip.announcedStopId){
     bus.trip.announcedStopId=sample.stop.id;
-    const boarded=citizenAI?.boardAtBusStop(sample.stop,{capacity:8,radius:18,busId})||0;
+    const boarded=citizenAI?.boardAtBusStop(sample.stop,{capacity:bus.capacity,radius:18,busId})||0;
     bus.trip.lastStopBoarded=boarded;
    }
   }
@@ -854,7 +858,7 @@ function updateAutonomousCityBuses(dt){
      bus.trip=trip;bus.from=previousTo;bus.to=previousFrom;updateAutonomousBusRouteSign(bus);
      const first=sampleAhvazBusTrip(trip);
      if(first)citizenAI?.setTransitBusPosition(first,busId);
-     const boarded=citizenAI?.boardAtBusStop(previousTo,{capacity:8,radius:18,busId})||0;
+     const boarded=citizenAI?.boardAtBusStop(previousTo,{capacity:bus.capacity,radius:18,busId})||0;
      bus.trip.boardedAtOrigin=boarded;
      continue;
     }

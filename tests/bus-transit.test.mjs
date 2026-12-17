@@ -182,3 +182,15 @@ test('mapped terminals expose three numbered in-game boarding platforms', () => 
   assert.ok(html.includes('سکوی بازی '));
   assert.ok(html.includes('isAhvazMappedBusTerminal(item.bus.to)'));
 });
+
+
+test('citizen AI exposes isolated per-bus passenger counts for live capacity displays', () => {
+  const ai = readFileSync(new URL('../src/systems/citizen-ai.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(ai.includes('function getTransitBusPassengerCount(busId = \'player\')'));
+  assert.ok(ai.includes('getTransitBusPassengerCount,'));
+  assert.ok(html.includes('capacity:8,routeSign:createAutonomousBusRouteSign'));
+  assert.ok(html.includes('getTransitBusPassengerCount(\'city-\'+item.bus.lineIndex)'));
+  assert.ok(html.includes('مسافر '+ ' + passengers + ' + ' از '));
+  assert.ok(html.includes('capacity:bus.capacity'));
+});
