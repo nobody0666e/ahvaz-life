@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { createSaveSystem } from '../src/core/save-system.js';
-import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, purchasePropertyWithMortgage, payMortgageInstallment, applyBankLoan, applySecuredBankLoan, payBankLoanInstallment, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, assignPropertyUnit, listPropertyUnitForSale, cancelPropertyUnitListing, createPropertyUnitOffer, counterPropertyUnitOffer, resolvePropertyUnitOffer, renewPropertyLease, reletProperty, repairProperty, orderPropertyRepair, sellProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from '../src/systems/life-simulation.js';
+import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, purchasePropertyWithMortgage, payMortgageInstallment, applyBankLoan, applySecuredBankLoan, payBankLoanInstallment, settleDefaultedBankLoan, forecloseBankLoanCollateral, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, assignPropertyUnit, listPropertyUnitForSale, cancelPropertyUnitListing, createPropertyUnitOffer, counterPropertyUnitOffer, resolvePropertyUnitOffer, renewPropertyLease, reletProperty, repairProperty, orderPropertyRepair, sellProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from '../src/systems/life-simulation.js';
 import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-settings.js';
 import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
 import { WORLD_SCALE, HUMAN_METRICS, getHumanEyeHeight, getHumanCollisionRadius, getAdultHumanHeight, getNpcWalkingSpeed } from '../src/core/human-scale.js';
@@ -1368,4 +1368,57 @@ test('secured bank loan requires a minimum credit score and rejects invalid guar
   assert.equal(applySecuredBankLoan(state, { kind: 'guarantor', npcId: CITY_NPCS[0].id }).ok, false);
   state.creditScore = 650;
   assert.equal(applySecuredBankLoan(state, { kind: 'guarantor', npcId: LANDLORD_NPC.id }).ok, false);
+});
+
+test('secured bank loan defaults after three missed periods, records one warning and persists grace deadline', () => {
+  const state = createLifeState({ money: 200000000, cityDay: 1, creditScore: 700 });
+  assert.equal(purchaseProperty(state, 'apartment_golestan').ok, true);
+  const property = state.properties[0];
+  assert.equal(applySecuredBankLoan(state, { kind: 'property', propertyId: property.id }).ok, true);
+  const due = state.bankLoan.nextDueDay;
+  state.cityDay = due + 7 + 60;
+  advanceCityMinutes(state, 1, () => 1);
+  assert.equal(state.bankLoan.status, 'defaulted');
+  assert.equal(state.bankLoan.missedPayments, 3);
+  assert.equal(state.bankLoan.gracePeriodUntilDay, state.cityDay + 14);
+  assert.equal(state.bankNotices.filter(item => item.type === 'default').length, 1);
+  assert.equal(forecloseBankLoanCollateral(state).ok, false);
+  const restored = createLifeState(JSON.parse(JSON.stringify(state)));
+  assert.equal(restored.bankLoan.status, 'defaulted');
+  assert.equal(restored.bankLoan.gracePeriodUntilDay, state.bankLoan.gracePeriodUntilDay);
+});
+
+test('defaulted property collateral is released only after warning grace period and explicit foreclosure', () => {
+  const state = createLifeState({ money: 200000000, cityDay: 1, creditScore: 700 });
+  assert.equal(purchaseProperty(state, 'apartment_golestan').ok, true);
+  const property = state.properties[0];
+  assert.equal(applySecuredBankLoan(state, { kind: 'property', propertyId: property.id }).ok, true);
+  state.cityDay = state.bankLoan.nextDueDay + 67;
+  advanceCityMinutes(state, 1, () => 1);
+  assert.equal(sellProperty(state, property.id).ok, false);
+  state.cityDay = state.bankLoan.gracePeriodUntilDay;
+  const result = forecloseBankLoanCollateral(state);
+  assert.equal(result.ok, true);
+  assert.equal(state.bankLoan, null);
+  assert.equal(state.properties.some(item => item.id === property.id), false);
+  assert.equal(state.bankNotices.at(-1).type, 'foreclosure');
+});
+
+test('defaulted guarantor loan issues one claim notice and can be settled in full', () => {
+  const npc = CITY_NPCS.find(person => person.id !== LANDLORD_NPC.id && person.role !== 'تعمیرکار ساختمان');
+  const state = createLifeState({ money: 100000000, cityDay: 1, creditScore: 700 });
+  state.relationships[npc.id] = 90;
+  assert.equal(applySecuredBankLoan(state, { kind: 'guarantor', npcId: npc.id }).ok, true);
+  state.cityDay = state.bankLoan.nextDueDay + 67;
+  advanceCityMinutes(state, 1, () => 1);
+  assert.equal(state.bankLoan.status, 'defaulted');
+  assert.equal(state.bankLoan.guarantorClaimed, true);
+  assert.equal(state.relationships[npc.id], 75);
+  assert.equal(state.bankNotices.filter(item => item.type === 'guarantor-claim').length, 1);
+  const due = state.bankLoan.remainingPrincipal + Math.round(state.bankLoan.remainingPrincipal * state.bankLoan.monthlyInterestRate) + state.bankLoan.lateFee;
+  state.money += due;
+  const result = settleDefaultedBankLoan(state);
+  assert.equal(result.ok, true);
+  assert.equal(state.bankLoan, null);
+  assert.equal(state.bankNotices.at(-1).type, 'settled');
 });
