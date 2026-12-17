@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildFacadeWindowTransforms, buildFacadeDoorTransforms } from '../src/world/building-facades.js';
-import { buildBuildingInteriorLayout } from '../src/world/building-interiors.js';
+import { buildBuildingInteriorLayout, getInteriorEntranceWallSegments } from '../src/world/building-interiors.js';
 
 const house = { id: 'h1', height: 6.4, points: [[0,0],[12,0],[12,9],[0,9]] };
 
@@ -72,4 +72,30 @@ test('procedural interior layouts create connected rooms and usable furniture an
 test('interior generation rejects malformed and impractically large footprints', () => {
   assert.equal(buildBuildingInteriorLayout({ points: [[0,0],[1,0],[1,1]] }), null);
   assert.equal(buildBuildingInteriorLayout({ points: [[0,0],[80,0],[80,60],[0,60]] }), null);
+});
+
+test('interior entrance has a real opening with two jambs and a lintel', () => {
+  const layout = buildBuildingInteriorLayout(house);
+  const segments = getInteriorEntranceWallSegments(layout);
+  assert.equal(segments.length, 3);
+  const [left, right, lintel] = segments;
+  const openingLeft = layout.entrance.x - layout.entrance.width / 2;
+  const openingRight = layout.entrance.x + layout.entrance.width / 2;
+  assert.ok(left.x + left.width / 2 <= openingLeft + 1e-9);
+  assert.ok(right.x - right.width / 2 >= openingRight - 1e-9);
+  assert.ok(lintel.height < layout.walls.height);
+  assert.ok(Math.abs(lintel.x - layout.entrance.x) < 1e-9);
+  assert.equal(left.z, layout.bounds.minZ);
+  assert.equal(right.z, layout.bounds.minZ);
+});
+
+test('entrance opening stays within narrow building footprints', () => {
+  const layout = buildBuildingInteriorLayout({
+    id: 'narrow', points: [[0,0],[4.5,0],[4.5,7],[0,7]]
+  });
+  const segments = getInteriorEntranceWallSegments(layout);
+  assert.equal(segments.length, 3);
+  const occupiedWidth = segments.filter(segment => segment.name !== 'INTERIOR_WALL_NORTH_LINTEL')
+    .reduce((sum, segment) => sum + segment.width, 0);
+  assert.ok(occupiedWidth < layout.bounds.width);
 });
