@@ -782,3 +782,15 @@ test('home app connects the landlord, renewal and deposit handover actions', () 
   assert.ok(html.includes("action:'payHomeRent'"));
   assert.ok(html.includes('اخطار صاحب‌خانه'));
 });
+
+
+test('active rental blocks a second home purchase and malformed zero-day leases normalize as expired', () => {
+  const tenant = createLifeState({ money: 100000000 });
+  assert.equal(rentHome(tenant).ok, true);
+  assert.equal(purchaseItem(tenant, 'home').ok, false);
+  const malformed = createLifeState({
+    rentalHome: { active: true, daysRemaining: 0, depositHeld: true, rentDebt: 0 }
+  });
+  assert.equal(malformed.rentalHome.active, false);
+  assert.equal(malformed.rentalHome.status, 'expired');
+});
