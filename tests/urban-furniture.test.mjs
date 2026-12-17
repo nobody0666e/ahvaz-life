@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { buildAhvazUrbanFurnitureTransforms, findNearestAhvazBench } from '../src/world/urban-furniture.js';
+import { findNearestAhvazBusStop } from '../src/world/bus-stop-structures.js';
 import { buildOverpassQuery } from '../src/world/ahvaz-osm-world.js';
 
 const road = [{ a: { x: 0, z: 0 }, b: { x: 100, z: 0 } }];
@@ -103,4 +104,25 @@ test('browser exposes mapped benches as a sit-and-rest interaction', () => {
   assert.ok(html.includes("if(a==='sitBench')"));
   assert.ok(html.includes('advanceCityMinutes(state,20)'));
   assert.ok(html.includes('findNearestAhvazBench({x:state.x,z:state.z},mappedFurnitureRecords,2.2)'));
+});
+
+
+test('nearest mapped bus stop lookup selects the closest stop within range', () => {
+  const stops = [
+    { id: 'far', x: 7, z: 0, tags: { name: 'Far stop' } },
+    { id: 'near', x: 2, z: 0, tags: { name: 'Near stop' } }
+  ];
+  assert.equal(findNearestAhvazBusStop({ x: 0, z: 0 }, stops, 3).id, 'near');
+  assert.equal(findNearestAhvazBusStop({ x: 0, z: 0 }, stops, 1), null);
+  assert.equal(findNearestAhvazBusStop({ x: NaN, z: 0 }, stops), null);
+});
+
+test('browser exposes OSM bus stops as a grounded waiting interaction', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const world = readFileSync(new URL('../src/world/ahvaz-osm-world.js', import.meta.url), 'utf8');
+  assert.ok(html.includes('findNearestAhvazBusStop'));
+  assert.ok(html.includes('mappedBusStopRecords=result.busStopRecords||[]'));
+  assert.ok(html.includes("action:'waitBusStop'"));
+  assert.ok(html.includes('advanceCityMinutes(state,5)'));
+  assert.ok(world.includes('busStopRecords'));
 });
