@@ -766,7 +766,7 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
   const result={ok:roads.length>0||buildingRecords.length>0||parkCount>0||waterways.length>0||waterAreaCount>0,
     roads:roads.length,roadSegments,roadMarkings,sidewalkSegments,buildings:render.buildings===false?buildingRecords.length:buildingCount,houses:render.buildings===false?buildingRecords.filter(record=>classifyOsmBuilding(record.tags)==='house').length:houseCount,
     shops:render.buildings===false?shopByBuilding.size:shopCount,shopPois:pois.length,crossings:crosswalks,windows:windowCount,parks:parkCount,waterways:waterSegments,
-    waterAreas:waterAreaCount,bridgeDeckSegments,riverbankQuads,parkTrees,mappedTrees,mappedTreeRecords,busStops,trafficSignals:trafficSignals.length,trafficSignalRecords:trafficSignals,snappedVehicles,nodes:nodes.size,elements:elements.length,bounds,roadNetwork,
+    waterAreas:waterAreaCount,bridgeDeckSegments,riverbankQuads,parkTrees,mappedTrees,mappedTreeRecords,busStops,busStopRecords:busStopNodes.map(node=>({id:String(node.id),name:node.tags?.['name:fa']||node.tags?.name||'ایستگاه اتوبوس',...localizeOsmCoordinate(node.lat,node.lon)})),trafficSignals:trafficSignals.length,trafficSignalRecords:trafficSignals,snappedVehicles,nodes:nodes.size,elements:elements.length,bounds,roadNetwork,
     buildingFootprints:buildingRecords.map(record=>({id:String(record.id),points:record.points}))};
   onProgress({status:'ready',...result});
   return result;
