@@ -51,7 +51,7 @@ export function createProceduralCityBus(THREE, options = {}) {
     const passengerDoor = new THREE.Group();
     passengerDoor.name = 'BUS_PASSENGER_DOOR_' + side;
     passengerDoor.position.set(side * 1.247, 1.94, 3.83);
-    passengerDoor.userData.openAngle = side * 0.92;
+    passengerDoor.userData.openAngle = -side * 0.92;
     const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(0.055, 1.12, 0.92), glassMaterial);
     doorPanel.name = 'BUS_PASSENGER_DOOR_PANEL_' + side;
     doorPanel.position.set(0, 0, -0.46);
