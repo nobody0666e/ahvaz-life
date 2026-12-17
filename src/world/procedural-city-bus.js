@@ -143,6 +143,7 @@ export function createProceduralCityBus(THREE, options = {}) {
     heightMeters: 3.35,
     passengerCapacity: 30,
     passengerCount: 0,
+    visiblePassengerCount: 0,
     passengers: [],
     passengerDoors,
     passengerVisuals,
