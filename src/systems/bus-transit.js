@@ -205,14 +205,14 @@ export function createAhvazBusTransit({ THREE, scene, stops = [], roadNetwork } 
       distance: nearest.distance,
       busArrived: Boolean(waitingVehicle),
       fare: AHVAZ_BUS_FARE,
-      nextBusEtaSeconds: waitingVehicle ? 0 : getAhvazBusArrivalEstimate({
+      nextBusEtaSeconds: !serviceActive ? null : (waitingVehicle ? 0 : getAhvazBusArrivalEstimate({
         vehicleDistances: vehicles.map(vehicle => ({ distance: vehicle.distance, dwell: vehicle.dwell })),
         stopDistance: stopMarkers.find(marker => String(marker.stop.id) === String(nearest.stop.id))?.distance,
         totalRouteLength: totalLength
-      }),
+      })),
       message: waitingVehicle
         ? 'اتوبوس در ایستگاه حاضر است.'
-        : 'اتوبوس بعدی هنوز به این ایستگاه نرسیده است.'
+        : (serviceActive ? 'اتوبوس بعدی هنوز به این ایستگاه نرسیده است.' : 'سرویس اتوبوس در این ساعت فعال نیست.')
     };
   }
 
