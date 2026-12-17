@@ -107,3 +107,15 @@ test('next-stop ETA counts intermediate dwell and falls back to the destination'
   assert.equal(destination.destination, true);
   assert.equal(destination.etaSeconds, 15);
 });
+
+test('road chunk streaming builds instanced mapped bus-stop shelters and refreshes them with live stop data', () => {
+  const road = readFileSync(new URL('../src/world/ahvaz-road-streaming.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(road.includes('createBusStopShelterAssets'));
+  assert.ok(road.includes('new THREE.InstancedMesh'));
+  assert.ok(road.includes('function setBusStops(records)'));
+  assert.ok(road.includes('get busStopShelterCount()'));
+  assert.ok(road.includes('buildAhvazBusStopTransforms'));
+  assert.ok(html.includes('ahvazRoadStream?.setBusStops(mappedBusStopRecords)'));
+  assert.ok(html.includes('render:{roads:false,buildings:false,busStops:false}'));
+});

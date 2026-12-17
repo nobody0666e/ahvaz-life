@@ -4,6 +4,7 @@ import { buildAhvazStreetLightTransforms } from './street-furniture.js';
 import { buildAhvazCrosswalkTransforms } from './crosswalk-geometry.js';
 import { buildAhvazBridgeTransforms } from './bridge-structures.js';
 import { sampleTerrainHeight } from './terrain-heightfield.js';
+import { buildAhvazBusStopTransforms } from './bus-stop-structures.js';
 
 function makeRoadMesh(THREE,vertices,uvs,indices,material,name){
   if(!indices.length)return null;
@@ -89,7 +90,73 @@ function makeBridgeStructures(THREE,segments,key,heightAt){
   }
   group.userData={bridgeRails:transforms.rails.length,bridgePiers:transforms.piers.length};return group;
 }
-function buildChunkGroup(THREE,scene,key,chunk,materials,heightGrid){
+
+function createBusStopShelterAssets(THREE) {
+  const geometry=new THREE.BoxGeometry(1,1,1);
+  geometry.userData.shared=true;
+  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;
+  const ctx=canvas.getContext('2d');
+  if(ctx){
+    ctx.fillStyle='#102b43';ctx.fillRect(0,0,512,256);
+    ctx.strokeStyle='#e2b65f';ctx.lineWidth=12;ctx.strokeRect(8,8,496,240);
+    ctx.direction='rtl';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillStyle='#fff';ctx.font='bold 43px Tahoma,Arial';ctx.fillText('ایستگاه اتوبوس',256,86);
+    ctx.fillStyle='#f0c77e';ctx.font='bold 38px Tahoma,Arial';ctx.fillText('خطوط ۱  •  ۲  •  ۳',256,174);
+  }
+  const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+  const makeMaterial=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.72,...extra});
+  return {
+    geometry,texture,
+    roof:makeMaterial(0x24465c),
+    post:makeMaterial(0x647783,{metalness:.48,roughness:.5}),
+    bench:makeMaterial(0x9b7044),
+    sign:makeMaterial(0xffffff,{map:texture,roughness:.65}),
+    dispose(){geometry.dispose();texture.dispose();this.roof.dispose();this.post.dispose();this.bench.dispose();this.sign.dispose();}
+  };
+}
+function createBusStopShelterGroup(THREE,key,stops,roadSegments,heightAt,assets) {
+  const transforms=buildAhvazBusStopTransforms(stops,roadSegments,{maxTotal:24,maxSnapDistance:28});
+  if(!transforms.length)return null;
+  const group=new THREE.Group();group.name='AHVAZ_BUS_STOP_SHELTERS_'+key;
+  const addInstances=(name,material,parts)=>{
+    const mesh=new THREE.InstancedMesh(assets.geometry,material,transforms.length*parts.length);
+    mesh.name=name;mesh.castShadow=true;mesh.receiveShadow=true;
+    const dummy=new THREE.Object3D();let index=0;
+    for(const stop of transforms){
+      const baseY=heightAt(stop.x,stop.z);
+      for(const part of parts){
+        const c=Math.cos(stop.yaw),s=Math.sin(stop.yaw);
+        const ox=part.offset[0],oz=part.offset[1];
+        dummy.position.set(stop.x+ox*c+oz*s,baseY+part.offset[2],stop.z-ox*s+oz*c);
+        dummy.rotation.set(0,stop.yaw,0);dummy.scale.set(...part.scale);dummy.updateMatrix();
+        mesh.setMatrixAt(index++,dummy.matrix);
+      }
+    }
+    mesh.instanceMatrix.needsUpdate=true;mesh.userData.instanceCount=index;group.add(mesh);
+  };
+  addInstances('AHVAZ_BUS_STOP_CANOPIES',assets.roof,[{offset:[0,2.38,0],scale:[3.5,.16,1.9]}]);
+  addInstances('AHVAZ_BUS_STOP_SUPPORTS',assets.post,[
+    {offset:[-1.48,1.15,-.76],scale:[.12,2.3,.12]},
+    {offset:[1.48,1.15,-.76],scale:[.12,2.3,.12]},
+    {offset:[-1.48,1.15,.76],scale:[.12,2.3,.12]},
+    {offset:[1.48,1.15,.76],scale:[.12,2.3,.12]}
+  ]);
+  addInstances('AHVAZ_BUS_STOP_BENCHES',assets.bench,[{offset:[0,.52,.34],scale:[2.15,.12,.48]}]);
+  addInstances('AHVAZ_BUS_STOP_ROUTE_SIGNS',assets.sign,[{offset:[0,1.88,-.91],scale:[.92,.58,.08]}]);
+  group.userData={count:transforms.length,stopIds:transforms.map(stop=>stop.id)};
+  return group;
+}
+function chunkRoadSegments(chunk){
+  const result=[];
+  for(const segment of chunk?.segments||[]){
+    const [wayIndex,ax,az,bx,bz]=segment,way=chunk.ways?.[wayIndex];
+    if(!way||![ax,az,bx,bz].every(Number.isFinite))continue;
+    result.push({way,a:{x:ax,z:az},b:{x:bx,z:bz}});
+  }
+  return result;
+}
+
+function buildChunkGroup(THREE,scene,key,chunk,materials,heightGrid,busStops,shelterAssets){
    const heightAt=(x,z)=>heightGrid?(sampleTerrainHeight(heightGrid,x,z)??0):0;
   const asphaltVertices=[],asphaltUvs=[],asphaltIndices=[],pathVertices=[],pathUvs=[],pathIndices=[],markingVertices=[],markingUvs=[],markingIndices=[],sidewalkVertices=[],sidewalkUvs=[],sidewalkIndices=[],curbVertices=[],curbUvs=[],curbIndices=[],streetSegments=[],bridgeSegments=[];
   for(const segment of chunk.segments||[]){
@@ -112,30 +179,48 @@ function buildChunkGroup(THREE,scene,key,chunk,materials,heightGrid){
   const crossingTransforms=buildAhvazCrosswalkTransforms(chunk.segments,chunk.ways,{maxTotal:28});
   const crossingMesh=makePedestrianCrossings(THREE,crossingTransforms,key,heightAt);if(crossingMesh)group.add(crossingMesh);
   const bridges=makeBridgeStructures(THREE,bridgeSegments,key,heightAt);if(bridges)group.add(bridges);
-  group.userData={sidewalkQuads:sidewalkIndices.length/6,curbQuads:curbIndices.length/6,streetLights:lights?.userData.count||0,pedestrianCrossings:crossingTransforms.length,pedestrianCrossingRecords:crossingTransforms.map(crossing=>({...crossing,id:String(crossing.id??`${crossing.roadId??key}:${Math.round(crossing.x*10)}:${Math.round(crossing.z*10)}`)})),bridgeRails:bridges?.userData.bridgeRails||0,bridgePiers:bridges?.userData.bridgePiers||0};
+  const [chunkX,chunkZ]=key.split(':').map(Number),chunkStops=busStops.filter(stop=>Math.floor(stop.x/1000)===chunkX&&Math.floor(stop.z/1000)===chunkZ);
+  const shelterGroup=createBusStopShelterGroup(THREE,key,chunkStops,chunkRoadSegments(chunk),heightAt,shelterAssets);if(shelterGroup)group.add(shelterGroup);
+  group.userData={sourceChunk:chunk,busStopShelterGroup:shelterGroup,busStopShelters:shelterGroup?.userData.count||0,sidewalkQuads:sidewalkIndices.length/6,curbQuads:curbIndices.length/6,streetLights:lights?.userData.count||0,pedestrianCrossings:crossingTransforms.length,pedestrianCrossingRecords:crossingTransforms.map(crossing=>({...crossing,id:String(crossing.id??`${crossing.roadId??key}:${Math.round(crossing.x*10)}:${Math.round(crossing.z*10)}`)})),bridgeRails:bridges?.userData.bridgeRails||0,bridgePiers:bridges?.userData.bridgePiers||0};
   scene.add(group);return group;
 }
 function disposeGroup(group){if(!group)return;group.traverse(object=>{if(object.geometry)object.geometry.dispose();if(object.material){if(Array.isArray(object.material))object.material.forEach(material=>material.dispose());else if(object.material!==undefined&&object.material.userData?.ownedByChunk)object.material.dispose();}});group.parent?.remove(group);}
 
-export async function createAhvazRoadStreaming({THREE,scene,materials={},heightGrid=null,url='./data/ahvaz-roads.json',visibleRadiusChunks=1,cacheRadiusChunks=2,onProgress=()=>{}}){
+export async function createAhvazRoadStreaming({THREE,scene,materials={},heightGrid=null,busStops=[],url='./data/ahvaz-roads.json',visibleRadiusChunks=1,cacheRadiusChunks=2,onProgress=()=>{}}){
   if(!THREE||!scene)throw new TypeError('Three.js and a scene are required.');
   if(!Number.isInteger(visibleRadiusChunks)||visibleRadiusChunks<0)throw new RangeError('visibleRadiusChunks must be a non-negative integer.');
   if(!Number.isInteger(cacheRadiusChunks)||cacheRadiusChunks<visibleRadiusChunks)throw new RangeError('cacheRadiusChunks must be at least visibleRadiusChunks.');
   const response=await fetch(url,{cache:'force-cache'});if(!response.ok)throw new Error('AHVAZ OSM road dataset unavailable: HTTP '+response.status);
   const data=await response.json();if(data?.schema!==AHVAZ_ROAD_DATA_CONFIG.schema||!data.chunks||!data.stats)throw new Error('AHVAZ OSM road dataset has an unsupported schema.');
   const size=Number(data.chunkSizeMeters)||AHVAZ_ROAD_DATA_CONFIG.chunkSizeMeters,worldHalf=(Number(data.worldSizeMeters)||AHVAZ_ROAD_DATA_CONFIG.worldSizeMeters)/2,cache=new Map();let centerKey=null;
+  const shelterAssets=createBusStopShelterAssets(THREE);let mappedBusStops=Array.isArray(busStops)?busStops:[];
   const stats=Object.freeze({...data.stats,worldSizeMeters:worldHalf*2,chunkSizeMeters:size});
+  function setBusStops(records){
+    mappedBusStops=Array.isArray(records)?records.filter(stop=>Number.isFinite(stop?.x)&&Number.isFinite(stop?.z)):[];
+    for(const [key,group] of cache){
+      const previous=group.userData.busStopShelterGroup;
+      if(previous)group.remove(previous);
+      const [cx,cz]=key.split(':').map(Number);
+      const chunkStops=mappedBusStops.filter(stop=>Math.floor(stop.x/size)===cx&&Math.floor(stop.z/size)===cz);
+      const shelter=createBusStopShelterGroup(THREE,key,chunkStops,chunkRoadSegments(group.userData.sourceChunk),heightAt,shelterAssets);
+      if(shelter)group.add(shelter);
+      group.userData.busStopShelterGroup=shelter;
+      group.userData.busStopShelters=shelter?.userData.count||0;
+    }
+    return [...cache.values()].filter(group=>group.visible).reduce((sum,group)=>sum+(group.userData.busStopShelters||0),0);
+  }
+
   function update(x,z){
     if(!Number.isFinite(x)||!Number.isFinite(z))return false;
     const safeX=Math.max(-worldHalf,Math.min(worldHalf-.001,x)),safeZ=Math.max(-worldHalf,Math.min(worldHalf-.001,z)),chunkX=Math.floor(safeX/size),chunkZ=Math.floor(safeZ/size),nextCenterKey=getAhvazRoadChunkKey(chunkX,chunkZ);
     if(nextCenterKey===centerKey)return false;centerKey=nextCenterKey;const wanted=new Set();
     for(let dx=-visibleRadiusChunks;dx<=visibleRadiusChunks;dx++)for(let dz=-visibleRadiusChunks;dz<=visibleRadiusChunks;dz++){
       const cx=chunkX+dx,cz=chunkZ+dz,key=getAhvazRoadChunkKey(cx,cz);wanted.add(key);const chunk=data.chunks[key];if(!chunk)continue;
-      let group=cache.get(key);if(!group){group=buildChunkGroup(THREE,scene,key,chunk,materials,heightGrid);cache.set(key,group);}group.visible=true;
+      let group=cache.get(key);if(!group){group=buildChunkGroup(THREE,scene,key,chunk,materials,heightGrid,mappedBusStops,shelterAssets);cache.set(key,group);}group.visible=true;
     }
     for(const [key,group] of cache){if(wanted.has(key))continue;group.visible=false;const coords=key.split(':').map(Number);if(Math.abs(coords[0]-chunkX)>cacheRadiusChunks||Math.abs(coords[1]-chunkZ)>cacheRadiusChunks){disposeGroup(group);cache.delete(key);}}
     const visible=[...cache.values()];onProgress({status:'ready',centerChunk:nextCenterKey,visibleChunks:wanted.size,cachedChunks:cache.size,sidewalkQuads:visible.reduce((sum,g)=>sum+(g.userData.sidewalkQuads||0),0),curbQuads:visible.reduce((sum,g)=>sum+(g.userData.curbQuads||0),0),streetLights:visible.reduce((sum,g)=>sum+(g.userData.streetLights||0),0),pedestrianCrossings:visible.reduce((sum,g)=>sum+(g.userData.pedestrianCrossings||0),0),bridgeRails:visible.reduce((sum,g)=>sum+(g.userData.bridgeRails||0),0),bridgePiers:visible.reduce((sum,g)=>sum+(g.userData.bridgePiers||0),0)});return true;
   }
-  function destroy(){for(const group of cache.values())disposeGroup(group);cache.clear();}
-  onProgress({status:'loaded',...stats});return {stats,update,destroy,get centerChunk(){return centerKey;},get cachedChunkCount(){return cache.size;},get pedestrianCrossings(){const records=new Map();for(const group of cache.values()){if(!group.visible)continue;for(const crossing of group.userData.pedestrianCrossingRecords||[])if(!records.has(crossing.id))records.set(crossing.id,crossing);}return [...records.values()];}};
+  function destroy(){for(const group of cache.values())disposeGroup(group);cache.clear();shelterAssets.dispose();}
+  onProgress({status:'loaded',...stats});return {stats,update,destroy,setBusStops,get busStopShelterCount(){return [...cache.values()].filter(group=>group.visible).reduce((sum,group)=>sum+(group.userData.busStopShelters||0),0);},get centerChunk(){return centerKey;},get cachedChunkCount(){return cache.size;},get pedestrianCrossings(){const records=new Map();for(const group of cache.values()){if(!group.visible)continue;for(const crossing of group.userData.pedestrianCrossingRecords||[])if(!records.has(crossing.id))records.set(crossing.id,crossing);}return [...records.values()];}};
 }
