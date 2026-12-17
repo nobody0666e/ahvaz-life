@@ -268,7 +268,7 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     const separation = new YUKA.SeparationBehavior();
     separation.weight = 0.8;
     vehicle.steering.add(separation);
-    const reachedPoint = destination.snapToRoad && route.length ? route[route.length - 1] : destination;
+    const reachedPoint = destination.snapToRoad && route.length ? (crossingRoute?.afterRoute?.at(-1) || route[route.length - 1]) : destination;
     agent.destination = {x:reachedPoint.x,z:reachedPoint.z};
     agent.crossingRoute = crossingRoute;
     agent.reached = false;
