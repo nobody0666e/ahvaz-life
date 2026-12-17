@@ -774,13 +774,14 @@ test('rental state persists landlord, renewal count and deposit ownership', () =
 
 test('home app connects the landlord, renewal and deposit handover actions', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const life = readFileSync(new URL('../src/systems/life-simulation.js', import.meta.url), 'utf8');
   assert.ok(html.includes('getRentalHomeSummary'));
   assert.ok(html.includes('LANDLORD_NPC'));
   assert.ok(html.includes("if(a==='landlord')"));
   assert.ok(html.includes("action:'renewRental'"));
   assert.ok(html.includes("action:'vacateRental'"));
   assert.ok(html.includes("action:'payHomeRent'"));
-  assert.ok(html.includes('اخطار صاحب‌خانه'));
+  assert.ok(life.includes('اخطار صاحب‌خانه'));
 });
 
 
