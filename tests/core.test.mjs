@@ -212,7 +212,7 @@ test('browser entry point does not add randomly positioned environment buildings
   assert.ok(html.includes('data-act="social"'));
   assert.ok(html.includes('loadAhvazOsmWorld'));
   assert.ok(html.includes('materials:mats'));
-  assert.ok(html.includes('materials:mats,cars,render:{roads:false,buildings:false},onProgress:'));
+  assert.ok(html.includes('materials:mats,cars,render:{roads:false,buildings:false,busStops:false},onProgress:'));
   assert.ok(!html.includes('createSpawnLandmark();'));
   assert.ok(html.includes('loadCommunityEnvironmentAssets({'));
   assert.ok(html.includes("groups:['palms','street-props']"));
