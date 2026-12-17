@@ -67,4 +67,6 @@ test('citizen AI exposes queueing, ordered boarding and queue release for bus dw
   assert.ok(ai.includes('releaseBusStopQueue,'));
   assert.ok(html.includes('citizenAI?.queueAtBusStop(sample.stop,{radius:18,busId})'));
   assert.ok(html.includes('citizenAI?.releaseBusStopQueue(bus.trip.activeQueueStop,{busId})'));
+  assert.ok(html.includes('citizenAI?.queueAtBusStop(sample.stop,{radius:18})'));
+  assert.ok(html.includes('citizenAI?.releaseBusStopQueue(activeBusTrip.activeQueueStop)'));
 });
