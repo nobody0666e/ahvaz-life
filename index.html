@@ -313,9 +313,7 @@ html,body,#game{width:100%;height:100%;height:100dvh}
 <div class="character-studio-modal" id="characterStudio" aria-hidden="true"><div class="character-studio-shell"><div class="character-studio-head"><h2>استودیوی شخصیت AHVAZ LIFE</h2><button id="characterStudioClose" type="button">✕ بستن</button></div><div class="character-form"><label class="character-field">توضیح شخصیت برای سازنده هوشمند آزمایشی<textarea id="characterPrompt" maxlength="500" placeholder="مثلاً: یک شخصیت زن با قد ۱۷۰ سانتی‌متر، ظاهر ساده و بدون اکسسوری..."></textarea></label><div class="character-inline"><label class="character-field">جنسیت ظاهری<select id="characterGender"><option value="masculine">مرد</option><option value="feminine">زن</option></select></label><label class="character-field">اکسسوری<select id="characterAccessories"><option value="auto">خودکار</option><option value="none">بدون اکسسوری</option></select></label></div><label class="character-field">قد: <output id="characterHeightValue">۱۷۵ سانتی‌متر</output><input id="characterHeight" type="range" min="1.5" max="2" step="0.01" value="1.75"></label><label class="character-field">فرم کلی بدن: <output id="characterBuildValue">۱٫۰۰</output><input id="characterBuild" type="range" min="0.75" max="1.25" step="0.01" value="1"></label><div class="character-actions"><button id="characterGenerate" class="character-primary" type="button">ساخت شخصیت از توضیح</button><button id="characterApply" type="button">اعمال تنظیمات</button></div><label class="character-field">نام شخصیت<input id="characterName" maxlength="32" value="شخصیت من"></label><div class="character-actions"><button id="characterSave" type="button">ذخیره شخصیت</button></div><div class="character-saved" id="characterSavedList"></div></div><div class="character-preview"><div class="character-avatar-preview"><canvas id="characterPreviewCanvas" aria-label="پیش‌نمایش سه‌بعدی شخصیت"></canvas></div><div class="character-avatar-preview" id="characterPhotoPreview" style="min-height:74px;font-size:30px">🧑</div><label class="character-field">عکس مرجع اختیاری<input id="characterReferencePhoto" type="file" accept="image/png,image/jpeg,image/webp"></label><label class="character-consent"><input id="characterPhotoConsent" type="checkbox"><span>اجازه می‌دهم عکس فقط برای پیش‌نمایش موقت در همین مرورگر نمایش داده شود.</span></label><div class="character-note">عکس به سرور ارسال یا در فایل ذخیره بازی نگهداری نمی‌شود. در این نسخه، عکس فقط پیش‌نمایش مرجع است و هنوز به مدل سه‌بعدی تبدیل نمی‌شود.</div><div class="character-status" id="characterStudioStatus" role="status">آواتار سه‌بعدی بازی با موتور ANIMA ساخته می‌شود. متن، مشخصات قابل پشتیبانی را تنظیم می‌کند.</div><div class="character-note">اتصال یک مدل مولد هوش مصنوعی واقعی و تبدیل عکس به مدل سه‌بعدی هنوز به سرویس تولید و ریگینگ جداگانه نیاز دارد؛ این نسخه چنین قابلیتی را ادعا نمی‌کند.</div></div></div></div>
 <div class="city-map-modal" id="cityMapModal" aria-hidden="true"><div class="city-map-shell"><div class="city-map-head"><b>🗺️ نقشهٔ سه‌بعدی اهواز</b><button data-act="closeMap" aria-label="بستن نقشه">✕ بستن</button></div><div id="cityMap"></div><div class="city-map-foot"><span>ساختمان‌های سه‌بعدی و خیابان‌های نقشهٔ واقعی</span><span>© OpenStreetMap contributors · OpenFreeMap</span></div></div></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js"}}</script>
-<script type="module">
-import * as THREE from "three";
-import { createSaveSystem } from "./src/core/save-system.js";
+<script type="module">import { createSaveSystem } from "./src/core/save-system.js";
 import { createLifeState, simulateOfflineProgress, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, getCityEventText, getInvestmentSummary, purchaseProperty, assignPropertyUnit, listPropertyUnitForSale, cancelPropertyUnitListing, createPropertyUnitOffer, resolvePropertyUnitOffer, repairProperty, orderPropertyRepair, investInBusiness, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from "./src/systems/life-simulation.js";
 import { getAhvazSolarState } from "./src/systems/ahvaz-climate.js";
 import { getAhvazHeatState } from "./src/systems/ahvaz-heat.js";
@@ -342,14 +340,43 @@ import { buildTerrainHeightfieldGeometry, sampleTerrainHeight } from "./src/worl
 import { createAhvazMapView } from "./src/world/ahvaz-map-view.js";
 import { createRealisticCityMaterials } from "./src/world/realistic-city-materials.js";
 import { loadGeneratedAhvazStreet } from "./src/world/generated-ahvaz-street.js";
-import { createHumanoid, Locomotion } from "https://esm.sh/anima3d@0.70.0?external=three";
 import { createCitizenAI } from "./src/systems/citizen-ai.js";
 import { createGemmaNpcClient } from "./src/systems/gemma-npc.js";
 import { loadCommunityEnvironmentAssets } from "./src/world/community-environment-assets.js";
 import { createTrafficSimulation, shouldAhvazBusWaitAtSignal } from "./src/systems/traffic-ai.js";
 import { getLawSummary, reportOffense, payFine, requestCourtReview, resolveCourtCase } from "./src/systems/law-system.js";
 import { DEFAULT_CHARACTER_PROFILE, normalizeCharacterProfile, deriveCharacterFromPrompt, validateCharacterReferenceImage } from "./src/systems/character-studio.js";
-import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js";
+
+let THREE;
+try {
+  THREE = await import("https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js");
+} catch (primaryError) {
+  console.warn("AHVAZ: primary Three.js CDN failed; trying backup CDN.", primaryError);
+  try {
+    THREE = await import("https://unpkg.com/three@0.160.1/build/three.module.js");
+  } catch (backupError) {
+    const gameHost = document.getElementById("game");
+    if (gameHost) {
+      gameHost.textContent = "موتور گرافیکی سه‌بعدی از هیچ‌کدام از سرورها بارگذاری نشد. اتصال اینترنت را بررسی کن و دوباره تلاش کن.";
+      gameHost.style.cssText = "padding:25vh 24px;text-align:center;color:white;line-height:2";
+    }
+    console.error("AHVAZ: Three.js could not be loaded from either CDN.", backupError);
+    throw backupError;
+  }
+}
+let createHumanoid, Locomotion;
+try {
+  ({ createHumanoid, Locomotion } = await import("https://esm.sh/anima3d@0.70.0?external=three"));
+} catch (error) {
+  console.warn("AHVAZ: optional Anima avatar engine unavailable; using local humanoid rig.", error);
+  ({ createHumanoid, Locomotion } = await import("./src/world/humanoid-fallback.js"));
+}
+let GLTFLoader = null;
+try {
+  ({ GLTFLoader } = await import("https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js"));
+} catch (error) {
+  console.warn("AHVAZ: optional GLTF loader unavailable; procedural world assets remain active.", error);
+}
 window.THREE = THREE;
 (()=>{'use strict';
 const $=s=>document.querySelector(s),fmt=n=>Math.round(n).toLocaleString('fa-IR');
@@ -492,7 +519,10 @@ if(typeof a==='string'&&a.startsWith('orderRepair:')){const result=orderProperty
 if(typeof a==='string'&&a.startsWith('renewProperty:')){const result=renewPropertyLease(state,a.slice(14));say(result.message);update();return}
 if(typeof a==='string'&&a.startsWith('reletProperty:')){const result=reletProperty(state,a.slice(13));say(result.message);update();return}
 if(typeof a==='string'&&a.startsWith('listUnitSale:')){const result=listPropertyUnitForSale(state,a.slice(13));say(result.message);update();saveGame();return}
-if(typeof a==='string'&&a.startsWith('cancelUnitSale:')){const result=cancelPropertyUnitListing(state,a.slice(15));say(result.message);update();saveGame();return}\nif(typeof a==='string'&&a.startsWith('requestUnitOffer:')){const result=createPropertyUnitOffer(state,a.slice(17));say(result.message);update();saveGame();return}\nif(typeof a==='string'&&a.startsWith('acceptUnitOffer:')){const result=resolvePropertyUnitOffer(state,a.slice(16),'accept');say(result.message);update();saveGame();return}\nif(typeof a==='string'&&a.startsWith('rejectUnitOffer:')){const result=resolvePropertyUnitOffer(state,a.slice(16),'reject');say(result.message);update();saveGame();return}
+if(typeof a==='string'&&a.startsWith('cancelUnitSale:')){const result=cancelPropertyUnitListing(state,a.slice(15));say(result.message);update();saveGame();return}
+if(typeof a==='string'&&a.startsWith('requestUnitOffer:')){const result=createPropertyUnitOffer(state,a.slice(17));say(result.message);update();saveGame();return}
+if(typeof a==='string'&&a.startsWith('acceptUnitOffer:')){const result=resolvePropertyUnitOffer(state,a.slice(16),'accept');say(result.message);update();saveGame();return}
+if(typeof a==='string'&&a.startsWith('rejectUnitOffer:')){const result=resolvePropertyUnitOffer(state,a.slice(16),'reject');say(result.message);update();saveGame();return}
 if(typeof a==='string'&&a.startsWith('sellProperty:')){const result=sellProperty(state,a.slice(13));say(result.message);update();return}
 if(typeof a==='string'&&a.startsWith('investBusiness:')){const result=investInBusiness(state,a.slice(15));say(result.message);update();return}
 if(typeof a==='string'&&a.startsWith('meetNpc:')){openNpcChat(a.slice(8));return}
