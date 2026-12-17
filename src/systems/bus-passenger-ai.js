@@ -46,3 +46,21 @@ export function planPassengerAlighting(passengers, stopId) {
   const remaining = current.filter(passenger => String(passenger?.destinationStopId) !== String(stopId));
   return { alighting, remaining };
 }
+
+
+// Places a pedestrian in a compact, predictable queue behind an OSM stop.
+// Queue slots stay inside the bus's 7 m pickup radius.
+export function getBusStopQueuePosition(stop, index = 0, options = {}) {
+  if (!Number.isFinite(stop?.x) || !Number.isFinite(stop?.z)) return null;
+  const slot = Number.isFinite(Number(index)) ? Math.max(0, Math.floor(Number(index))) : 0;
+  const spacing = Number.isFinite(options.spacing) ? Math.max(0.6, options.spacing) : 0.95;
+  const depth = Number.isFinite(options.depth) ? Math.max(2.5, Math.min(5.5, options.depth)) : 3.8;
+  const yaw = Number.isFinite(stop.yaw) ? stop.yaw : 0;
+  const lateral = ((slot % 3) - 1) * spacing;
+  const row = Math.floor(slot / 3);
+  const queueDepth = depth + row * 0.9;
+  return {
+    x: stop.x + Math.cos(yaw) * lateral + Math.sin(yaw) * queueDepth,
+    z: stop.z - Math.sin(yaw) * lateral - Math.cos(yaw) * queueDepth
+  };
+}
