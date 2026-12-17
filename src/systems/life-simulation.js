@@ -65,6 +65,7 @@ export function createLifeState(input = {}, now = Date.now()) {
   state.food = Number.isFinite(food) ? Math.max(0, food) : 0;
   state.bankBalance = Math.max(0, Number(state.bankBalance) || 0);
   state.homeUtilityDebt = Math.max(0, Number(state.homeUtilityDebt) || 0);
+  state.rentalHome = state.rentalHome && typeof state.rentalHome === 'object' ? { active: Boolean(state.rentalHome.active), daysRemaining: Math.max(0, Math.floor(Number(state.rentalHome.daysRemaining) || 0)), dailyRent: 180000, rentDebt: Math.max(0, Number(state.rentalHome.rentDebt) || 0), deposit: 360000 } : { active: false, daysRemaining: 0, dailyRent: 180000, rentDebt: 0, deposit: 360000 };
   state.inventory = { food: 2, water: 2, console: false, laptop: false, pc: false, ...(state.inventory || {}) };
   state.phone = { ...DEFAULT_PHONE, ...(state.phone || {}) };
   state.phone.credit = Math.max(0, Number(state.phone.credit) || 0);
@@ -120,7 +121,12 @@ export function advanceCityMinutes(state, minutes, random = Math.random) {
     state.bankBalance = Math.round(state.bankBalance * Math.pow(1.002, daysPassed));
   }
   if (daysPassed > 0) {
-    if (state.home) state.homeUtilityDebt += 35000 * daysPassed;
+    if (state.home || state.rentalHome.active) state.homeUtilityDebt += 35000 * daysPassed;
+    if (state.rentalHome.active) {
+      state.rentalHome.rentDebt += state.rentalHome.dailyRent * daysPassed;
+      state.rentalHome.daysRemaining = Math.max(0, state.rentalHome.daysRemaining - daysPassed);
+      if (state.rentalHome.daysRemaining === 0) state.rentalHome.active = false;
+    }
     const propertyIncome = state.properties.reduce((sum, item) => sum + Math.max(0, Number(item.dailyRent) || 0), 0);
     const businessIncome = state.businesses.reduce((sum, item) => sum + Math.max(0, Number(item.dailyProfit) || 0), 0);
     const income = (propertyIncome + businessIncome) * daysPassed;
@@ -188,9 +194,31 @@ export function purchaseItem(state, itemId) {
 }
 
 
+export function rentHome(state) {
+  Object.assign(state, createLifeState(state));
+  if (state.home) return { ok: false, message: 'خانهٔ شخصی داری؛ نیازی به اجاره نیست.' };
+  if (state.rentalHome.active) return { ok: false, message: 'قرارداد اجاره هنوز معتبر است.' };
+  if (state.money < state.rentalHome.deposit) return { ok: false, message: 'برای ودیعهٔ ۳۶۰٬۰۰۰ تومانی موجودی کافی نیست.' };
+  state.money -= state.rentalHome.deposit;
+  state.rentalHome.active = true;
+  state.rentalHome.daysRemaining = 30;
+  return { ok: true, message: 'قرارداد ۳۰ روزه فعال شد. ودیعه ثبت شد و اجاره روزانه ۱۸۰٬۰۰۰ تومان است.' };
+}
+
+export function payHomeRent(state, amount = state.rentalHome?.rentDebt) {
+  Object.assign(state, createLifeState(state));
+  const lease = state.rentalHome;
+  const value = Math.floor(Number(amount) || 0);
+  if (value <= 0 || value > lease.rentDebt) return { ok: false, message: 'مبلغ اجارهٔ معوق معتبر نیست.' };
+  if (state.money < value) return { ok: false, message: 'موجودی نقدی برای پرداخت اجاره کافی نیست.' };
+  state.money -= value;
+  lease.rentDebt -= value;
+  return { ok: true, paid: value, remaining: lease.rentDebt, message: value.toLocaleString('fa-IR') + ' تومان اجاره پرداخت شد.' };
+}
+
 export function payHomeUtilities(state, amount = state.homeUtilityDebt) {
   Object.assign(state, createLifeState(state));
-  if (!state.home) return { ok: false, message: 'برای پرداخت قبض، ابتدا باید خانه داشته باشی.' };
+  if (!state.home && !state.rentalHome.active && state.homeUtilityDebt <= 0) return { ok: false, message: 'برای پرداخت قبض، ابتدا باید خانه داشته باشی.' };
   const value = Math.floor(Number(amount) || 0);
   if (value <= 0 || value > state.homeUtilityDebt) return { ok: false, message: 'مبلغ قبض معتبر نیست.' };
   if (state.money < value) return { ok: false, message: 'موجودی نقدی برای پرداخت قبض کافی نیست.' };
@@ -201,7 +229,7 @@ export function payHomeUtilities(state, amount = state.homeUtilityDebt) {
 
 export function restAtHome(state) {
   Object.assign(state, createLifeState(state));
-  if (!state.home) return { ok: false, message: 'برای استراحت کامل ابتدا باید خانه بخری.' };
+  if (!state.home && !state.rentalHome.active) return { ok: false, message: 'برای استراحت کامل باید خانه بخری یا اجاره کنی.' };
   state.energy = 100;
   advanceCityMinutes(state, 8 * 60, () => 1);
   return { ok: true, message: 'در خانه استراحت کردی؛ انرژی کامل شد.' };
