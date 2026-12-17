@@ -487,7 +487,7 @@ function addUrbanFurniture(THREE,scene,furnitureNodes,roads,parks,nodes,building
   const benches=transforms.filter(item=>item.kind==='bench');
   const wasteBaskets=transforms.filter(item=>item.kind==='waste-basket');
   const recyclingBins=transforms.filter(item=>item.kind==='recycling-bin');
-  if(!transforms.length||!THREE.InstancedMesh)return {benches:0,wasteBaskets:0,recyclingBins:0};
+  if(!transforms.length||!THREE.InstancedMesh)return {benches:0,wasteBaskets:0,recyclingBins:0,records:[]};
 
   const wood=new THREE.MeshStandardMaterial({color:0x805d40,roughness:.88});
   const metal=new THREE.MeshStandardMaterial({color:0x41494d,metalness:.62,roughness:.48});
@@ -554,7 +554,7 @@ function addUrbanFurniture(THREE,scene,furnitureNodes,roads,parks,nodes,building
     finish(lids,'AHVAZ_OSM_RECYCLING_BIN_LIDS');
     finish(labels,'AHVAZ_OSM_RECYCLING_BIN_LABELS');
   }
-  return {benches:benches.length,wasteBaskets:wasteBaskets.length,recyclingBins:recyclingBins.length};
+  return {benches:benches.length,wasteBaskets:wasteBaskets.length,recyclingBins:recyclingBins.length,records:transforms};
 }
 
 function addMappedTrafficSignals(THREE,scene,signalNodes,roads,nodes,terrainGrid=null){
@@ -906,7 +906,7 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
   const result={ok:roads.length>0||buildingRecords.length>0||parkCount>0||waterways.length>0||waterAreaCount>0||urbanFurniture.benches>0||urbanFurniture.wasteBaskets>0||urbanFurniture.recyclingBins>0,
     roads:roads.length,roadSegments,roadMarkings,sidewalkSegments,buildings:render.buildings===false?buildingRecords.length:buildingCount,houses:render.buildings===false?buildingRecords.filter(record=>classifyOsmBuilding(record.tags)==='house').length:houseCount,
     shops:render.buildings===false?shopByBuilding.size:shopCount,shopPois:pois.length,crossings:crosswalks,windows:windowCount,parks:parkCount,waterways:waterSegments,
-    waterAreas:waterAreaCount,bridgeDeckSegments,riverbankQuads,parkTrees,mappedTrees,mappedTreeRecords,busStops,streetLights,benches:urbanFurniture.benches,wasteBaskets:urbanFurniture.wasteBaskets,recyclingBins:urbanFurniture.recyclingBins,trafficSignals:trafficSignals.length,trafficSignalRecords:trafficSignals,snappedVehicles,nodes:nodes.size,elements:elements.length,bounds,roadNetwork,
+    waterAreas:waterAreaCount,bridgeDeckSegments,riverbankQuads,parkTrees,mappedTrees,mappedTreeRecords,busStops,streetLights,benches:urbanFurniture.benches,wasteBaskets:urbanFurniture.wasteBaskets,recyclingBins:urbanFurniture.recyclingBins,urbanFurnitureRecords:urbanFurniture.records||[],trafficSignals:trafficSignals.length,trafficSignalRecords:trafficSignals,snappedVehicles,nodes:nodes.size,elements:elements.length,bounds,roadNetwork,
     buildingFootprints:buildingRecords.map(record=>({id:String(record.id),points:record.points}))};
   onProgress({status:'ready',...result});
   return result;
