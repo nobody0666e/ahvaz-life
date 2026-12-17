@@ -58,6 +58,30 @@ export function createAhvazBusTrip(route, {
   };
 }
 
+
+/** Return the next scheduled stop and its remaining arrival time in simulation seconds. */
+export function getAhvazBusTripNextStop(trip) {
+  if (!trip || !Number.isFinite(trip.speed) || trip.speed <= 0 ||
+      !Number.isFinite(trip.durationSeconds)) return null;
+  const elapsed = Math.max(0, Number(trip.elapsedSeconds) || 0);
+  const stops = Array.isArray(trip.stops) ? trip.stops : [];
+  for (let i = 0; i < stops.length; i++) {
+    const stop = stops[i];
+    const dwell = Math.max(0, Number(trip.dwellSeconds) || 0);
+    const arrival = stop.distance / trip.speed + i * dwell;
+    const departure = arrival + dwell;
+    if (elapsed < departure) {
+      return { stop, etaSeconds: Math.max(0, arrival - elapsed), stopped: elapsed >= arrival, destination: false };
+    }
+  }
+  const tags = trip.to?.tags || {};
+  return {
+    stop: trip.to ? { id: String(trip.to.id ?? 'destination'), name: String(tags['name:fa'] || tags.name || 'پایانهٔ مقصد'), x: trip.to.x, z: trip.to.z } : { id: 'destination', name: 'مقصد' },
+    etaSeconds: Math.max(0, trip.durationSeconds - elapsed),
+    stopped: false, destination: true
+  };
+}
+
 export function advanceAhvazBusTrip(trip, dt) {
   if (!trip || trip.complete) return true;
   trip.elapsedSeconds = Math.min(trip.durationSeconds, trip.elapsedSeconds + Math.max(0, Number(dt) || 0));

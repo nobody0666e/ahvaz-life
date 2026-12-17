@@ -190,6 +190,9 @@ html,body,#game{width:100%;height:100%;height:100dvh}
  .phone-app-grid{gap:8px 6px}
 }
 
+
+/* Live public-transit arrival board */
+.transit-board{position:fixed;z-index:4;right:10px;top:170px;width:min(230px,calc(100vw - 20px));padding:10px 12px;border:1px solid #ffffff35;border-radius:13px;background:#101b2beF;backdrop-filter:blur(10px);box-shadow:0 6px 24px #0005;font-size:11px;line-height:1.7;pointer-events:none}.transit-board[hidden]{display:none}.transit-board-head{font-weight:bold;color:#f0c77e;font-size:12px;margin-bottom:4px}.transit-board-nearest{color:#c5d5df;font-size:10px;margin-bottom:6px}.transit-board-line{display:grid;grid-template-columns:42px minmax(0,1fr) auto;align-items:center;gap:6px;padding:5px 0;border-top:1px solid #ffffff19}.transit-board-route{font-weight:bold;white-space:nowrap}.transit-board-stop{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#e5edf1}.transit-board-eta{color:#f3cf8b;white-space:nowrap;font-variant-numeric:tabular-nums}@media(max-width:600px){.transit-board{top:128px;right:7px;width:174px;padding:7px 8px;font-size:9px}.transit-board-head{font-size:10px}.transit-board-nearest{font-size:9px}.transit-board-line{grid-template-columns:34px minmax(0,1fr) auto;gap:4px;padding:4px 0}}
 </style></head><body>
 
 <div id="orientationNotice" role="status" aria-live="polite">
@@ -259,6 +262,7 @@ html,body,#game{width:100%;height:100%;height:100dvh}
 <div id="game"></div>
 <div class="hud"><div class="glass"><div class="brand">AHVAZ LIFE</div><div class="sub">شبیه‌ساز زندگی شهری · نسخه توسعه‌ای 1.2 · Gemma 3 1B</div></div><div class="glass stats">💰 <b id="money">۵۰۰٬۰۰۰</b> تومان<br>⚡ <b id="energy">۱۰۰٪</b>　🕒 <b id="time">08:00</b><br>📅 روز <b id="day">۱</b></div></div>
 <div class="glass location"><b>📍 <span id="district">کیانپارس</span></b><div>مختصات: <span id="coords">0, 0</span></div><div class="notice" id="notice">شهر زنده است؛ آزادانه بگرد.</div></div>
+<section class="transit-board" id="transitArrivalBoard" aria-live="polite" hidden><div class="transit-board-head">🚌 تابلوی حرکت اتوبوس‌ها</div><div class="transit-board-nearest" id="transitNearestStop">در انتظار دادهٔ ایستگاه‌ها</div><div id="transitArrivalLines"></div></section>
 <!-- پنل امکانات سمت راست حذف شد؛ امکانات زندگی شهری از داخل گوشی در دسترس‌اند. -->
 
 <button id="phoneLauncher" type="button" aria-label="بازکردن گوشی" title="گوشی بازیکن"><span aria-hidden="true">📱</span><small>گوشی</small></button>
@@ -326,7 +330,7 @@ import { loadAhvazOsmWorld, isBlockedByFootprints } from "./src/world/ahvaz-osm-
 import { findNearestAhvazBench } from "./src/world/urban-furniture.js";
 import { findNearestAhvazBusStop, collectAhvazBusStopRecords } from "./src/world/bus-stop-structures.js";
 import { findAhvazBusRoadRoute } from "./src/world/bus-stop-structures.js";
-import { createAhvazBusTrip, advanceAhvazBusTrip, sampleAhvazBusTrip } from "./src/systems/bus-transit.js";
+import { createAhvazBusTrip, advanceAhvazBusTrip, sampleAhvazBusTrip, getAhvazBusTripNextStop } from "./src/systems/bus-transit.js";
 import { createAhvazRoadStreaming } from "./src/world/ahvaz-road-streaming.js";
 import { createAhvazBuildingStreaming } from "./src/world/ahvaz-building-streaming.js";
 import { buildBuildingInteriorLayout, createBuildingInteriorScene } from "./src/world/building-interiors.js";
@@ -368,6 +372,32 @@ let state=createLifeState(saveSystem.load());simulateOfflineProgress(state);let 
 const qualityNames=GRAPHICS_QUALITY_LEVELS;
 const say=t=>$('#notice').textContent=t;
 function update(){ $('#money').textContent=fmt(state.money);$('#energy').textContent=fmt(state.energy)+'٪';$('#time').textContent=String(state.hour).padStart(2,'0')+':'+String(state.minute).padStart(2,'0');$('#day').textContent=fmt(state.cityDay);$('#coords').textContent=Math.round(state.x)+', '+Math.round(state.z);$('#district').textContent=Math.abs(state.x)>65?'حاشیه کارون':Math.abs(state.z)>65?'محله مسکونی':'کیانپارس'}
+let transitBoardLastRefresh=0;
+function refreshTransitArrivalBoard(){
+ const now=Date.now();if(now-transitBoardLastRefresh<900)return;transitBoardLastRefresh=now;
+ const panel=$('#transitArrivalBoard'),nearestLabel=$('#transitNearestStop'),list=$('#transitArrivalLines');
+ if(!panel||!nearestLabel||!list)return;
+ panel.hidden=mappedBusStopRecords.length===0;
+ if(panel.hidden)return;
+ const nearest=findNearestAhvazBusStop({x:state.x,z:state.z},mappedBusStopRecords,260);
+ nearestLabel.textContent=nearest
+  ? 'نزدیک‌ترین ایستگاه: '+String(nearest.tags?.['name:fa']||nearest.tags?.name||'ایستگاه اتوبوس')+' · '+Math.round(nearest.distance)+' متر'
+  : 'ایستگاه نقشه‌شده‌ای در محدودهٔ ۲۶۰ متری نیست';
+ const active=autonomousCityBuses.filter(bus=>bus.trip).map(bus=>{
+  const next=getAhvazBusTripNextStop(bus.trip);return next?{bus,next}:null;
+ }).filter(Boolean).sort((a,b)=>a.next.etaSeconds-b.next.etaSeconds);
+ list.replaceChildren();
+ if(!active.length){const empty=document.createElement('div');empty.className='transit-board-nearest';empty.textContent='اتوبوسی در مسیر نیست؛ خطوط به‌صورت خودکار اعزام می‌شوند.';list.appendChild(empty);return;}
+ const colors=['#f0c94b','#3f9f91','#d8754d'];
+ for(const item of active){
+  const row=document.createElement('div');row.className='transit-board-line';
+  const route=document.createElement('span');route.className='transit-board-route';route.style.color=colors[item.bus.lineIndex]||'#fff';route.textContent='خط '+(item.bus.lineIndex+1);
+  const stop=document.createElement('span');stop.className='transit-board-stop';stop.textContent=item.next.stop?.name||'ایستگاه بعدی';
+  const eta=document.createElement('span');eta.className='transit-board-eta';
+  eta.textContent=item.bus.waitingAtSignal?'توقف پشت چراغ':item.next.etaSeconds<=0?'همین حالا':Math.ceil(item.next.etaSeconds/60)+' دقیقه';
+  row.append(route,stop,eta);list.appendChild(row);
+ }
+}
 function refreshMappedBusStops(){mappedBusStopRecords=collectAhvazBusStopRecords(liveBusStopRecords,offlineCityPois);window.__AHVAZ_TRANSIT__={status:'ready',source:'OpenStreetMap live + offline chunks',mappedStops:mappedBusStopRecords.length,liveStops:collectAhvazBusStopRecords(liveBusStopRecords).length,offlineStops:collectAhvazBusStopRecords(offlineCityPois).length};return mappedBusStopRecords;}
 function nearestMappedPoi(){let best=null;for(const poi of cityPois){const distance=Math.hypot(poi.x-state.x,poi.z-state.z);if(!best||distance<best.distance)best={poi,distance}}return best}
 function mappedPoiTitle(poi){const tags=poi.tags||{};const named=tags['name:fa']||tags.name;if(named)return named;const value=tags.shop||tags.amenity||tags.office||tags.craft||tags.leisure||tags.tourism||tags.healthcare||tags.highway||tags.public_transport||'مکان شهری';const labels={bus_stop:'ایستگاه اتوبوس',platform:'سکوی حمل‌ونقل',supermarket:'سوپرمارکت',convenience:'فروشگاه محلی',bakery:'نانوایی',pharmacy:'داروخانه',restaurant:'رستوران',cafe:'کافه',fast_food:'فست‌فود',bank:'بانک',fuel:'جایگاه سوخت',school:'مدرسه',university:'دانشگاه',hospital:'بیمارستان',clinic:'درمانگاه',park:'پارک',hairdresser:'آرایشگاه',clothes:'فروشگاه پوشاک',books:'کتاب‌فروشی'};return labels[value]||'مکان شهری'}
@@ -759,6 +789,7 @@ function updateAutonomousCityBuses(dt){
    bus.visual.visible=false;bus.retrySeconds=25;
   }
  }
+ refreshTransitArrivalBoard();
 }
 const cameraController=new CameraController(camera,player);cameraController.setMode(state.cameraMode);
 state.characterProfile=initialCharacterProfile;state.playerCharacters=Array.isArray(state.playerCharacters)?state.playerCharacters.slice(0,8):[];

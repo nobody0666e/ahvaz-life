@@ -85,3 +85,25 @@ test('citizen bus boarding and disembarking are connected to the active bus trip
   assert.ok(html.includes('citizenAI?.boardAtBusStop(sample.stop)'));
   assert.ok(html.includes('citizenAI?.disembarkAtBusStop(completed.to)'));
 });
+
+test('next-stop ETA counts intermediate dwell and falls back to the destination', async () => {
+  const { getAhvazBusTripNextStop } = await import('../src/systems/bus-transit.js');
+  const trip = createAhvazBusTrip(route, {
+    from, to: { x: 300, z: 0, id: 'terminal', tags: { 'name:fa': 'پایانه' } },
+    speed: 10, dwellSeconds: 5,
+    stops: [{ id: 'mid', x: 150, z: 0, tags: { 'name:fa': 'ایستگاه میانی' } }]
+  });
+  const approaching = getAhvazBusTripNextStop(trip);
+  assert.equal(approaching.stop.name, 'ایستگاه میانی');
+  assert.equal(approaching.etaSeconds, 15);
+  trip.elapsedSeconds = 17;
+  const dwelling = getAhvazBusTripNextStop(trip);
+  assert.equal(dwelling.stop.id, 'mid');
+  assert.equal(dwelling.etaSeconds, 0);
+  assert.equal(dwelling.stopped, true);
+  trip.elapsedSeconds = 20;
+  const destination = getAhvazBusTripNextStop(trip);
+  assert.equal(destination.stop.name, 'پایانه');
+  assert.equal(destination.destination, true);
+  assert.equal(destination.etaSeconds, 10);
+});
