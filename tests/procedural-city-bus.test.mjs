@@ -51,6 +51,8 @@ test('city bus includes passenger windows, doors, wheels and front/rear lights',
   assert.equal(names.filter(name => name === 'BUS_TIRE').length, 4);
   assert.equal(names.filter(name => name === 'BUS_HEADLIGHT').length, 2);
   assert.equal(names.filter(name => name === 'BUS_TAILLIGHT').length, 2);
+  assert.equal(bus.userData.passengerDoors.length, 2);
+  assert.ok(bus.userData.passengerDoors.every(door => Number.isFinite(door.userData.openAngle)));
 });
 
 test('city bus geometry is oriented along the local forward axis and rejects incomplete Three.js', () => {
