@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createSaveSystem } from '../src/core/save-system.js';
-import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent } from '../src/systems/life-simulation.js';
+import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC } from '../src/systems/life-simulation.js';
 import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-settings.js';
 import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
 import { WORLD_SCALE, HUMAN_METRICS, getHumanEyeHeight, getHumanCollisionRadius, getAdultHumanHeight, getNpcWalkingSpeed } from '../src/core/human-scale.js';
@@ -702,4 +702,50 @@ test('rental contract requires a deposit and expires without deleting unpaid ren
   state.money = 6000000;
   assert.equal(payHomeRent(state).ok, true);
   assert.equal(state.rentalHome.rentDebt, 0);
+});
+
+
+test('landlord renewal warning appears in the final seven days and renewal extends the lease', () => {
+  const state = createLifeState({ money: 2000000, hour: 0, minute: 0, cityDay: 1 });
+  assert.equal(rentHome(state).ok, true);
+  assert.equal(renewRentalHome(state).ok, false);
+  advanceCityMinutes(state, 22 * 1440, () => 1);
+  assert.equal(state.rentalHome.daysRemaining, 8);
+  assert.equal(renewRentalHome(state).ok, false);
+  advanceCityMinutes(state, 1440, () => 1);
+  const summary = getRentalHomeSummary(state);
+  assert.equal(summary.landlord.name, LANDLORD_NPC.name);
+  assert.equal(summary.daysRemaining, 7);
+  assert.ok(summary.warnings.some(message => message.includes('اخطار صاحب‌خانه')));
+  assert.equal(renewRentalHome(state).ok, true);
+  assert.equal(state.rentalHome.daysRemaining, 37);
+  assert.equal(state.rentalHome.renewals, 1);
+  assert.equal(renewRentalHome(state).ok, false);
+});
+
+test('lease expires after 30 occupied days even when simulation skips 40 days', () => {
+  const state = createLifeState({ money: 20000000, hour: 0, minute: 0, cityDay: 1 });
+  assert.equal(rentHome(state).ok, true);
+  advanceCityMinutes(state, 40 * 1440, () => 1);
+  assert.equal(state.rentalHome.active, false);
+  assert.equal(state.rentalHome.status, 'expired');
+  assert.equal(state.rentalHome.rentDebt, 30 * 180000);
+  assert.equal(state.homeUtilityDebt, 30 * 35000);
+  assert.equal(vacateRentalHome(state).ok, false);
+  assert.equal(payHomeRent(state).ok, true);
+  assert.equal(payHomeUtilities(state).ok, true);
+  const handover = vacateRentalHome(state);
+  assert.equal(handover.ok, true);
+  assert.equal(handover.refund, 360000);
+  assert.equal(state.rentalHome.depositHeld, false);
+  assert.equal(state.money, 13550000);
+  assert.equal(state.homeUtilityDebt, 0);
+});
+
+test('landlord handover cannot release the deposit while the lease is active', () => {
+  const state = createLifeState({ money: 1000000 });
+  assert.equal(rentHome(state).ok, true);
+  assert.equal(vacateRentalHome(state).ok, false);
+  assert.equal(state.rentalHome.depositHeld, true);
+  assert.equal(state.rentalHome.active, true);
 });
