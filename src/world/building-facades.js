@@ -156,3 +156,68 @@ export function buildRoofParapetTransforms(buildings, options = {}) {
   }
   return result;
 }
+
+
+// Thin trim pieces around generated facade windows.
+export function buildFacadeWindowFrameTransforms(buildings, options = {}) {
+  const windows = buildFacadeWindowTransforms(buildings, options);
+  const frameWidth = Number.isFinite(options.frameWidth) ? Math.max(0.035, options.frameWidth) : 0.07;
+  const depth = Number.isFinite(options.depth) ? Math.max(0.035, options.depth) : 0.09;
+  const result = [];
+  for (const window of windows) {
+    const halfW = window.width / 2 + frameWidth / 2;
+    const halfH = window.height / 2 + frameWidth / 2;
+    result.push(
+      { x: window.x, y: window.y - halfH, z: window.z, yaw: window.yaw, width: window.width + frameWidth, height: frameWidth, depth },
+      { x: window.x, y: window.y + halfH, z: window.z, yaw: window.yaw, width: window.width + frameWidth, height: frameWidth, depth },
+      { x: window.x - Math.cos(window.yaw) * halfW, y: window.y, z: window.z + Math.sin(window.yaw) * halfW, yaw: window.yaw, width: frameWidth, height: window.height, depth },
+      { x: window.x + Math.cos(window.yaw) * halfW, y: window.y, z: window.z - Math.sin(window.yaw) * halfW, yaw: window.yaw, width: frameWidth, height: window.height, depth }
+    );
+  }
+  return result;
+}
+
+// Awnings are limited to mapped shops and commercial ground-floor buildings.
+export function buildShopAwningTransforms(buildings, options = {}) {
+  const maxTotal = Number.isInteger(options.maxTotal) ? Math.max(0, options.maxTotal) : 500;
+  const result = [];
+  for (const building of Array.isArray(buildings) ? buildings : []) {
+    if (result.length >= maxTotal) break;
+    const tags = building?.tags || {};
+    const buildingType = String(tags.building || '').toLowerCase();
+    const isShop = Boolean(tags.shop) || ['retail', 'commercial', 'supermarket'].includes(buildingType);
+    if (!isShop) continue;
+    const height = Number(building.height);
+    if (!Number.isFinite(height) || height < 3.2) continue;
+    const points = (building.points || []).map(point => Array.isArray(point)
+      ? { x: Number(point[0]), z: Number(point[1]) }
+      : { x: Number(point?.x), z: Number(point?.z) })
+      .filter(point => Number.isFinite(point.x) && Number.isFinite(point.z));
+    if (points.length < 4) continue;
+    const center = points.reduce((sum, point) => ({ x: sum.x + point.x / points.length, z: sum.z + point.z / points.length }), { x: 0, z: 0 });
+    let edge = null;
+    for (let i = 0; i < points.length; i++) {
+      const a = points[i], b = points[(i + 1) % points.length];
+      const dx = b.x - a.x, dz = b.z - a.z, length = Math.hypot(dx, dz);
+      if (length >= 2.8 && (!edge || length > edge.length)) edge = { a, b, dx, dz, length };
+    }
+    if (!edge) continue;
+    const midX = (edge.a.x + edge.b.x) / 2, midZ = (edge.a.z + edge.b.z) / 2;
+    let nx = midX - center.x, nz = midZ - center.z;
+    const normalLength = Math.hypot(nx, nz) || 1;
+    nx /= normalLength; nz /= normalLength;
+    const width = Math.min(4.2, edge.length - 0.5);
+    const depth = Number.isFinite(options.depth) ? Math.max(0.45, options.depth) : 0.9;
+    result.push({
+      id: String(building.id ?? ''),
+      x: midX + nx * (depth / 2 + 0.12),
+      y: Math.min(3.05, height - 0.28),
+      z: midZ + nz * (depth / 2 + 0.12),
+      yaw: Math.atan2(nx, nz),
+      width,
+      depth,
+      thickness: 0.14
+    });
+  }
+  return result;
+}
