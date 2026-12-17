@@ -71,6 +71,63 @@ function prepareModel(THREE, model, targetHeight) {
     }
   });
 }
+
+// Fully local fallbacks keep the city populated when the optional 3DAssets catalogue
+// is unavailable (for example, when its API does not send CORS headers).
+export function createProceduralEnvironmentFallbacks(THREE, groupId) {
+  const mat = (color, roughness = 0.9) => new THREE.MeshStandardMaterial({ color, roughness });
+  const trunk = mat(0x765238), leaf = mat(0x47754c), dark = mat(0x35434a);
+  const wood = mat(0x8a6847), metal = mat(0x59636a, 0.65), skin = mat(0xb98768), shirt = mat(0x47718a);
+  const box = (w, h, d, material, x, y, z) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), material);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    return mesh;
+  };
+  const cylinder = (rt, rb, h, material, x, y, z, segments = 8) => {
+    const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, segments), material);
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true; mesh.receiveShadow = true;
+    return mesh;
+  };
+  const models = [];
+  if (groupId === 'palms') {
+    const palm = new THREE.Group();
+    palm.add(cylinder(0.19, 0.34, 6.6, trunk, 0, 3.3, 0, 9));
+    for (let i = 0; i < 7; i++) {
+      const angle = i * Math.PI * 2 / 7;
+      const frond = cylinder(0.035, 0.12, 3.5, leaf, Math.cos(angle) * 1.05, 6.35, Math.sin(angle) * 1.05, 5);
+      frond.rotation.z = Math.cos(angle) * 0.72;
+      frond.rotation.x = Math.sin(angle) * 0.72;
+      palm.add(frond);
+    }
+    models.push(palm);
+  } else if (groupId === 'pedestrians') {
+    for (const color of [0x47718a, 0x9a6848, 0x687d55]) {
+      const person = new THREE.Group();
+      person.add(cylinder(0.22, 0.27, 0.92, mat(color), 0, 1.05, 0, 8));
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 8, 6), skin);
+      head.position.y = 1.66; person.add(head);
+      person.add(cylinder(0.075, 0.09, 0.72, dark, -0.12, 0.36, 0, 6));
+      person.add(cylinder(0.075, 0.09, 0.72, dark, 0.12, 0.36, 0, 6));
+      models.push(person);
+    }
+  } else if (groupId === 'street-props') {
+    const bench = new THREE.Group();
+    bench.add(box(1.7, 0.13, 0.48, wood, 0, 0.52, 0));
+    bench.add(box(1.7, 0.55, 0.12, wood, 0, 0.91, -0.18));
+    for (const x of [-0.62, 0.62]) bench.add(box(0.1, 0.5, 0.42, metal, x, 0.25, 0));
+    const lamp = new THREE.Group();
+    lamp.add(cylinder(0.055, 0.085, 5.2, metal, 0, 2.6, 0));
+    lamp.add(box(0.48, 0.18, 0.28, dark, 0, 5.12, 0));
+    const shelter = new THREE.Group();
+    shelter.add(box(2.4, 0.12, 1.15, dark, 0, 2.35, 0));
+    for (const x of [-1.05, 1.05]) shelter.add(cylinder(0.045, 0.045, 2.25, metal, x, 1.12, 0, 6));
+    models.push(bench, lamp, shelter);
+  }
+  return models;
+}
+
 function seededOffset(index, spread) {
   return ((index * 37) % (spread * 2 + 1)) - spread;
 }
@@ -85,11 +142,11 @@ export async function loadCommunityEnvironmentAssets({ THREE, scene, GLTFLoader,
     let assets = [];
     try { assets = await discover(group.query); }
     catch (error) {
-      onProgress({ group: group.id, loaded: 0, error: error?.message || 'search-failed' });
-      continue;
+      onProgress({ group: group.id, loaded: 0, fallback: true, error: error?.message || 'search-failed' });
     }
+    if (!assets.length) assets = createProceduralEnvironmentFallbacks(THREE, group.id).map((model, index) => ({ fallbackModel: model, slug: 'procedural-' + index }));
     if (!assets.length) {
-      onProgress({ group: group.id, loaded: 0, error: 'no-published-models' });
+      onProgress({ group: group.id, loaded: 0, error: 'no-fallback-models' });
       continue;
     }
 
@@ -97,16 +154,28 @@ export async function loadCommunityEnvironmentAssets({ THREE, scene, GLTFLoader,
     const models = [];
     for (const asset of unique) {
       try {
-        const gltf = await loader.loadAsync(asset.url);
-        const model = gltf.scene;
-        prepareModel(THREE, model, group.height);
-        model.name = 'AHVAZ_CC0_' + group.id + '_' + asset.slug;
+        let model;
+        if (asset.fallbackModel) {
+          model = asset.fallbackModel;
+          const bounds = new THREE.Box3().setFromObject(model);
+          const size = bounds.getSize(new THREE.Vector3());
+          if (size.y > 0 && Number.isFinite(size.y)) model.scale.setScalar(group.height / size.y);
+        } else {
+          const gltf = await loader.loadAsync(asset.url);
+          model = gltf.scene;
+          prepareModel(THREE, model, group.height);
+        }
+        model.name = 'AHVAZ_' + (asset.fallbackModel ? 'PROCEDURAL_' : 'CC0_') + group.id + '_' + asset.slug;
         models.push(model);
       } catch { /* A missing model never blocks the procedural fallback. */ }
     }
     if (!models.length) {
-      onProgress({ group: group.id, loaded: 0, error: 'model-download-failed' });
-      continue;
+      const fallbackModels = createProceduralEnvironmentFallbacks(THREE, group.id);
+      models.push(...fallbackModels);
+      if (!models.length) {
+        onProgress({ group: group.id, loaded: 0, error: 'model-download-and-fallback-failed' });
+        continue;
+      }
     }
 
     let placed = 0, skipped = 0;
@@ -129,7 +198,7 @@ export async function loadCommunityEnvironmentAssets({ THREE, scene, GLTFLoader,
         movingPedestrians.push({ model, x: model.position.x, z: model.position.z, phase: index * 0.83, speed: 0.45 + (index % 3) * 0.12 });
       }
     });
-    onProgress({ group: group.id, loaded: placed, skipped, models: models.length });
+    onProgress({ group: group.id, loaded: placed, skipped, models: models.length, proceduralFallback: models.some(model => model.name?.includes('PROCEDURAL')) });
   }
 
   return {
