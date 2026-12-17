@@ -1010,3 +1010,24 @@ test('taxi cancellation refunds the full fare before pickup and half after board
   assert.deepEqual(cancelTaxiDispatch({ stage: 'pickup', destinationTrip: { fare: 15000 } }), { ok: true, status: 'cancelled', refund: 15000 });
   assert.deepEqual(cancelTaxiDispatch({ stage: 'ride', trip: { fare: 15000 } }), { ok: true, status: 'cancelled', refund: 7500 });
 });
+
+
+test('Snapp app is connected to mapped-road taxi dispatch and trip completion in the live game', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes("if(a==='taxiCancel')"));
+  assert.ok(html.includes("a.startsWith('taxiTo:')"));
+  assert.ok(html.includes('dispatchNearestTaxi(citizenRoadNetwork,fleet'));
+  assert.ok(html.includes('function updateTaxiRide(seconds)'));
+  assert.ok(html.includes('advanceTaxiRoadTrip(ride.trip,seconds)'));
+  assert.ok(html.includes('if(activeTaxiRide)updateTaxiRide(dt)'));
+  assert.ok(html.includes("target==='snapp'?'taxi':target"));
+  assert.ok(html.includes('taxiFleetWorld.setAvailability(dispatch.taxi.id,false)'));
+});
+
+test('taxi cancellation restores the cab to the free fleet and applies stage-based refunds', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('function cancelActiveTaxiRide()'));
+  assert.ok(html.includes('taxiFleetWorld?.setAvailability(ride.taxiId,true,cabPosition)'));
+  assert.ok(html.includes('taxiFleetWorld?.setAvailability(ride.taxiId,true,ride.destination)'));
+  assert.ok(html.includes("window.__AHVAZ_TAXI_RIDE__={status:'cancelled',refund:result.refund}"));
+});
