@@ -1221,3 +1221,43 @@ test('legacy or partial mortgage saves receive a finite next installment date', 
   assert.equal(state.mortgageLoan.nextDueDay, 35);
   assert.equal(Number.isFinite(state.mortgageLoan.nextDueDay), true);
 });
+
+
+test('credit score gates new mortgage approval and persists within supported range', () => {
+  const low = createLifeState({ money: 100000000, creditScore: 590 });
+  const denied = purchasePropertyWithMortgage(low, 'apartment_golestan');
+  assert.equal(denied.ok, false);
+  assert.equal(low.creditScore, 590);
+  const restored = createLifeState(JSON.parse(JSON.stringify(low)));
+  assert.equal(restored.creditScore, 590);
+  assert.equal(createLifeState({ creditScore: 999 }).creditScore, 850);
+  assert.equal(createLifeState({ creditScore: 12 }).creditScore, 300);
+});
+
+test('on-time mortgage repayment improves credit score', () => {
+  const state = createLifeState({ money: 100000000, cityDay: 1, creditScore: 650 });
+  assert.equal(purchasePropertyWithMortgage(state, 'apartment_golestan').ok, true);
+  state.cityDay = state.mortgageLoan.nextDueDay;
+  const result = payMortgageInstallment(state);
+  assert.equal(result.ok, true);
+  assert.equal(state.creditScore, 658);
+});
+
+test('mortgage unpaid for seven days adds one late fee and damages credit only once per due date', () => {
+  const state = createLifeState({ money: 100000000, cityDay: 1, creditScore: 650 });
+  assert.equal(purchasePropertyWithMortgage(state, 'apartment_golestan').ok, true);
+  const dueDay = state.mortgageLoan.nextDueDay;
+  state.cityDay = dueDay + 7;
+  advanceCityMinutes(state, 1, () => 1);
+  const fee = state.mortgageLoan.lateFee;
+  assert.ok(fee > 0);
+  assert.equal(state.mortgageLoan.missedPayments, 1);
+  assert.equal(state.creditScore, 620);
+  advanceCityMinutes(state, 1440, () => 1);
+  assert.equal(state.mortgageLoan.lateFee, fee);
+  assert.equal(state.mortgageLoan.missedPayments, 1);
+  const result = payMortgageInstallment(state);
+  assert.equal(result.ok, true);
+  assert.equal(result.lateFeePaid, fee);
+  assert.equal(state.mortgageLoan.lateFee, 0);
+});
