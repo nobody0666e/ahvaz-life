@@ -27,6 +27,17 @@ export function getAhvazVehicleFollowingLimit(gap, movementLength, safeGap = 5.2
  return Math.min(movementLength, Math.max(0, gap - clearance));
 }
 
+
+export function getAhvazVehicleFollowingSpeed(gap, leaderSpeed, baseSpeed, safeGap = 5.2, deceleration = 3) {
+ if (!Number.isFinite(baseSpeed) || baseSpeed <= 0) return 0;
+ if (!Number.isFinite(gap) || gap < 0) return baseSpeed;
+ const clearance = Number.isFinite(safeGap) ? Math.max(0, safeGap) : 5.2;
+ const leader = Number.isFinite(leaderSpeed) ? Math.max(0, leaderSpeed) : 0;
+ const braking = Number.isFinite(deceleration) ? Math.max(0.1, deceleration) : 3;
+ const available = Math.max(0, gap - clearance);
+ return Math.min(baseSpeed, Math.sqrt(leader * leader + 2 * braking * available));
+}
+
 export function getAhvazTrafficSignalPhase(signal, elapsedSeconds, direction = null) {
  const cycle=((elapsedSeconds+(signal?.phaseOffset||0))%36+36)%36;
  const ax=signal?.axisX??1,az=signal?.axisZ??0;
@@ -211,7 +222,7 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
         const baseSpeed=3.2+(index%4)*.65;
         const velocityLength=Math.hypot(vehicle.velocity.x,vehicle.velocity.z);
         const direction=velocityLength>.08?{x:vehicle.velocity.x/velocityLength,z:vehicle.velocity.z/velocityLength}:{x:vehicle.forward.x,z:vehicle.forward.z};
-        let leaderGap=Infinity;
+        let leaderGap=Infinity,leaderSpeed=0;
         for(let otherIndex=0;otherIndex<agents.length;otherIndex++){
           if(otherIndex===index)continue;
           const other=agents[otherIndex].vehicle;if(!other.active)continue;
@@ -223,11 +234,12 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
           const otherSpeed=Math.hypot(other.velocity.x,other.velocity.z);
           const otherDirection=otherSpeed>.08?{x:other.velocity.x/otherSpeed,z:other.velocity.z/otherSpeed}:{x:other.forward.x,z:other.forward.z};
           if(direction.x*otherDirection.x+direction.z*otherDirection.z<.65)continue;
-          leaderGap=Math.min(leaderGap,Math.hypot(dx,dz));
+          const gap=Math.hypot(dx,dz);
+          if(gap<leaderGap){leaderGap=gap;leaderSpeed=otherSpeed;}
         }
-        const followingMovement=getAhvazVehicleFollowingLimit(leaderGap,baseSpeed*step,5.2);
-        const followingFactor=Math.min(1,followingMovement/Math.max(.0001,baseSpeed*step));
-        if(followingMovement<=1e-6&&Number.isFinite(leaderGap))vehicle.velocity.set(0,0,0);
+        const followingSpeed=getAhvazVehicleFollowingSpeed(leaderGap,leaderSpeed,baseSpeed,5.2,3);
+        const followingFactor=Math.min(1,followingSpeed/baseSpeed);
+        if(followingSpeed<=.05&&Number.isFinite(leaderGap))vehicle.velocity.set(0,0,0);
         const crossingApproach=getAhvazPedestrianCrossingApproach(vehicle.position,direction,pedestrianCrossings,28);
         const crossingRequested=crossingApproach&&((pedestrianRequests.get(crossingApproach.crossingId)||0)>elapsedSeconds||isAhvazPedestrianCrossingOccupied(crossingApproach.crossing,pedestrianPresence));
         const approach=getSignalApproach(vehicle,trafficSignals,elapsedSeconds);
