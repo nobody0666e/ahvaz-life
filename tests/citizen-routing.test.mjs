@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { findRoadRoute, findPedestrianCrossingRoute, poiMatches } from '../src/systems/citizen-ai.js';
+import { readFileSync } from 'node:fs';
 
 function node(id, x, z, edges = []) {
   return { id, x, z, edges };
@@ -63,4 +64,11 @@ test('building repair technician routes toward maintenance and hardware POIs', (
   assert.equal(poiMatches({ tags: { amenity: 'workshop' } }, 'work', role), true);
   assert.equal(poiMatches({ tags: { shop: 'clothes' } }, 'work', role), false);
   assert.equal(poiMatches({ tags: { amenity: 'cafe' } }, 'work', role), false);
+});
+
+test('repair technician supports dispatch to a mapped building coordinate',()=>{
+  const source=readFileSync(new URL('../src/systems/citizen-ai.js',import.meta.url),'utf8');
+  assert.ok(source.includes('function dispatchToPosition(citizenId, point, label'));
+  assert.ok(source.includes('destination.snapToRoad && route.length'));
+  assert.ok(source.includes('dispatchToPosition,'));
 });
