@@ -271,9 +271,18 @@ test('Ahvaz OSM coordinates use the supplied map origin and meter scale', () => 
   assert.equal(AHVAZ_OSM_CONFIG.radiusMeters, 1200);
 });
 
+test('mapped OSM street trees are requested and rendered as shadow-casting vegetation', () => {
+  const query=buildOverpassQuery({south:31.32,west:48.68,north:31.34,east:48.70});
+  const world=readFileSync(new URL('../src/world/ahvaz-osm-world.js',import.meta.url),'utf8');
+  assert.ok(query.includes('node["natural"="tree"]'));
+  assert.ok(world.includes('buildAhvazMappedTreeTransforms'));
+  assert.ok(world.includes('mesh.castShadow=true'));
+  assert.ok(world.includes('mappedTrees'));
+});
+
 test('Ahvaz OSM query requests roads, buildings, water and green spaces', () => {
   const query = buildOverpassQuery({ south: 31.32, west: 48.68, north: 31.34, east: 48.70 });
-  for (const tag of ['highway', 'building', 'waterway', 'natural', 'leisure', 'landuse']) assert.ok(query.includes(tag));
+  for (const tag of ['highway', 'building', 'waterway', 'natural', 'leisure', 'landuse', 'natural\\\"=\\\"tree']) assert.ok(query.includes(tag));
   assert.ok(query.includes('(31.32,48.68,31.34,48.7)'));
   assert.ok(query.includes('out skel qt'));
 });
