@@ -98,3 +98,13 @@ test('only citizens waiting at the arriving bus stop enter its boarding pool', a
   assert.deepEqual(getWaitingPassengersAtStop([first, second, aboard], 'stop-a'), [first]);
   assert.deepEqual(getWaitingPassengersAtStop([first, second], 'missing-stop'), []);
 });
+
+
+test('passenger transition interpolation eases between queue and bus door', async () => {
+  const { interpolatePassengerPosition } = await import('../src/systems/bus-passenger-ai.js');
+  assert.deepEqual(interpolatePassengerPosition({ x: 0, y: 0, z: 0 }, { x: 10, y: 2, z: 4 }, 0), { x: 0, y: 0, z: 0 });
+  assert.deepEqual(interpolatePassengerPosition({ x: 0, y: 0, z: 0 }, { x: 10, y: 2, z: 4 }, 1), { x: 10, y: 2, z: 4 });
+  const middle = interpolatePassengerPosition({ x: 0, z: 0 }, { x: 10, z: 4 }, 0.5);
+  assert.deepEqual(middle, { x: 5, y: 0, z: 2 });
+  assert.equal(interpolatePassengerPosition({ x: NaN, z: 0 }, { x: 1, z: 1 }, 0.5), null);
+});
