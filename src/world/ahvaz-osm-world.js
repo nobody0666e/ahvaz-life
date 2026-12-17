@@ -450,7 +450,7 @@ function addMappedTrafficSignals(THREE,scene,signalNodes,roads,nodes,terrainGrid
   const head=new THREE.Mesh(new THREE.BoxGeometry(.48,1.18,.42),new THREE.MeshStandardMaterial({color:0x20262b,metalness:.25,roughness:.55}));head.position.set(point.x+Math.sin(yaw)*.28,ground+3.15,point.z+Math.cos(yaw)*.28);head.rotation.y=yaw;group.add(head);
   const lights=[];for(let k=0;k<3;k++){const color=[0xff3030,0xffb52e,0x35d46b][k],material=new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.08,roughness:.3}),bulb=new THREE.Mesh(new THREE.SphereGeometry(.125,8,7),material);bulb.position.set(point.x+Math.sin(yaw)*.51,ground+3.55-k*.39,point.z+Math.cos(yaw)*.51);group.add(bulb);lights.push(bulb);}
   group.traverse(object=>{if(object.isMesh){object.castShadow=true;object.receiveShadow=true;}});scene.add(group);
-  const id=String(node.id),hash=[...id].reduce((v,ch)=>(v*31+ch.charCodeAt(0))>>>0,7);signals.push({id,x:point.x,z:point.z,phaseOffset:(hash%30000)/1000,lights,group});
+  const id=String(node.id),hash=[...id].reduce((v,ch)=>(v*31+ch.charCodeAt(0))>>>0,7);signals.push({id,x:point.x,z:point.z,axisX:nearest.dx/Math.hypot(nearest.dx,nearest.dz),axisZ:nearest.dz/Math.hypot(nearest.dx,nearest.dz),phaseOffset:(hash%30000)/1000,lights,group});
  }
  return signals;
 }

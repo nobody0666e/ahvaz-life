@@ -13,9 +13,36 @@ function loadYuka() {
   return yukaPromise;
 }
 
-export function getAhvazTrafficSignalPhase(signal, elapsedSeconds) {
- const cycle=((elapsedSeconds+(signal?.phaseOffset||0))%30+30)%30;
- return cycle<15?'green':cycle<18?'amber':'red';
+export function getAhvazTrafficSignalPhase(signal, elapsedSeconds, direction = null) {
+ const cycle=((elapsedSeconds+(signal?.phaseOffset||0))%36+36)%36;
+ const ax=signal?.axisX??1,az=signal?.axisZ??0;
+ const dx=direction?.x??ax,dz=direction?.z??az;
+ const along=Math.abs(dx*ax+dz*az),across=Math.abs(dx*az-dz*ax);
+ const primary=along>=across;
+ if(primary)return cycle<15?'green':cycle<18?'amber':'red';
+ const shifted=(cycle+18)%36;
+ return shifted<15?'green':shifted<18?'amber':'red';
+}
+export function synchronizeTrafficSignalControllers(signals, radius = 24) {
+ const source=(signals||[]).filter(s=>Number.isFinite(s.x)&&Number.isFinite(s.z));
+ const visited=new Set(),result=[];
+ for(let i=0;i<source.length;i++){
+  if(visited.has(i))continue;
+  const cluster=[],queue=[i];visited.add(i);
+  while(queue.length){const current=queue.shift(),signal=source[current];cluster.push(signal);
+   for(let j=0;j<source.length;j++){if(visited.has(j))continue;const other=source[j];if(Math.hypot(signal.x-other.x,signal.z-other.z)<=radius){visited.add(j);queue.push(j);}}
+  }
+  let sumX=0,sumZ=0,axisCos=0,axisSin=0;
+  for(const signal of cluster){sumX+=signal.x;sumZ+=signal.z;const angle=Math.atan2(signal.axisZ??0,signal.axisX??1);axisCos+=Math.cos(2*angle);axisSin+=Math.sin(2*angle);}
+  const x=sumX/cluster.length,z=sumZ/cluster.length,angle=.5*Math.atan2(axisSin,axisCos);
+  const axisX=Math.cos(angle),axisZ=Math.sin(angle);
+  const key=Math.round(x/8)+':'+Math.round(z/8);
+  const hash=[...key].reduce((v,ch)=>(v*31+ch.charCodeAt(0))>>>0,7);
+  const phaseOffset=(hash%36000)/1000;
+  const controllerId='junction-'+key;
+  for(const signal of cluster)result.push({...signal,axisX,axisZ,phaseOffset,controllerId});
+ }
+ return result;
 }
 export function getAhvazSignalMovementLimit(distance,movementLength,phase,stopOffset=3.4) {
  if(phase!=='red'&&phase!=='amber')return movementLength;
@@ -24,10 +51,11 @@ export function getAhvazSignalMovementLimit(distance,movementLength,phase,stopOf
 function getSignalApproach(vehicle,signals,elapsedSeconds) {
  let nearest=null;const vx=vehicle.velocity.x,vz=vehicle.velocity.z,len=Math.hypot(vx,vz);
  const fx=len>.08?vx/len:vehicle.forward.x,fz=len>.08?vz/len:vehicle.forward.z;
- for(const signal of signals||[]){const dx=signal.x-vehicle.position.x,dz=signal.z-vehicle.position.z,distance=Math.hypot(dx,dz);if(distance<.5||distance>17)continue;const along=(dx*fx+dz*fz)/distance,lateral=Math.abs(dx*fz-dz*fx);if(along<.58||lateral>4.5)continue;if(!nearest||distance<nearest.distance)nearest={distance,phase:getAhvazTrafficSignalPhase(signal,elapsedSeconds)};}
+ for(const signal of signals||[]){const dx=signal.x-vehicle.position.x,dz=signal.z-vehicle.position.z,distance=Math.hypot(dx,dz);if(distance<.5||distance>17)continue;const along=(dx*fx+dz*fz)/distance,lateral=Math.abs(dx*fz-dz*fx);if(along<.58||lateral>4.5)continue;if(!nearest||distance<nearest.distance)nearest={distance,phase:getAhvazTrafficSignalPhase(signal,elapsedSeconds,{x:fx,z:fz})};}
  return nearest;
 }
 export async function createTrafficSimulation(cars, roadNetwork, trafficSignals = []) {
+  trafficSignals=synchronizeTrafficSignalControllers(trafficSignals);
   const YUKA = await loadYuka();
   const manager = new YUKA.EntityManager();
   const agents = (cars || []).map((car,index) => {
@@ -84,7 +112,7 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
         if(distance<0.5||distance>22)continue;
         const along=(dx*fx+dz*fz)/distance,lateral=Math.abs(dx*fz-dz*fx);
         if(along<0.58||lateral>4.5)continue;
-        if(!nearest||distance<nearest.distance)nearest={distance,phase:getAhvazTrafficSignalPhase(signal,elapsedSeconds),signalId:signal.id};
+        if(!nearest||distance<nearest.distance)nearest={distance,phase:getAhvazTrafficSignalPhase(signal,elapsedSeconds,{x:fx,z:fz}),signalId:signal.id,controllerId:signal.controllerId};
       }
       return nearest;
     },
