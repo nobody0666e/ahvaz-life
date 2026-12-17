@@ -1,5 +1,6 @@
 // Road-network traffic simulation using Yuka steering and OSM street topology.
 import { findRoadRoute } from './citizen-ai.js';
+import { getBusPassengerCapacity, planPassengerBoarding, planPassengerAlighting } from './bus-passenger-ai.js';
 
 const YUKA_URL = 'https://esm.sh/yuka@0.7.8';
 let yukaPromise;
@@ -36,6 +37,7 @@ export async function createTrafficSimulation(cars, roadNetwork) {
   const YUKA = await loadYuka();
   const manager = new YUKA.EntityManager();
   const busStops = getAhvazBusRouteStops(roadNetwork?.pois);
+  let citizens = [];
   const agents = (cars || []).map((car,index) => {
     const vehicle = new YUKA.Vehicle();
     vehicle.position.set(car.x,0,car.z);
@@ -45,7 +47,7 @@ export async function createTrafficSimulation(cars, roadNetwork) {
     vehicle.updateNeighborhood = true;
     vehicle.neighborhoodRadius = 5.2;
     manager.add(vehicle);
-    return { car, vehicle, destination: null, snappedToRoad: false, lastStopId: null, targetStop: null, dwellRemaining: 0 };
+    return { car, vehicle, destination: null, snappedToRoad: false, lastStopId: null, targetStop: null, dwellRemaining: 0, passengerExchangeDone: false };
   });
 
   function plan(agent) {
@@ -109,6 +111,37 @@ export async function createTrafficSimulation(cars, roadNetwork) {
     return true;
   }
 
+  function exchangeBusPassengers(agent) {
+    const bus = agent.car.g;
+    if (!bus?.userData || !agent.targetStop) return;
+    const stop = agent.targetStop;
+    const current = Array.isArray(bus.userData.passengers) ? bus.userData.passengers : [];
+    const { alighting, remaining } = planPassengerAlighting(current, stop.id);
+    alighting.forEach((passenger, index) => {
+      const citizen = passenger.citizen;
+      if (!citizen?.p?.position) return;
+      const offset = index - (alighting.length - 1) / 2;
+      citizen.p.position.set(stop.x + offset * 0.9, 0, stop.z + 2.4);
+      citizen.p.visible = true;
+      citizen.onBus = false;
+      citizen.velocity?.set?.(0, 0, 0);
+    });
+    const capacity = getBusPassengerCapacity(bus);
+    const boarded = planPassengerBoarding(citizens, { x: agent.vehicle.position.x, z: agent.vehicle.position.z }, remaining, capacity, 7);
+    const destinations = busStops.filter(candidate => candidate.id !== stop.id);
+    boarded.forEach((citizen, index) => {
+      if (!destinations.length) return;
+      const destination = destinations[(busStops.indexOf(stop) + index + 1) % destinations.length];
+      citizen.onBus = true;
+      citizen.p.visible = false;
+      citizen.velocity?.set?.(0, 0, 0);
+      remaining.push({ citizen, destinationStopId: destination.id });
+    });
+    bus.userData.passengers = remaining;
+    bus.userData.passengerCount = remaining.length;
+    bus.userData.lastPassengerExchange = { stopId: stop.id, boarded: boarded.length, alighted: alighting.length };
+  }
+
   agents.forEach(agent => {
     if (!plan(agent)) agent.vehicle.active = false;
   });
@@ -118,6 +151,7 @@ export async function createTrafficSimulation(cars, roadNetwork) {
     navigation: 'OSM road graph',
     count: agents.length,
     busStopCount: busStops.length,
+    setCitizens(nextCitizens) { citizens = Array.isArray(nextCitizens) ? nextCitizens : []; },
     update(delta) {
       const step = Math.min(delta,0.05);
       manager.update(step);
@@ -131,10 +165,16 @@ export async function createTrafficSimulation(cars, roadNetwork) {
           }
         }
         if (car.isBus && agent.dwellRemaining > 0) {
+          if (!agent.passengerExchangeDone && car.g?.userData?.doorState === 'open') {
+            const doors = car.g.userData.passengerDoors || [];
+            const doorsOpen = !doors.length || doors.every(door => Math.abs(door.rotation.y - door.userData.openAngle) < 0.08);
+            if (doorsOpen) { exchangeBusPassengers(agent); agent.passengerExchangeDone = true; }
+          }
           agent.dwellRemaining = Math.max(0,agent.dwellRemaining-step);
           if (agent.dwellRemaining === 0) {
             vehicle.active = plan(agent);
             if (car.g?.userData) car.g.userData.doorState = 'closed';
+            agent.passengerExchangeDone = false;
           }
           continue;
         }
@@ -143,6 +183,7 @@ export async function createTrafficSimulation(cars, roadNetwork) {
           if (car.isBus && agent.targetStop) {
             agent.lastStopId = agent.targetStop.id;
             agent.dwellRemaining = 5;
+            agent.passengerExchangeDone = false;
             agent.destination = null;
             vehicle.active = false;
             if (car.g?.userData) {
