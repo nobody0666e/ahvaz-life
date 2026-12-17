@@ -47,3 +47,16 @@ test('transit record collector accepts mapped platforms and stations only',()=>{
  ]);
  assert.deepEqual(records.map(stop=>stop.id),['platform','station']);
 });
+
+import { createAhvazBusTrip, advanceAhvazBusTrip, sampleAhvazBusTrip } from '../src/systems/bus-transit.js';
+test('bus trip follows road nodes over time instead of teleporting',()=>{
+ const trip=createAhvazBusTrip({nodes:[{x:10,z:0},{x:10,z:20}],distance:20},{from:{x:0,z:0},to:{x:10,z:30},speed:10});
+ assert.ok(trip);assert.equal(trip.distance,30);assert.equal(sampleAhvazBusTrip(trip).x,0);
+ assert.equal(advanceAhvazBusTrip(trip,1),false);
+ const middle=sampleAhvazBusTrip(trip);assert.equal(middle.x,10);assert.equal(middle.z,0);
+ assert.equal(advanceAhvazBusTrip(trip,2),true);assert.equal(sampleAhvazBusTrip(trip).z,30);
+});
+test('bus trip rejects invalid and zero-length paths',()=>{
+ assert.equal(createAhvazBusTrip({nodes:[{x:0,z:0}]},{from:{x:0,z:0},to:{x:0,z:0}}),null);
+ assert.equal(createAhvazBusTrip({nodes:[]},{speed:0}),null);
+});
