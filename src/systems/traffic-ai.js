@@ -1,6 +1,6 @@
 // Road-network traffic simulation using Yuka steering and OSM street topology.
 import { findRoadRoute } from './citizen-ai.js';
-import { getBusPassengerCapacity, getWaitingPassengersAtStop, interpolatePassengerPosition, planPassengerBoarding, planPassengerAlighting } from './bus-passenger-ai.js';
+import { getBusPassengerCapacity, getAvailableBusBoardingCapacity, getWaitingPassengersAtStop, interpolatePassengerPosition, planPassengerBoarding, planPassengerAlighting } from './bus-passenger-ai.js';
 
 const YUKA_URL = 'https://esm.sh/yuka@0.7.8';
 let yukaPromise;
@@ -244,8 +244,11 @@ export async function createTrafficSimulation(cars, roadNetwork) {
     });
     const capacity = getBusPassengerCapacity(bus);
     const waitingAtThisStop = getWaitingPassengersAtStop(citizens, stop.id);
-    const reserved = remaining.length + agent.passengerTransitions.filter(item => item.kind === 'boarding').length;
-    const boarded = planPassengerBoarding(waitingAtThisStop, door, remaining, capacity - (reserved - remaining.length), 7);
+    const pendingBoardings = agent.passengerTransitions.filter(item => item.kind === 'boarding').length;
+    const availableSeats = getAvailableBusBoardingCapacity(capacity, remaining.length, pendingBoardings);
+    // planPassengerBoarding subtracts the current passenger records itself,
+    // so add the remaining onboard count back to express the free-seat limit.
+    const boarded = planPassengerBoarding(waitingAtThisStop, door, remaining, remaining.length + availableSeats, 7);
     const destinations = busStops.filter(candidate => candidate.id !== stop.id);
     const boardingRecords = [];
     boarded.forEach((citizen, index) => {
