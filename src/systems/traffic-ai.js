@@ -13,9 +13,29 @@ function loadYuka() {
   return yukaPromise;
 }
 
+export function getAhvazBusRouteStops(pois) {
+  const seen = new Set();
+  return (Array.isArray(pois) ? pois : [])
+    .filter(poi => Number.isFinite(poi?.x) && Number.isFinite(poi?.z) &&
+      (poi.tags?.public_transport === 'platform' || poi.tags?.highway === 'bus_stop'))
+    .filter(poi => {
+      const key = String(poi.id ?? Math.round(poi.x) + ':' + Math.round(poi.z));
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .map(poi => ({
+      id: String(poi.id ?? Math.round(poi.x) + ':' + Math.round(poi.z)),
+      x: poi.x,
+      z: poi.z,
+      name: String(poi.tags?.name || 'ایستگاه اتوبوس')
+    }));
+}
+
 export async function createTrafficSimulation(cars, roadNetwork) {
   const YUKA = await loadYuka();
   const manager = new YUKA.EntityManager();
+  const busStops = getAhvazBusRouteStops(roadNetwork?.pois);
   const agents = (cars || []).map((car,index) => {
     const vehicle = new YUKA.Vehicle();
     vehicle.position.set(car.x,0,car.z);
@@ -25,7 +45,7 @@ export async function createTrafficSimulation(cars, roadNetwork) {
     vehicle.updateNeighborhood = true;
     vehicle.neighborhoodRadius = 5.2;
     manager.add(vehicle);
-    return { car, vehicle, destination: null, snappedToRoad: false };
+    return { car, vehicle, destination: null, snappedToRoad: false, lastStopId: null, targetStop: null, dwellRemaining: 0 };
   });
 
   function plan(agent) {
@@ -43,9 +63,25 @@ export async function createTrafficSimulation(cars, roadNetwork) {
         if (car.g) car.g.position.set(car.x,0,car.z);
       }
     }
-    const candidates = nodes.filter(node => Math.hypot(node.x-vehicle.position.x,node.z-vehicle.position.z)>35);
-    const pool = candidates.length ? candidates : nodes;
-    const target = pool[Math.floor(Math.random()*pool.length)];
+    let target;
+    if (car.isBus && busStops.length) {
+      const candidates = busStops
+        .filter(stop => stop.id !== agent.lastStopId)
+        .map(stop => ({stop,distance:Math.hypot(stop.x-vehicle.position.x,stop.z-vehicle.position.z)}))
+        .filter(item => item.distance > 12)
+        .sort((a,b) => a.distance-b.distance);
+      const selected = candidates[0] || busStops
+        .map(stop => ({stop,distance:Math.hypot(stop.x-vehicle.position.x,stop.z-vehicle.position.z)}))
+        .sort((a,b) => b.distance-a.distance)[0];
+      if (!selected) return false;
+      agent.targetStop = selected.stop;
+      target = selected.stop;
+    } else {
+      const candidates = nodes.filter(node => Math.hypot(node.x-vehicle.position.x,node.z-vehicle.position.z)>35);
+      const pool = candidates.length ? candidates : nodes;
+      target = pool[Math.floor(Math.random()*pool.length)];
+      agent.targetStop = null;
+    }
     const route = findRoadRoute(roadNetwork,{x:vehicle.position.x,z:vehicle.position.z},target);
     if (route.length < 2) return false;
     const path = new YUKA.Path();
@@ -60,7 +96,7 @@ export async function createTrafficSimulation(cars, roadNetwork) {
     const separation = new YUKA.SeparationBehavior();
     separation.weight = 1.1;
     vehicle.steering.add(separation);
-    agent.destination = {x:target.x,z:target.z};
+    agent.destination = {x:route[route.length-1].x,z:route[route.length-1].z};
     return true;
   }
 
@@ -72,12 +108,34 @@ export async function createTrafficSimulation(cars, roadNetwork) {
     engine: 'Yuka 0.7.8',
     navigation: 'OSM road graph',
     count: agents.length,
+    busStopCount: busStops.length,
     update(delta) {
-      manager.update(Math.min(delta,0.05));
+      const step = Math.min(delta,0.05);
+      manager.update(step);
       for (const agent of agents) {
         const {car,vehicle}=agent;
+        if (car.isBus && agent.dwellRemaining > 0) {
+          agent.dwellRemaining = Math.max(0,agent.dwellRemaining-step);
+          if (agent.dwellRemaining === 0) {
+            vehicle.active = plan(agent);
+            if (car.g?.userData) car.g.userData.doorState = 'closed';
+          }
+          continue;
+        }
         if (!vehicle.active) continue;
         if (agent.destination && Math.hypot(vehicle.position.x-agent.destination.x,vehicle.position.z-agent.destination.z)<4.2) {
+          if (car.isBus && agent.targetStop) {
+            agent.lastStopId = agent.targetStop.id;
+            agent.dwellRemaining = 5;
+            agent.destination = null;
+            vehicle.active = false;
+            if (car.g?.userData) {
+              car.g.userData.doorState = 'open';
+              car.g.userData.currentStop = agent.targetStop.name;
+              car.g.userData.currentStopId = agent.targetStop.id;
+            }
+            continue;
+          }
           if (!plan(agent)) vehicle.active = false;
         }
         car.x=vehicle.position.x;
