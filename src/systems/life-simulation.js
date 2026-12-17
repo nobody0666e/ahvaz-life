@@ -558,6 +558,24 @@ export function createPropertyUnitOffer(state, propertyId) {
   return { ok: true, offer: listing.offer, property, message: buyer.name + ' برای واحد ' + property.unitAssignment.unitNumber.toLocaleString('fa-IR') + ' پیشنهاد ' + amount.toLocaleString('fa-IR') + ' تومان داده است. پس از کسر هزینه معامله و اثر کیفیت ملک، مبلغ نهایی محاسبه می‌شود.' };
 }
 
+export function counterPropertyUnitOffer(state, propertyId, percent = 5) {
+  Object.assign(state, createLifeState(state));
+  const property = state.properties.find(item => item.id === propertyId);
+  const listing = property?.unitAssignment?.listing;
+  const offer = listing?.offer;
+  if (!property || !listing?.active || offer?.status !== 'pending') return { ok: false, message: 'پیشنهاد فعالی برای مذاکره وجود ندارد.' };
+  const increase = Number(percent);
+  if (!Number.isFinite(increase) || increase <= 0 || increase > 20) return { ok: false, message: 'درصد پیشنهاد متقابل باید بین ۱ تا ۲۰ باشد.' };
+  const counterAmount = Math.floor(offer.amount * (1 + increase / 100));
+  const buyerLimit = Math.floor(listing.askingPrice * (1.01 + (state.cityDay % 3) * 0.01));
+  if (counterAmount <= buyerLimit) {
+    listing.offer = { ...offer, amount: counterAmount, counteredAmount: counterAmount, counterAccepted: true, counteredDay: state.cityDay };
+    return { ok: true, accepted: true, offer: listing.offer, message: offer.buyerName + ' پیشنهاد متقابل ' + counterAmount.toLocaleString('fa-IR') + ' تومان را پذیرفت. برای نهایی‌کردن معامله، پیشنهاد جدید را تأیید کن.' };
+  }
+  listing.offer = { ...offer, counteredAmount: counterAmount, counterAccepted: false, counteredDay: state.cityDay };
+  return { ok: true, accepted: false, offer: listing.offer, message: offer.buyerName + ' با مبلغ متقابل ' + counterAmount.toLocaleString('fa-IR') + ' تومان موافقت نکرد؛ پیشنهاد اولیه ' + offer.amount.toLocaleString('fa-IR') + ' تومان همچنان معتبر است.' };
+}
+
 export function resolvePropertyUnitOffer(state, propertyId, decision) {
   Object.assign(state, createLifeState(state));
   const property = state.properties.find(item => item.id === propertyId);
