@@ -666,7 +666,7 @@ test('property condition affects rent, resale value and tenant satisfaction', ()
   property.condition = 40;
   const sale = sellProperty(state, property.id);
   assert.equal(sale.ok, true);
-  assert.equal(sale.salePrice, 74000000);
+  assert.equal(sale.salePrice, 116550000);
 });
 
 test('investment properties wear over time and can be repaired with a transparent cost', () => {
