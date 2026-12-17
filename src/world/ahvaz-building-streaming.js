@@ -1,4 +1,4 @@
-import {AHVAZ_BUILDING_CONFIG,getAhvazBuildingChunkKey} from './ahvaz-building-data.js';
+import {AHVAZ_BUILDING_CONFIG,getAhvazBuildingChunkKey,findNearestAhvazBuilding} from './ahvaz-building-data.js';
 import { buildFacadeWindowTransforms, buildFacadeDoorTransforms, buildRoofParapetTransforms, buildFacadeBalconyTransforms, buildFacadeACTransforms, buildCommercialFrontTransforms } from './building-facades.js';
 import { sampleTerrainHeight } from './terrain-heightfield.js';
 import { buildRooftopWaterTankTransforms } from './rooftop-equipment.js';
@@ -220,5 +220,5 @@ export async function createAhvazBuildingStreaming({THREE,scene,heightGrid=null,
   function setExteriorVisible(visible){for(const group of cache.values())group.visible=Boolean(visible);}
   function destroy(){for(const group of cache.values()){group.traverse(o=>{if(o.geometry)o.geometry.dispose();});group.parent?.remove(group);}cache.clear();material.dispose();windowMaterial.dispose();doorMaterial.dispose();roofMaterial.dispose();balconyMaterial.dispose();balconyRailMaterial.dispose();acMaterial.dispose();storefrontMaterial.dispose();awningMaterial.dispose();tankMaterial.dispose();tankCapMaterial.dispose();}
   onProgress({status:'loaded',...stats});
-  return {stats,update,destroy,setExteriorVisible,get centerChunk(){return centerKey;},get cachedChunkCount(){return cache.size;},get footprints(){return activeFootprints;}};
+  return {stats,update,destroy,setExteriorVisible,findNearestBuilding(point,options={}){return findNearestAhvazBuilding(data.chunks,point,options);},get centerChunk(){return centerKey;},get cachedChunkCount(){return cache.size;},get footprints(){return activeFootprints;}};
 }
