@@ -144,6 +144,17 @@ test('bus route planner finds the shortest connected street path between mapped 
 });
 
 
+test('bus passenger can disembark or choose a paid return trip at the destination', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes("if(a==='leaveBus')"));
+  assert.ok(html.includes("if(a==='returnBus')"));
+  assert.ok(html.includes("action:'leaveBus'"));
+  assert.ok(html.includes("action:'returnBus'"));
+  assert.ok(html.includes('busAtStop=completed'));
+  assert.ok(html.includes('findAhvazBusRoadRoute(mappedRoadNetwork,busAtStop.to,busAtStop.from)'));
+  assert.ok(html.includes('if(activeBusTrip||busAtStop){f=0;s=0;}'));
+});
+
 test('bus route planner rejects disconnected street components', () => {
   const network = { nodes: [
     { id: 'a', x: 0, z: 0, edges: [] },
