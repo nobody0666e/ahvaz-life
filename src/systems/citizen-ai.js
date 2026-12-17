@@ -1,4 +1,5 @@
 import { createNpcSocialSimulation, getNpcActivity } from './npc-social.js';
+import { getBusStopQueuePosition } from './bus-passenger-ai.js';
 // Yuka-backed pedestrian AI: OSM-road routing, daily routines and crowd separation.
 // Yuka is MIT licensed. ANIMA remains responsible for humanoid rigs and animation.
 const YUKA_MODULE_URL = 'https://esm.sh/yuka@0.7.8';
@@ -196,7 +197,7 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
   const social = createNpcSocialSimulation(citizens, savedState);
   let activeNetwork = roadNetwork;
   let clock = { hour: 8, minute: 0, day: 1 };
-  const agents = citizens.map(citizen => {
+  const agents = citizens.map((citizen, citizenIndex) => {
     const vehicle = new YUKA.Vehicle();
     vehicle.maxSpeed = Math.max(0.55, citizen.speed);
     vehicle.maxForce = 7;
@@ -207,19 +208,26 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     vehicle.steering.add(new YUKA.WanderBehavior(1.2, 4, 2.4));
     vehicle.steering.add(new YUKA.SeparationBehavior());
     manager.add(vehicle);
-    return { citizen, vehicle, slot: -1, destination: null, reached: false, behavior: null };
+    return { citizen, vehicle, slot: -1, destination: null, reached: false, behavior: null, citizenIndex, transitState: null, transitStopId: null, queuePosition: null };
   });
 
-  function routeAgent(agent, activity) {
-    const { citizen, vehicle } = agent;
-    const destination = pickDestination(citizen, activeNetwork, activity);
-    if (!destination) return false;
+  function routeAgentToPoint(agent, destination, transitStop = null) {
+    const { vehicle, citizen } = agent;
+    if (!destination || !Number.isFinite(destination.x) || !Number.isFinite(destination.z)) return false;
     const route = findRoadRoute(activeNetwork, {x:vehicle.position.x,z:vehicle.position.z}, destination);
     if (!route.length) return false;
     const path = new YUKA.Path();
     path.loop = false;
     path.add(new YUKA.Vector3(vehicle.position.x, 0, vehicle.position.z));
-    for (const node of route) path.add(new YUKA.Vector3(node.x, 0, node.z));
+    for (const node of route) {
+      if (Math.hypot(node.x-vehicle.position.x,node.z-vehicle.position.z) > 0.6) {
+        path.add(new YUKA.Vector3(node.x, 0, node.z));
+      }
+    }
+    const last = route[route.length - 1];
+    if (Math.hypot(last.x-destination.x,last.z-destination.z) > 0.65) {
+      path.add(new YUKA.Vector3(destination.x, 0, destination.z));
+    }
     vehicle.steering.clear();
     const follow = new YUKA.FollowPathBehavior(path, 1.25);
     follow.weight = 1.0;
@@ -230,7 +238,61 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     agent.destination = {x:destination.x,z:destination.z};
     agent.reached = false;
     agent.behavior = follow;
+    if (transitStop) {
+      agent.transitState = 'approaching';
+      agent.transitStopId = String(transitStop.id);
+      agent.queuePosition = {x:destination.x,z:destination.z};
+      citizen.transitState = 'approaching';
+      citizen.transitStopId = String(transitStop.id);
+    }
     return true;
+  }
+
+  function routeAgent(agent, activity) {
+    const destination = pickDestination(agent.citizen, activeNetwork, activity);
+    return destination ? routeAgentToPoint(agent, destination) : false;
+  }
+
+  function setTransitStops(stops, options = {}) {
+    const validStops = (Array.isArray(stops) ? stops : [])
+      .filter(stop => stop && stop.id != null && Number.isFinite(stop.x) && Number.isFinite(stop.z));
+    const uniqueStops = [...new Map(validStops.map(stop => [String(stop.id), stop])).values()];
+    for (const agent of agents) {
+      if (agent.transitState === 'approaching' || agent.transitState === 'waiting') {
+        agent.transitState = null;
+        agent.transitStopId = null;
+        agent.queuePosition = null;
+        agent.citizen.transitState = null;
+        agent.citizen.transitStopId = null;
+        agent.slot = -1;
+      }
+    }
+    if (!uniqueStops.length || !activeNetwork?.nodes?.length) return 0;
+
+    const maxAgents = Number.isInteger(options.maxAgents) ? Math.max(0, options.maxAgents) : Math.min(5, Math.ceil(agents.length * 0.22));
+    const maxDistance = Number.isFinite(options.maxDistance) ? Math.max(0, options.maxDistance) : 180;
+    const queueCounts = new Map();
+    const commuters = agents.filter(agent => agent.citizenIndex % 5 === 0).slice(0, maxAgents);
+    let assigned = 0;
+    for (const agent of commuters) {
+      const current = agent.vehicle.position;
+      const candidates = uniqueStops
+        .map(stop => ({stop, distance: Math.hypot(stop.x-current.x, stop.z-current.z)}))
+        .filter(item => item.distance <= maxDistance)
+        .sort((a,b) => a.distance-b.distance);
+      for (const candidate of candidates) {
+        const stop = candidate.stop;
+        const slot = queueCounts.get(String(stop.id)) || 0;
+        const queuePosition = getBusStopQueuePosition(stop, slot);
+        if (!queuePosition) continue;
+        if (routeAgentToPoint(agent, queuePosition, stop)) {
+          queueCounts.set(String(stop.id), slot + 1);
+          assigned++;
+          break;
+        }
+      }
+    }
+    return assigned;
   }
 
   function applySchedule() {
@@ -238,6 +300,7 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     for (const agent of agents) {
       if (agent.slot === slot) continue;
       agent.slot = slot;
+      if (agent.transitState === 'approaching' || agent.transitState === 'waiting' || agent.citizen.onBus) continue;
       const activity = getNpcActivity(clock.hour, agent.citizen.role, agent.citizen.social?.routine);
       if (!routeAgent(agent, activity)) {
         agent.vehicle.steering.clear();
@@ -269,7 +332,10 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     count: agents.length,
     get socialInteractions() { return social.interactions; },
     snapshot() { return social.snapshot(); },
+    get transitWaitingCount() { return agents.filter(agent => agent.transitState === 'waiting').length; },
+    get transitCommuterCount() { return agents.filter(agent => agent.transitState === 'approaching' || agent.transitState === 'waiting' || agent.transitState === 'onboard').length; },
     setRoadNetwork,
+    setTransitStops,
     setClock,
     update(delta, nextClock) {
       if (nextClock) setClock(nextClock);
@@ -277,7 +343,38 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
       social.update(clock);
       for (const agent of agents) {
         const { citizen, vehicle } = agent;
-        if (citizen.onBus) { vehicle.active = false; continue; }
+        if (citizen.onBus) {
+          vehicle.active = false;
+          agent.transitState = 'onboard';
+          citizen.transitState = 'onboard';
+          continue;
+        }
+        if (citizen.transitState === 'arrived' || agent.transitState === 'onboard') {
+          agent.transitState = null;
+          agent.transitStopId = null;
+          agent.queuePosition = null;
+          citizen.transitState = null;
+          citizen.transitStopId = null;
+          agent.slot = -1;
+          vehicle.active = false;
+        }
+        if (agent.transitState === 'waiting') {
+          if (agent.queuePosition) vehicle.position.set(agent.queuePosition.x, 0, agent.queuePosition.z);
+          vehicle.velocity.set(0, 0, 0);
+          citizen.p.position.set(vehicle.position.x, 0, vehicle.position.z);
+          citizen.velocity.set(0, 0, 0);
+          citizen.locomotion.update(delta, citizen.velocity);
+          continue;
+        }
+        if (agent.transitState === 'approaching' && agent.destination &&
+            Math.hypot(vehicle.position.x-agent.destination.x, vehicle.position.z-agent.destination.z) < 1.5) {
+          agent.transitState = 'waiting';
+          citizen.transitState = 'waiting';
+          agent.destination = null;
+          agent.reached = true;
+          vehicle.steering.clear();
+          vehicle.velocity.set(0, 0, 0);
+        }
         if (vehicle.active === false) {
           vehicle.position.set(citizen.p.position.x, 0, citizen.p.position.z);
           vehicle.velocity.set(0, 0, 0);
