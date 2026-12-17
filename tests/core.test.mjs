@@ -13,6 +13,9 @@ import { AHVAZ_OSM_CONFIG, buildOverpassQuery, buildRoadNetwork, isBlockedByFoot
 import { reportOffense, payFine, requestCourtReview, resolveCourtCase, getLawSummary } from '../src/systems/law-system.js';
 import { createNpcSocialSimulation, getNpcActivity } from '../src/systems/npc-social.js';
 import { findRoadRoute, poiMatches } from '../src/systems/citizen-ai.js';
+import { createTaxiRoadTrip, advanceTaxiRoadTrip, sampleTaxiRoadTrip } from '../src/systems/taxi-service.js';
+import { dispatchNearestTaxi, cancelTaxiDispatch, createTaxiFleet, setTaxiAvailability, chooseTaxiPatrolEdge } from '../src/systems/taxi-dispatch.js';
+import { createAhvazTaxiFleetWorld } from '../src/world/taxi-fleet-world.js';
 import { GEMMA_NPC_MODEL, buildNpcMessages, buildNpcSystemPrompt } from '../src/systems/gemma-npc.js';
 import { AHVAZ_GENERATED_STREET_ASSET, normalizeGeneratedAsset } from '../src/world/generated-ahvaz-street.js';
 
@@ -1083,4 +1086,175 @@ test('selling an advertised apartment unit uses its asking price and removes onl
   assert.equal(state.properties.length, 1);
   assert.equal(state.properties[0].id, second.property.id);
   assert.equal(state.properties[0].unitAssignment.unitNumber, 2);
+});
+
+test('taxi road trips follow mapped streets and calculate a route-based fare', () => {
+  const network = { nodes: [
+    { id: 'a', x: 0, z: 0, edges: [{ id: 'b', cost: 100 }] },
+    { id: 'b', x: 100, z: 0, edges: [{ id: 'a', cost: 100 }, { id: 'c', cost: 100 }] },
+    { id: 'c', x: 200, z: 0, edges: [{ id: 'b', cost: 100 }] }
+  ] };
+  const trip = createTaxiRoadTrip(network, { x: 0, z: 0 }, { x: 200, z: 0 });
+  assert.equal(trip.ok, true);
+  assert.equal(trip.distanceMeters, 200);
+  assert.equal(trip.route.length, 3);
+  assert.equal(advanceTaxiRoadTrip(trip, 20).done, true);
+});
+
+test('taxi dispatch chooses the closest reachable available cab by road distance', () => {
+  const network = { nodes: [
+    { id: 'a', x: 0, z: 0, edges: [{ id: 'b', cost: 100 }] },
+    { id: 'b', x: 100, z: 0, edges: [{ id: 'a', cost: 100 }, { id: 'c', cost: 100 }, { id: 'e', cost: 10 }] },
+    { id: 'c', x: 200, z: 0, edges: [{ id: 'b', cost: 100 }] },
+    { id: 'e', x: 90, z: 0, edges: [{ id: 'b', cost: 10 }] }
+  ] };
+  const result = dispatchNearestTaxi(network, [
+    { id: 'far', x: 200, z: 0 }, { id: 'near', x: 90, z: 0 },
+    { id: 'busy', x: 0, z: 0, available: false }
+  ], { x: 100, z: 0 });
+  assert.equal(result.ok, true);
+  assert.equal(result.taxi.id, 'near');
+});
+
+test('taxi fleet is deterministic, distributed across the road graph and stateful', () => {
+  const nodes = Array.from({ length: 30 }, (_, i) => ({ id: String(i), x: i * 10, z: -i * 3 }));
+  const fleet = createTaxiFleet(nodes, 8);
+  assert.equal(fleet.length, 8);
+  assert.deepEqual(fleet, createTaxiFleet(nodes, 8));
+  assert.deepEqual(fleet, createTaxiFleet([...nodes].reverse(), 8));
+  assert.equal(new Set(fleet.map(taxi => taxi.x + ':' + taxi.z)).size, fleet.length);
+  assert.ok(Math.max(...fleet.map(taxi => taxi.x)) - Math.min(...fleet.map(taxi => taxi.x)) > 200);
+  assert.equal(setTaxiAvailability(fleet, fleet[0].id, false), true);
+  assert.equal(fleet[0].status, 'busy');
+  assert.equal(setTaxiAvailability(fleet, fleet[0].id, true, { x: 12, z: 13 }), true);
+  assert.deepEqual({ x: fleet[0].x, z: fleet[0].z }, { x: 12, z: 13 });
+});
+
+test('idle taxis select deterministic forward patrol edges and avoid occupied road nodes', () => {
+  const node = { id: 'a', edges: [{ id: 'b', cost: 10 }, { id: 'c', cost: 10 }, { id: 'd', cost: 10 }] };
+  const first = chooseTaxiPatrolEdge(node, 'z', 'taxi-1', 4);
+  assert.ok(first);
+  assert.deepEqual(first, chooseTaxiPatrolEdge(node, 'z', 'taxi-1', 4));
+  assert.notEqual(first.id, 'z');
+  assert.equal(chooseTaxiPatrolEdge(node, null, 'taxi-1', 4, ['b', 'c', 'd']), null);
+  const deadEnd = { id: 'b', edges: [{ id: 'a', cost: 10 }] };
+  assert.equal(chooseTaxiPatrolEdge(deadEnd, 'a', 'taxi-1', 2).id, 'a');
+});
+
+test('live world creates a persistent taxi fleet from OSM roads and streams visibility around the player', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  const world = readFileSync(new URL('../src/world/taxi-fleet-world.js', import.meta.url), 'utf8');
+  assert.ok(html.includes('createAhvazTaxiFleetWorld({THREE:T,scene,roadNodes:citizenRoadNetwork.nodes,count:12})'));
+  assert.ok(html.includes('taxiFleetWorld.update({x:player.position.x,z:player.position.z},dt)'));
+  assert.ok(html.includes('window.__AHVAZ_TAXI_FLEET__'));
+  assert.ok(world.includes('AHVAZ_IDLE_TAXI_'));
+  assert.ok(world.includes('visibleRadius = 240'));
+  assert.ok(world.includes('chooseTaxiPatrolEdge'));
+  assert.ok(world.includes('state.speed * remaining'));
+  assert.ok(html.includes('taxiFleetWorld.update({x:player.position.x,z:player.position.z},dt)'));
+  assert.ok(world.includes('setAvailability'));
+});
+
+test('available taxis cruise mapped road edges and pause while dispatched', () => {
+  class Vector {
+    constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+    set(x, y, z) { this.x = x; this.y = y; this.z = z; }
+  }
+  class Group {
+    constructor() { this.position = new Vector(); this.rotation = { y: 0 }; this.userData = {}; this.children = []; this.visible = true; }
+    add(child) { this.children.push(child); }
+  }
+  class Mesh extends Group {}
+  class Geometry {}
+  class Material {}
+  const THREE = { Group, Mesh, BoxGeometry: Geometry, CylinderGeometry: Geometry, MeshStandardMaterial: Material };
+  const scene = { add() {} };
+  const nodes = [
+    { id: 'a', x: 0, z: 0, edges: [{ id: 'b', cost: 10 }] },
+    { id: 'b', x: 10, z: 0, edges: [{ id: 'a', cost: 10 }, { id: 'c', cost: 10 }] },
+    { id: 'c', x: 20, z: 0, edges: [{ id: 'b', cost: 10 }] }
+  ];
+  const world = createAhvazTaxiFleetWorld({ THREE, scene, roadNodes: nodes, count: 1 });
+  const taxi = world.fleet[0];
+  const mesh = world.taxis.get(taxi.id);
+  const start = { x: mesh.position.x, z: mesh.position.z };
+  world.update({ x: 10, z: 0 }, 1);
+  assert.ok(Math.hypot(mesh.position.x - start.x, mesh.position.z - start.z) > 0);
+  assert.ok(Math.hypot(mesh.position.x - start.x, mesh.position.z - start.z) <= 4);
+  world.setAvailability(taxi.id, false);
+  const paused = { x: mesh.position.x, z: mesh.position.z };
+  world.update({ x: 10, z: 0 }, 1);
+  assert.deepEqual({ x: mesh.position.x, z: mesh.position.z }, paused);
+});
+
+test('Snapp app is connected to mapped-road taxi dispatch and trip completion in the live game', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes("if(a==='taxiCancel')"));
+  assert.ok(html.includes("a.startsWith('taxiTo:')"));
+  assert.ok(html.includes('dispatchNearestTaxi(citizenRoadNetwork,fleet'));
+  assert.ok(html.includes('function updateTaxiRide(seconds)'));
+  assert.ok(html.includes('advanceTaxiRoadTrip(ride.trip,seconds)'));
+  assert.ok(html.includes('if(activeTaxiRide)updateTaxiRide(dt)'));
+  assert.ok(html.includes("target==='snapp'?'taxi':target"));
+  assert.ok(html.includes('taxiFleetWorld.setAvailability(dispatch.taxi.id,false)'));
+});
+
+test('taxi cancellation restores the cab to the free fleet and applies stage-based refunds', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('function cancelActiveTaxiRide()'));
+  assert.ok(html.includes('taxiFleetWorld?.setAvailability(ride.taxiId,true,cabPosition)'));
+  assert.ok(html.includes('taxiFleetWorld?.setAvailability(ride.taxiId,true,ride.destination)'));
+  assert.ok(html.includes("window.__AHVAZ_TAXI_RIDE__={status:'cancelled',refund:result.refund}"));
+  assert.deepEqual(cancelTaxiDispatch({ stage: 'pickup', destinationTrip: { fare: 15000 } }), { ok: true, status: 'cancelled', refund: 15000 });
+  assert.deepEqual(cancelTaxiDispatch({ stage: 'ride', trip: { fare: 15000 } }), { ok: true, status: 'cancelled', refund: 7500 });
+});
+
+
+test('taxi trips stop before red and amber signal lines and resume on green', () => {
+  const network = { nodes: [
+    { id: 'a', x: 0, z: 0, edges: [{ id: 'b', cost: 100 }] },
+    { id: 'b', x: 100, z: 0, edges: [{ id: 'a', cost: 100 }, { id: 'c', cost: 100 }] },
+    { id: 'c', x: 200, z: 0, edges: [{ id: 'b', cost: 100 }] }
+  ] };
+  const trip = createTaxiRoadTrip(network, { x: 0, z: 0 }, { x: 200, z: 0 });
+  const red = advanceTaxiRoadTrip(trip, 1, { getSignalDirective: () => ({ phase: 'red', distance: 5 }) });
+  assert.equal(red.waitingAtSignal, true);
+  assert.ok(Math.abs(trip.travelledMeters - 1.6) < 1e-9);
+  const stopped = advanceTaxiRoadTrip(trip, 1, { getSignalDirective: () => ({ phase: 'amber', distance: 3.4 }) });
+  assert.equal(stopped.waitingAtSignal, true);
+  assert.ok(Math.abs(trip.travelledMeters - 1.6) < 1e-9);
+  const green = advanceTaxiRoadTrip(trip, 1, { getSignalDirective: () => ({ phase: 'green', distance: 3.4 }) });
+  assert.equal(green.waitingAtSignal, false);
+  assert.ok(Math.abs(trip.travelledMeters - 11.6) < 1e-9);
+  assert.equal(sampleTaxiRoadTrip(trip).position.x, 11.6);
+});
+
+test('idle taxi patrols stop at red lights and continue when the signal turns green', () => {
+  class Vector {
+    constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+    set(x, y, z) { this.x = x; this.y = y; this.z = z; }
+  }
+  class Group {
+    constructor() { this.position = new Vector(); this.rotation = { y: 0 }; this.userData = {}; this.children = []; this.visible = true; }
+    add(child) { this.children.push(child); }
+  }
+  class Mesh extends Group {}
+  class Geometry {}
+  class Material {}
+  const THREE = { Group, Mesh, BoxGeometry: Geometry, CylinderGeometry: Geometry, MeshStandardMaterial: Material };
+  const scene = { add() {} };
+  const nodes = [
+    { id: 'a', x: 0, z: 0, edges: [{ id: 'b', cost: 10 }] },
+    { id: 'b', x: 10, z: 0, edges: [{ id: 'a', cost: 10 }, { id: 'c', cost: 10 }] },
+    { id: 'c', x: 20, z: 0, edges: [{ id: 'b', cost: 10 }] }
+  ];
+  const world = createAhvazTaxiFleetWorld({ THREE, scene, roadNodes: nodes, count: 1 });
+  const taxi = world.fleet[0], mesh = world.taxis.get(taxi.id);
+  const start = { x: mesh.position.x, z: mesh.position.z };
+  world.update({ x: 10, z: 0 }, 1, () => ({ phase: 'red', distance: 3.4 }));
+  assert.deepEqual({ x: mesh.position.x, z: mesh.position.z }, start);
+  assert.equal(taxi.waitingAtSignal, true);
+  world.update({ x: 10, z: 0 }, 1, () => ({ phase: 'green', distance: 3.4 }));
+  assert.ok(Math.hypot(mesh.position.x - start.x, mesh.position.z - start.z) > 0);
+  assert.equal(taxi.waitingAtSignal, false);
 });
