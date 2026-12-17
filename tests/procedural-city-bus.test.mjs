@@ -57,6 +57,13 @@ test('city bus includes passenger windows, doors, wheels and front/rear lights',
   assert.equal(names.filter(name => name === 'BUS_TAILLIGHT').length, 2);
   assert.equal(bus.userData.passengerDoors.length, 2);
   assert.ok(bus.userData.passengerDoors.every(door => Number.isFinite(door.userData.openAngle)));
+  for (const door of bus.userData.passengerDoors) {
+    const panel = door.children.find(child => child.name.startsWith('BUS_PASSENGER_DOOR_PANEL_'));
+    assert.ok(panel, 'door pivot should contain a separate glass panel');
+    assert.equal(door.position.z, 3.83);
+    assert.equal(panel.position.z, -0.46);
+    assert.ok(Math.abs(door.rotation.y) < 1e-9, 'door starts closed at its hinge pivot');
+  }
 });
 
 test('city bus geometry is oriented along the local forward axis and rejects incomplete Three.js', () => {
