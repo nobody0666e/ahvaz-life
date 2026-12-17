@@ -142,3 +142,14 @@ test('destination picker prioritizes mapped terminals and distinguishes them fro
   assert.ok(html.includes('پایانه‌ها فقط وقتی نمایش داده می‌شوند'));
   assert.ok(html.includes("isAhvazMappedBusTerminal(item.stop)?'پایانه · ':'ایستگاه · '"));
 });
+
+
+test('mapped bus terminals receive distinct larger terminal structures instead of ordinary shelters', () => {
+  const road = readFileSync(new URL('../src/world/ahvaz-road-streaming.js', import.meta.url), 'utf8');
+  assert.ok(road.includes('stops.filter(isAhvazMappedBusTerminal)'));
+  assert.ok(road.includes('AHVAZ_MAPPED_BUS_TERMINALS_'));
+  assert.ok(road.includes('AHVAZ_TERMINAL_TICKET_OFFICES'));
+  assert.ok(road.includes('AHVAZ_TERMINAL_SIGNBOARDS'));
+  assert.ok(road.includes('سکوهای سوار و پیاده شدن'));
+  assert.ok(road.includes('terminalCount:terminals.length'));
+});

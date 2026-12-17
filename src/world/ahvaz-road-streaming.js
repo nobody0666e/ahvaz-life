@@ -4,7 +4,7 @@ import { buildAhvazStreetLightTransforms } from './street-furniture.js';
 import { buildAhvazCrosswalkTransforms } from './crosswalk-geometry.js';
 import { buildAhvazBridgeTransforms } from './bridge-structures.js';
 import { sampleTerrainHeight } from './terrain-heightfield.js';
-import { buildAhvazBusStopTransforms } from './bus-stop-structures.js';
+import { buildAhvazBusStopTransforms, isAhvazMappedBusTerminal } from './bus-stop-structures.js';
 
 function makeRoadMesh(THREE,vertices,uvs,indices,material,name){
   if(!indices.length)return null;
@@ -111,39 +111,72 @@ function createBusStopShelterAssets(THREE) {
     post:makeMaterial(0x647783,{metalness:.48,roughness:.5}),
     bench:makeMaterial(0x9b7044),
     sign:makeMaterial(0xffffff,{map:texture,roughness:.65}),
-    dispose(){geometry.dispose();texture.dispose();this.roof.dispose();this.post.dispose();this.bench.dispose();this.sign.dispose();}
+    terminalRoof:makeMaterial(0x1d3d50,{metalness:.18,roughness:.62}),
+    terminalWall:makeMaterial(0xe4dfd1,{roughness:.88}),
+    terminalGlass:makeMaterial(0x78a9b9,{metalness:.12,roughness:.22,transparent:true,opacity:.72}),
+    terminalBench:makeMaterial(0x8c6844),
+    terminalSignTexture:(()=>{const c=document.createElement('canvas');c.width=512;c.height=256;const g=c.getContext('2d');if(g){g.fillStyle='#102b43';g.fillRect(0,0,512,256);g.strokeStyle='#e2b65f';g.lineWidth=12;g.strokeRect(8,8,496,240);g.direction='rtl';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.font='bold 54px Tahoma,Arial';g.fillText('پایانه اتوبوس',256,100);g.fillStyle='#f0c77e';g.font='bold 30px Tahoma,Arial';g.fillText('سکوهای سوار و پیاده شدن',256,174);}const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;})(),
+    terminalSign:makeMaterial(0xffffff,{roughness:.62}),
+    dispose(){geometry.dispose();texture.dispose();this.terminalSignTexture.dispose();this.roof.dispose();this.post.dispose();this.bench.dispose();this.sign.dispose();this.terminalRoof.dispose();this.terminalWall.dispose();this.terminalGlass.dispose();this.terminalBench.dispose();this.terminalSign.dispose();}
   };
 }
 function createBusStopShelterGroup(THREE,key,stops,roadSegments,heightAt,assets) {
-  const transforms=buildAhvazBusStopTransforms(stops,roadSegments,{maxTotal:24,maxSnapDistance:28});
-  if(!transforms.length)return null;
-  const group=new THREE.Group();group.name='AHVAZ_BUS_STOP_SHELTERS_'+key;
-  const addInstances=(name,material,parts)=>{
-    const mesh=new THREE.InstancedMesh(assets.geometry,material,transforms.length*parts.length);
+  const transforms=buildAhvazBusStopTransforms(stops.filter(stop=>!isAhvazMappedBusTerminal(stop)),roadSegments,{maxTotal:24,maxSnapDistance:28});
+  const terminals=buildAhvazBusStopTransforms(stops.filter(isAhvazMappedBusTerminal),roadSegments,{maxTotal:8,maxSnapDistance:38});
+  if(!transforms.length&&!terminals.length)return null;
+  const group=new THREE.Group();group.name='AHVAZ_PUBLIC_TRANSPORT_STRUCTURES_'+key;
+  const addInstances=(target,name,material,records,parts)=>{
+    if(!records.length||!parts.length)return;
+    const mesh=new THREE.InstancedMesh(assets.geometry,material,records.length*parts.length);
     mesh.name=name;mesh.castShadow=true;mesh.receiveShadow=true;
     const dummy=new THREE.Object3D();let index=0;
-    for(const stop of transforms){
+    for(const stop of records){
       const baseY=heightAt(stop.x,stop.z);
       for(const part of parts){
-        const c=Math.cos(stop.yaw),s=Math.sin(stop.yaw);
-        const ox=part.offset[0],oz=part.offset[1];
+        const c=Math.cos(stop.yaw),s=Math.sin(stop.yaw),ox=part.offset[0],oz=part.offset[1];
         dummy.position.set(stop.x+ox*c+oz*s,baseY+part.offset[2],stop.z-ox*s+oz*c);
         dummy.rotation.set(0,stop.yaw,0);dummy.scale.set(...part.scale);dummy.updateMatrix();
         mesh.setMatrixAt(index++,dummy.matrix);
       }
     }
-    mesh.instanceMatrix.needsUpdate=true;mesh.userData.instanceCount=index;group.add(mesh);
+    mesh.instanceMatrix.needsUpdate=true;mesh.userData.instanceCount=index;target.add(mesh);
   };
-  addInstances('AHVAZ_BUS_STOP_CANOPIES',assets.roof,[{offset:[0,2.38,0],scale:[3.5,.16,1.9]}]);
-  addInstances('AHVAZ_BUS_STOP_SUPPORTS',assets.post,[
-    {offset:[-1.48,1.15,-.76],scale:[.12,2.3,.12]},
-    {offset:[1.48,1.15,-.76],scale:[.12,2.3,.12]},
-    {offset:[-1.48,1.15,.76],scale:[.12,2.3,.12]},
-    {offset:[1.48,1.15,.76],scale:[.12,2.3,.12]}
-  ]);
-  addInstances('AHVAZ_BUS_STOP_BENCHES',assets.bench,[{offset:[0,.52,.34],scale:[2.15,.12,.48]}]);
-  addInstances('AHVAZ_BUS_STOP_ROUTE_SIGNS',assets.sign,[{offset:[0,1.88,-.91],scale:[.92,.58,.08]}]);
-  group.userData={count:transforms.length,stopIds:transforms.map(stop=>stop.id)};
+  if(transforms.length){
+    const shelters=new THREE.Group();shelters.name='AHVAZ_BUS_STOP_SHELTERS_'+key;
+    addInstances(shelters,'AHVAZ_BUS_STOP_CANOPIES',assets.roof,transforms,[{offset:[0,2.38,0],scale:[3.5,.16,1.9]}]);
+    addInstances(shelters,'AHVAZ_BUS_STOP_SUPPORTS',assets.post,transforms,[
+      {offset:[-1.48,1.15,-.76],scale:[.12,2.3,.12]},
+      {offset:[1.48,1.15,-.76],scale:[.12,2.3,.12]},
+      {offset:[-1.48,1.15,.76],scale:[.12,2.3,.12]},
+      {offset:[1.48,1.15,.76],scale:[.12,2.3,.12]}
+    ]);
+    addInstances(shelters,'AHVAZ_BUS_STOP_BENCHES',assets.bench,transforms,[{offset:[0,.52,.34],scale:[2.15,.12,.48]}]);
+    addInstances(shelters,'AHVAZ_BUS_STOP_ROUTE_SIGNS',assets.sign,transforms,[{offset:[0,1.88,-.91],scale:[.92,.58,.08]}]);
+    shelters.userData={count:transforms.length,stopIds:transforms.map(stop=>stop.id)};
+    group.add(shelters);
+  }
+  if(terminals.length){
+    const terminalGroup=new THREE.Group();terminalGroup.name='AHVAZ_MAPPED_BUS_TERMINALS_'+key;
+    addInstances(terminalGroup,'AHVAZ_TERMINAL_CANOPIES',assets.terminalRoof,terminals,[{offset:[0,4.05,0],scale:[9.2,.24,6.1]}]);
+    addInstances(terminalGroup,'AHVAZ_TERMINAL_COLUMNS',assets.post,terminals,[
+      {offset:[-4.25,1.95,-2.72],scale:[.2,3.9,.2]},
+      {offset:[0,1.95,-2.72],scale:[.2,3.9,.2]},
+      {offset:[4.25,1.95,-2.72],scale:[.2,3.9,.2]},
+      {offset:[-4.25,1.95,2.72],scale:[.2,3.9,.2]},
+      {offset:[0,1.95,2.72],scale:[.2,3.9,.2]},
+      {offset:[4.25,1.95,2.72],scale:[.2,3.9,.2]}
+    ]);
+    addInstances(terminalGroup,'AHVAZ_TERMINAL_TICKET_OFFICES',assets.terminalWall,terminals,[{offset:[-2.65,1.45,-.65],scale:[2.6,2.9,2.35]}]);
+    addInstances(terminalGroup,'AHVAZ_TERMINAL_TICKET_WINDOWS',assets.terminalGlass,terminals,[{offset:[-2.65,1.8,.56],scale:[1.65,.78,.045]}]);
+    addInstances(terminalGroup,'AHVAZ_TERMINAL_BENCHES',assets.terminalBench,terminals,[
+      {offset:[1.2,.55,.95],scale:[2.4,.14,.5]},
+      {offset:[3.1,.55,-.85],scale:[1.7,.14,.5]}
+    ]);
+    addInstances(terminalGroup,'AHVAZ_TERMINAL_SIGNBOARDS',assets.terminalSign,terminals,[{offset:[0,3.25,-3.08],scale:[2.8,.82,.1]}]);
+    terminalGroup.userData={count:terminals.length,terminalIds:terminals.map(stop=>stop.id)};
+    group.add(terminalGroup);
+  }
+  group.userData={count:transforms.length+terminals.length,shelterCount:transforms.length,terminalCount:terminals.length,stopIds:[...transforms,...terminals].map(stop=>stop.id)};
   return group;
 }
 function chunkRoadSegments(chunk){
