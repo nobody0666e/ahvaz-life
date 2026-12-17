@@ -1019,7 +1019,7 @@ function frame(){
   if(taxiFleetWorld)taxiFleetWorld.update({x:player.position.x,z:player.position.z});
  let f=Math.max(-1,Math.min(1,(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)+touch.y));
  let s=Math.max(-1,Math.min(1,(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touch.x));
- if(activeBusTrip||busAtStop){f=0;s=0;}
+ if(activeBusTrip||busAtStop||activeTaxiRide){f=0;s=0;}
  const inputLength=Math.hypot(f,s);if(inputLength>1){f/=inputLength;s/=inputLength}
  const wantsSprint=Boolean(keys.shift||touchSprint);
  const speed=state.inCar?VEHICLE_METRICS.citySpeed:(state.inMotorcycle?VEHICLE_METRICS.citySpeed*.78:(wantsSprint?HUMAN_METRICS.runningSpeed:HUMAN_METRICS.walkingSpeed));
@@ -1042,7 +1042,8 @@ function frame(){
  }
  dx=player.position.x-oldX;dz=player.position.z-oldZ;
  state.x=player.position.x;state.z=player.position.z;
- if((shadeRefresh+=dt)>.35){shadeRefresh=0;const shade=getAhvazTreeShadeAt({x:player.position.x,z:player.position.z},mappedTreeRecords,sun.position);const heat=getAhvazHeatState({hour:state.hour,minute:state.minute,dayOfYear:((state.cityDay-1)%365)+1});const advice=document.getElementById('phoneWeatherAdvice');if(advice)advice.textContent=shade.isShaded?'🌳 سایه درخت · دمای محسوس '+heat.shadedFeelsLikeC+'°':heat.advice;window.__AHVAZ_PLAYER_SHADE__={isShaded:shade.isShaded,treeId:shade.treeId,feelsLikeC:shade.isShaded?heat.shadedFeelsLikeC:heat.feelsLikeC};}
+ if(activeTaxiRide)updateTaxiRide(dt);
+  if((shadeRefresh+=dt)>.35){shadeRefresh=0;const shade=getAhvazTreeShadeAt({x:player.position.x,z:player.position.z},mappedTreeRecords,sun.position);const heat=getAhvazHeatState({hour:state.hour,minute:state.minute,dayOfYear:((state.cityDay-1)%365)+1});const advice=document.getElementById('phoneWeatherAdvice');if(advice)advice.textContent=shade.isShaded?'🌳 سایه درخت · دمای محسوس '+heat.shadedFeelsLikeC+'°':heat.advice;window.__AHVAZ_PLAYER_SHADE__={isShaded:shade.isShaded,treeId:shade.treeId,feelsLikeC:shade.isShaded?heat.shadedFeelsLikeC:heat.feelsLikeC};}
  if(ahvazRoadStream&&ahvazRoadStream.update(state.x,state.z)){if(trafficAI)trafficAI.setPedestrianCrossings(ahvazRoadStream.pedestrianCrossings);if(citizenAI)citizenAI.setPedestrianCrossings(ahvazRoadStream.pedestrianCrossings);}
   if(ahvazHeightGrid&&!activeBuildingInterior){const y=sampleTerrainHeight(ahvazHeightGrid,player.position.x,player.position.z);if(y!==null)player.position.y=y;}
  if(!activeBuildingInterior&&ahvazBuildingStream&&ahvazBuildingStream.update(state.x,state.z)){
@@ -1056,7 +1057,7 @@ function frame(){
  if(Math.hypot(dx,dz)>.001){player.rotation.y=Math.atan2(dx,dz);if(!state.inCar&&!state.inMotorcycle)state.energy=Math.max(0,state.energy-dt*(wantsSprint?.045:.012))}
  playerVelocity.set(state.inCar||state.inMotorcycle?0:dx/Math.max(dt,.0001),0,state.inCar||state.inMotorcycle?0:dz/Math.max(dt,.0001));
  playerLocomotion.update(dt,playerVelocity);
- player.visible=!activeBusTrip&&!busAtStop&&!state.inCar&&!state.inMotorcycle&&state.cameraMode!=='first';
+ player.visible=!activeBusTrip&&!busAtStop&&!activeTaxiRide&&!state.inCar&&!state.inMotorcycle&&state.cameraMode!=='first';
  motorcycle.visible=state.inMotorcycle;
  if(state.inCar){
   state.vehicle.fuel=Math.max(0,state.vehicle.fuel-dt*.06);
@@ -1247,7 +1248,8 @@ function frame(){
      document.getElementById('modalActions').innerHTML='';
      modal.classList.add('show');return;
    }
-   const proxy=document.querySelector('#phoneActionProxies [data-act="'+target+'"]')||document.querySelector('[data-act="'+target+'"]');
+   const routedTarget=target==='snapp'?'taxi':target;
+    const proxy=document.querySelector('#phoneActionProxies [data-act="'+routedTarget+'"]')||document.querySelector('[data-act="'+routedTarget+'"]');
    if(proxy)proxy.click();
  }));
  window.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay.classList.contains('show'))shut();});
