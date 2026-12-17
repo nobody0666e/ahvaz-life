@@ -882,6 +882,7 @@ function frame(){
  if(citizenAI){citizenAI.update(dt,{hour:state.hour,minute:state.minute,day:state.cityDay});window.__AHVAZ_CITIZENS__.socialInteractions=citizenAI.socialInteractions}
  else{
   npcs.forEach(n=>{
+   if(n.onBus)return;
    const dx=n.target.x-n.p.position.x,dz=n.target.z-n.p.position.z,dist=Math.hypot(dx,dz);
    if(dist<1.6){n.wait+=dt;if(n.wait>.9){n.wait=0;n.target.set(n.origin.x+(n.rand()-.5)*42,0,n.origin.z+(n.rand()-.5)*42)}}
    let vx=0,vz=0;if(dist>=1.6){vx=dx/Math.max(dist,.001)*n.speed;vz=dz/Math.max(dist,.001)*n.speed}
