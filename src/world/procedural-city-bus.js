@@ -1,0 +1,87 @@
+// Procedural city bus for AHVAZ LIFE traffic scenes.
+// Local geometry keeps the bus available when external vehicle assets are offline.
+export function createProceduralCityBus(THREE, options = {}) {
+  if (!THREE?.Group || !THREE?.Mesh || !THREE?.BoxGeometry || !THREE?.CylinderGeometry) {
+    throw new TypeError('Three.js mesh primitives are required to create the city bus.');
+  }
+
+  const group = new THREE.Group();
+  group.name = 'AHVAZ_PROCEDURAL_CITY_BUS';
+  const bodyMaterial = new THREE.MeshStandardMaterial({
+    color: options.bodyColor ?? 0xe7d8b8, roughness: 0.72, metalness: 0.04
+  });
+  const lowerMaterial = new THREE.MeshStandardMaterial({ color: 0x315e69, roughness: 0.68, metalness: 0.08 });
+  const glassMaterial = new THREE.MeshStandardMaterial({
+    color: 0x385b68, roughness: 0.2, metalness: 0.12, transparent: true, opacity: 0.88
+  });
+  const tireMaterial = new THREE.MeshStandardMaterial({ color: 0x171b1e, roughness: 0.94 });
+  const hubMaterial = new THREE.MeshStandardMaterial({ color: 0x9ca5a7, roughness: 0.42, metalness: 0.68 });
+  const lightMaterial = new THREE.MeshStandardMaterial({
+    color: 0xffe6a8, emissive: 0xffc15c, emissiveIntensity: 0.45
+  });
+  const redLightMaterial = new THREE.MeshStandardMaterial({
+    color: 0xb8342c, emissive: 0x4b0907, emissiveIntensity: 0.18
+  });
+
+  function addBox(name, width, height, depth, x, y, z, material) {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
+    mesh.name = name;
+    mesh.position.set(x, y, z);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    group.add(mesh);
+    return mesh;
+  }
+
+  addBox('BUS_LOWER_BODY', 2.48, 1.12, 9.35, 0, 1.18, 0, lowerMaterial);
+  addBox('BUS_UPPER_BODY', 2.4, 1.42, 8.78, 0, 2.43, -0.02, bodyMaterial);
+  addBox('BUS_ROOF', 2.42, 0.13, 8.92, 0, 3.21, -0.02, bodyMaterial);
+  addBox('BUS_FRONT_WINDSHIELD', 2.08, 0.98, 0.055, 0, 2.58, 4.405, glassMaterial);
+  addBox('BUS_REAR_GLASS', 1.72, 0.72, 0.055, 0, 2.52, -4.43, glassMaterial);
+
+  for (const side of [-1, 1]) {
+    const x = side * 1.222;
+    for (let index = 0; index < 7; index++) {
+      const z = -3.25 + index * 1.08;
+      addBox('BUS_SIDE_WINDOW_' + side + '_' + index, 0.045, 0.83, 0.88, x, 2.57, z, glassMaterial);
+    }
+    addBox('BUS_PASSENGER_DOOR_' + side, 0.055, 1.12, 0.92, side * 1.247, 1.94, 3.37, glassMaterial);
+    addBox('BUS_SIDE_STRIPE_' + side, 0.035, 0.16, 8.7, side * 1.255, 1.56, -0.05, bodyMaterial);
+    const mirror = addBox('BUS_MIRROR_' + side, 0.12, 0.14, 0.36, side * 1.42, 2.82, 4.0, lowerMaterial);
+    mirror.castShadow = false;
+  }
+
+  const wheelGeometry = new THREE.CylinderGeometry(0.47, 0.47, 0.28, 14);
+  const hubGeometry = new THREE.CylinderGeometry(0.22, 0.22, 0.3, 12);
+  for (const x of [-1.25, 1.25]) {
+    for (const z of [-3.15, 3.15]) {
+      const tire = new THREE.Mesh(wheelGeometry, tireMaterial);
+      tire.name = 'BUS_TIRE';
+      tire.rotation.z = Math.PI / 2;
+      tire.position.set(x, 0.55, z);
+      tire.castShadow = true;
+      group.add(tire);
+      const hub = new THREE.Mesh(hubGeometry, hubMaterial);
+      hub.name = 'BUS_WHEEL_HUB';
+      hub.rotation.z = Math.PI / 2;
+      hub.position.set(x + (x < 0 ? -0.015 : 0.015), 0.55, z);
+      group.add(hub);
+    }
+  }
+
+  for (const x of [-0.82, 0.82]) {
+    addBox('BUS_HEADLIGHT', 0.38, 0.2, 0.07, x, 1.58, 4.72, lightMaterial);
+    addBox('BUS_TAILLIGHT', 0.32, 0.36, 0.07, x, 1.58, -4.72, redLightMaterial);
+  }
+  addBox('BUS_FRONT_BUMPER', 2.35, 0.18, 0.18, 0, 0.72, 4.73, hubMaterial);
+  addBox('BUS_REAR_BUMPER', 2.35, 0.18, 0.18, 0, 0.72, -4.73, hubMaterial);
+
+  group.userData = {
+    vehicleType: 'city-bus',
+    procedural: true,
+    lengthMeters: 9.5,
+    widthMeters: 2.5,
+    heightMeters: 3.35
+  };
+  return group;
+}
