@@ -57,6 +57,10 @@ test('autonomous city buses use mapped stops and advance road-based trips', () =
   assert.ok(html.includes('findAhvazBusRoadRoute(mappedRoadNetwork,from,to)'));
   assert.ok(html.includes('updateAutonomousCityBuses(dt)'));
   assert.ok(html.includes('AHVAZ_AUTONOMOUS_BUS_'));
+  assert.ok(html.includes('while(autonomousCityBuses.length<3)'));
+  assert.ok(html.includes('launchDelaySeconds:lineIndex*35'));
+  assert.ok(html.includes('autonomousBusLineColors=[0xf0c94b,0x3f9f91,0xd8754d]'));
+  assert.ok(html.includes('retrySeconds=25'));
 });
 
 test('citizen bus boarding and disembarking are connected to the active bus trip', () => {
