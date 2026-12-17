@@ -52,6 +52,17 @@ export function getAhvazRouteTurnIntent(route, minimumAngle = 28) {
   return null;
 }
 
+
+export function getAhvazVehicleLightState(turnSignal, braking, elapsedSeconds = 0) {
+  const validSignal = turnSignal === 'left' || turnSignal === 'right' ? turnSignal : null;
+  const time = Number.isFinite(elapsedSeconds) ? Math.max(0, elapsedSeconds) : 0;
+  return {
+    turnSignal: validSignal,
+    turnSignalOn: Boolean(validSignal) && (time % 0.9) < 0.45,
+    brakeLights: Boolean(braking)
+  };
+}
+
 export function shouldAhvazBusWaitAtSignal(directive, stopDistance = 8.5) {
  if(!directive||!Number.isFinite(directive.distance))return false;
  const limit=Number.isFinite(stopDistance)?Math.max(0,stopDistance):8.5;
@@ -301,12 +312,33 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
         else vehicle.maxSpeed=baseSpeed*followingFactor;
       }
       manager.update(step);
-      for (const agent of agents) {
+      for (let index=0;index<agents.length;index++) {
+        const agent=agents[index];
         const {car,vehicle}=agent;
         if (!vehicle.active) continue;
         if (agent.destination && Math.hypot(vehicle.position.x-agent.destination.x,vehicle.position.z-agent.destination.z)<4.2) {
           if (!plan(agent)) vehicle.active = false;
         }
+        if (!vehicle.active) continue;
+        const turnWaypoint=agent.turnIntent?.waypoint;
+        if (turnWaypoint) {
+          const turnDistance=Math.hypot(vehicle.position.x-turnWaypoint.x,vehicle.position.z-turnWaypoint.z);
+          if (turnDistance<=4.5) {
+            agent.turnIntent=null;
+            car.turnSignal=null;
+            car.turnSignalWaypoint=null;
+          } else {
+            car.turnSignal=turnDistance<=28?agent.turnIntent.direction:null;
+            car.turnSignalWaypoint=turnWaypoint;
+          }
+        } else {
+          car.turnSignal=null;
+          car.turnSignalWaypoint=null;
+        }
+        const baseSpeed=3.2+(index%4)*.65;
+        const braking=vehicle.maxSpeed<baseSpeed*.94 ||
+          (vehicle.velocity.length()<.18 && vehicle.maxSpeed<baseSpeed*.99);
+        car.lightState=getAhvazVehicleLightState(car.turnSignal,braking,elapsedSeconds);
         car.x=vehicle.position.x;
         car.z=vehicle.position.z;
         car.angle=vehicle.velocity.lengthSq()>0.04?Math.atan2(vehicle.velocity.x,vehicle.velocity.z):car.angle;
