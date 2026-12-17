@@ -53,13 +53,14 @@ export function getAhvazRouteTurnIntent(route, minimumAngle = 28) {
 }
 
 
-export function getAhvazVehicleLightState(turnSignal, braking, elapsedSeconds = 0) {
+export function getAhvazVehicleLightState(turnSignal, braking, elapsedSeconds = 0, headlightsEnabled = false) {
   const validSignal = turnSignal === 'left' || turnSignal === 'right' ? turnSignal : null;
   const time = Number.isFinite(elapsedSeconds) ? Math.max(0, elapsedSeconds) : 0;
   return {
     turnSignal: validSignal,
     turnSignalOn: Boolean(validSignal) && (time % 0.9) < 0.45,
-    brakeLights: Boolean(braking)
+    brakeLights: Boolean(braking),
+    headlights: Boolean(headlightsEnabled)
   };
 }
 
@@ -74,6 +75,9 @@ export function applyAhvazVehicleLightState(car, lightState = car?.lightState) {
   setIntensity(meshes.rightIndicator, lightState.turnSignal === 'right' && lightState.turnSignalOn ? 2.4 : 0.04);
   setIntensity(meshes.leftBrake, lightState.brakeLights ? 2.1 : 0.035);
   setIntensity(meshes.rightBrake, lightState.brakeLights ? 2.1 : 0.035);
+  setIntensity(meshes.leftHeadlight, lightState.headlights ? 2.8 : 0.025);
+  setIntensity(meshes.rightHeadlight, lightState.headlights ? 2.8 : 0.025);
+  for (const spot of car.headlightSpots || []) spot.intensity = lightState.headlights ? 18 : 0;
   return true;
 }
 
@@ -234,6 +238,7 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
   });
 
   let elapsedSeconds=0;
+  let headlightsEnabled=false;
   let pedestrianCrossings=[];
   let pedestrianPresence=[];
   const pedestrianRequests=new Map();
@@ -253,6 +258,7 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
     navigation: 'OSM road graph',
     count: agents.length,
     trafficSignals: trafficSignals.length,
+    setHeadlightsEnabled(enabled){headlightsEnabled=Boolean(enabled);return headlightsEnabled;},
     setPedestrianPresence(records){pedestrianPresence=(Array.isArray(records)?records:[]).filter(person=>Number.isFinite(person?.x)&&Number.isFinite(person?.z));return pedestrianPresence.length;},
     setPedestrianCrossings(records){
       const unique=new Map();
@@ -352,7 +358,7 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
         const baseSpeed=3.2+(index%4)*.65;
         const braking=vehicle.maxSpeed<baseSpeed*.94 ||
           (vehicle.velocity.length()<.18 && vehicle.maxSpeed<baseSpeed*.99);
-        car.lightState=getAhvazVehicleLightState(car.turnSignal,braking,elapsedSeconds);
+        car.lightState=getAhvazVehicleLightState(car.turnSignal,braking,elapsedSeconds,headlightsEnabled);
         applyAhvazVehicleLightState(car,car.lightState);
         car.x=vehicle.position.x;
         car.z=vehicle.position.z;
