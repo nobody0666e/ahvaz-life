@@ -1006,3 +1006,36 @@ test('property repair jobs preserve mapped OSM building locations',()=>{
   assert.equal(restored.repairJobs[0].propertyLocation.osmId,'way-123');
   assert.equal(restored.properties[0].mapLocation.x,42.5);
 });
+
+test('mapped investment properties receive distinct OSM unit numbers and evidence-based parking status',()=>{
+  const state=createLifeState({money:500000000,cityDay:1});
+  const first=purchaseProperty(state,'apartment_golestan');
+  const second=purchaseProperty(state,'apartment_zeytoon');
+  const building={id:'way-residential-77',tags:{building:'apartments','building:levels':'4','building:flats':'8','parking:spaces':'1'}};
+  for(const property of [first.property,second.property]) property.mapLocation={osmId:building.id,x:10,z:20,label:'ساختمان مسکونی',tags:{...building.tags}};
+  const a=assignPropertyUnit(state,first.property.id,building);
+  const b=assignPropertyUnit(state,second.property.id,building);
+  assert.equal(a.ok,true);
+  assert.equal(b.ok,true);
+  assert.equal(a.unit.unitNumber,1);
+  assert.equal(a.unit.floor,1);
+  assert.equal(a.unit.totalUnits,8);
+  assert.equal(a.unit.estimated,false);
+  assert.equal(a.unit.parking,'assigned');
+  assert.equal(b.unit.unitNumber,2);
+  assert.equal(b.unit.parking,'not_listed');
+  const restored=createLifeState(JSON.parse(JSON.stringify(state)));
+  assert.equal(restored.properties[0].unitAssignment.unitNumber,1);
+  assert.equal(restored.properties[1].unitAssignment.parking,'not_listed');
+});
+
+test('unit assignment clearly marks missing building details as estimated and parking unknown',()=>{
+  const state=createLifeState({money:500000000,cityDay:1});
+  const bought=purchaseProperty(state,'apartment_amanieh');
+  bought.property.mapLocation={osmId:'way-no-details',x:1,z:2,label:'ساختمان ثبت‌شده'};
+  const result=assignPropertyUnit(state,bought.property.id,{id:'way-no-details',tags:{building:'apartments'}});
+  assert.equal(result.ok,true);
+  assert.equal(result.unit.estimated,true);
+  assert.equal(result.unit.parking,'unknown');
+  assert.equal(result.unit.totalUnits,1);
+});
