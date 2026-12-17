@@ -302,6 +302,8 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     const agent = agents.find(item => item.citizen.id === citizenId);
     if (!agent) return { ok: false, message: 'شهروند موردنظر در شهر فعال نیست.' };
     if (!activeNetwork?.nodes?.length) return { ok: false, message: 'شبکه مسیرهای شهر هنوز آماده نیست.' };
+    const maintenancePois = (activeNetwork.pois || []).filter(poi => poiMatches(poi, 'work', agent.citizen.role));
+    if (!maintenancePois.length) return { ok: false, message: 'مقصد تعمیرگاهی معتبر در داده‌های نقشه پیدا نشد.' };
     const routed = routeAgent(agent, 'work');
     if (!routed) return { ok: false, message: 'مسیر پیاده‌روی تا محل کار پیدا نشد؛ مأموریت زمانی همچنان ثبت شده است.' };
     return { ok: true, destination: agent.destination, message: 'مسیر کاری برای ' + citizenId + ' تنظیم شد.' };
