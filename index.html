@@ -331,6 +331,9 @@ import { findNearestAhvazBench } from "./src/world/urban-furniture.js";
 import { findNearestAhvazBusStop, collectAhvazBusStopRecords, isAhvazMappedBusTerminal } from "./src/world/bus-stop-structures.js";
 import { findAhvazBusRoadRoute } from "./src/world/bus-stop-structures.js";
 import { createAhvazBusTrip, advanceAhvazBusTrip, sampleAhvazBusTrip, getAhvazBusTripNextStop } from "./src/systems/bus-transit.js";
+import { createAhvazTaxiFleetWorld } from "./src/world/taxi-fleet-world.js";
+import { createTaxiRoadTrip, advanceTaxiRoadTrip } from "./src/systems/taxi-service.js";
+import { dispatchNearestTaxi, cancelTaxiDispatch } from "./src/systems/taxi-dispatch.js";
 import { createAhvazRoadStreaming } from "./src/world/ahvaz-road-streaming.js";
 import { createAhvazBuildingStreaming } from "./src/world/ahvaz-building-streaming.js";
 import { getAhvazNeighborhoodAnchor } from "./src/world/ahvaz-building-data.js";
@@ -369,7 +372,7 @@ const gemmaNpcClient=createGemmaNpcClient({onStatus:info=>{
 window.__AHVAZ_GEMMA_NPC__={status:'idle',model:'onnx-community/gemma-3-1b-it-ONNX'};
 
 const saveSystem=createSaveSystem();
-let state=createLifeState(saveSystem.load());simulateOfflineProgress(state);let activeBusTrip=null,busAtStop=null,busVisual=null;let osmMapStatus='در انتظار دریافت داده‌های نقشه';let mappedTreeRecords=[];let mappedFurnitureRecords=[];let liveBusStopRecords=[];let mappedBusStopRecords=[];let mappedRoadNetwork=null;let shadeRefresh=0;
+let state=createLifeState(saveSystem.load());simulateOfflineProgress(state);let activeBusTrip=null,busAtStop=null,busVisual=null,activeTaxiRide=null;let osmMapStatus='در انتظار دریافت داده‌های نقشه';let mappedTreeRecords=[];let mappedFurnitureRecords=[];let liveBusStopRecords=[];let mappedBusStopRecords=[];let mappedRoadNetwork=null;let shadeRefresh=0;
 const qualityNames=GRAPHICS_QUALITY_LEVELS;
 const say=t=>$('#notice').textContent=t;
 function update(){ $('#money').textContent=fmt(state.money);$('#energy').textContent=fmt(state.energy)+'٪';$('#time').textContent=String(state.hour).padStart(2,'0')+':'+String(state.minute).padStart(2,'0');$('#day').textContent=fmt(state.cityDay);$('#coords').textContent=Math.round(state.x)+', '+Math.round(state.z);$('#district').textContent=Math.abs(state.x)>65?'حاشیه کارون':Math.abs(state.z)>65?'محله مسکونی':'کیانپارس'}
@@ -404,6 +407,48 @@ function nearestMappedPoi(){let best=null;for(const poi of cityPois){const dista
 function mappedPoiTitle(poi){const tags=poi.tags||{};const named=tags['name:fa']||tags.name;if(named)return named;const value=tags.shop||tags.amenity||tags.office||tags.craft||tags.leisure||tags.tourism||tags.healthcare||tags.highway||tags.public_transport||'مکان شهری';const labels={bus_stop:'ایستگاه اتوبوس',platform:'سکوی حمل‌ونقل',supermarket:'سوپرمارکت',convenience:'فروشگاه محلی',bakery:'نانوایی',pharmacy:'داروخانه',restaurant:'رستوران',cafe:'کافه',fast_food:'فست‌فود',bank:'بانک',fuel:'جایگاه سوخت',school:'مدرسه',university:'دانشگاه',hospital:'بیمارستان',clinic:'درمانگاه',park:'پارک',hairdresser:'آرایشگاه',clothes:'فروشگاه پوشاک',books:'کتاب‌فروشی'};return labels[value]||'مکان شهری'}
 function popup(t,b,actions=[]){$('#mtitle').textContent=t;$('#mbody').textContent=b;$('#npcChatPanel').style.display='none';const area=$('#modalActions');area.replaceChildren();actions.forEach(item=>{const button=document.createElement('button');button.textContent=item.label;button.addEventListener('click',()=>{$('#modal').classList.remove('show');action(item.action)});area.appendChild(button)});$('#modal').classList.add('show')}
 let cityMapView=null;
+function updateTaxiRide(seconds){
+ const ride=activeTaxiRide;if(!ride)return;const step=advanceTaxiRoadTrip(ride.trip,seconds,{getSignalDirective:(position,direction)=>trafficAI?.getPlayerSignalDirective(position,direction)});if(!step)return;
+ const sampled=ahvazHeightGrid?sampleTerrainHeight(ahvazHeightGrid,step.position.x,step.position.z):0,y=sampled===null?0:sampled;
+ ride.vehicle.position.set(step.position.x,y,step.position.z);ride.vehicle.rotation.y=step.heading;
+ if(ride.stage==='pickup'){
+  if(step.done){
+   ride.stage='ride';ride.trip=ride.destinationTrip;ride.destinationTrip=null;
+   player.position.set(step.position.x,y,step.position.z);player.rotation.y=step.heading;state.x=step.position.x;state.z=step.position.z;player.visible=false;
+   window.__AHVAZ_TAXI_RIDE__={status:'passenger-onboard',stage:'ride',destination:ride.destinationName,pickupDistanceMeters:ride.pickupDistanceMeters,fare:ride.trip.fare,progress:0};
+   say('تاکسی رسید و مسافر سوار شد. حرکت به سمت '+ride.destinationName+' شروع شد.');
+  }else window.__AHVAZ_TAXI_RIDE__={status:step.waitingAtSignal?'waiting-at-signal':'taxi-en-route',waitingAtSignal:Boolean(step.waitingAtSignal),stage:'pickup',destination:ride.destinationName,pickupDistanceMeters:ride.pickupDistanceMeters,pickupProgress:step.progress,pickupEtaMinutes:Math.max(1,Math.ceil((1-step.progress)*(ride.pickupEtaMinutes||1))),fare:ride.destinationTrip.fare};
+  return;
+ }
+ player.position.set(step.position.x,y,step.position.z);player.rotation.y=step.heading;state.x=step.position.x;state.z=step.position.z;player.visible=false;
+ window.__AHVAZ_TAXI_RIDE__={status:step.waitingAtSignal?'waiting-at-signal':step.done?'arriving':'in-progress',waitingAtSignal:Boolean(step.waitingAtSignal),stage:'ride',destination:ride.destinationName,distanceMeters:ride.trip.distanceMeters,fare:ride.trip.fare,progress:step.progress};
+ if(step.done){
+  activeTaxiRide=null;scene.remove(ride.vehicle);taxiFleetWorld?.setAvailability(ride.taxiId,true,ride.destination);
+  if(taxiFleetWorld)window.__AHVAZ_TAXI_FLEET__={status:'ready',count:taxiFleetWorld.fleet.length,taxis:taxiFleetWorld.snapshot()};
+  player.position.set(ride.destination.x,y,ride.destination.z);state.x=ride.destination.x;state.z=ride.destination.z;player.visible=state.cameraMode!=='first';
+  advanceCityMinutes(state,ride.trip.durationMinutes,()=>1);acc=0;
+  if(ahvazRoadStream)ahvazRoadStream.update(state.x,state.z);
+  if(ahvazBuildingStream){ahvazBuildingStream.update(state.x,state.z);cityBuildingFootprints=ahvazBuildingStream.footprints;}
+  window.__AHVAZ_TAXI_RIDE__={status:'completed',destination:ride.destinationName,distanceMeters:ride.trip.distanceMeters,fare:ride.trip.fare,progress:1};
+  say('به '+ride.destinationName+' رسیدی. کرایه: '+fmt(ride.trip.fare)+' تومان · مسیر خیابانی: '+fmt(ride.trip.distanceMeters)+' متر.');
+  update();saveGame();
+ }
+}
+function cancelActiveTaxiRide(){
+ const ride=activeTaxiRide;if(!ride)return false;
+ const result=cancelTaxiDispatch(ride);if(!result.ok)return false;
+ const cabPosition={x:ride.vehicle.position.x,z:ride.vehicle.position.z};
+ scene.remove(ride.vehicle);activeTaxiRide=null;state.money+=result.refund;
+ taxiFleetWorld?.setAvailability(ride.taxiId,true,cabPosition);
+ if(taxiFleetWorld)window.__AHVAZ_TAXI_FLEET__={status:'ready',count:taxiFleetWorld.fleet.length,taxis:taxiFleetWorld.snapshot()};
+ const sampled=ahvazHeightGrid?sampleTerrainHeight(ahvazHeightGrid,state.x,state.z):0;
+ player.position.set(state.x,sampled===null?0:sampled,state.z);player.visible=state.cameraMode!=='first';acc=0;
+ window.__AHVAZ_TAXI_RIDE__={status:'cancelled',refund:result.refund};
+ say(result.refund>0?'درخواست تاکسی لغو شد؛ کرایه به کیف پول برگشت.':'سفر تاکسی لغو شد؛ کرایه پس از سوار شدن قابل بازگشت نیست.');
+ update();saveGame();return true;
+}
+
+
 function renderNpcChat(){
  const log=$('#npcChatLog');log.replaceChildren();
  const history=state.npcChatHistory?.[activeChatNpc?.id]||[];
@@ -482,6 +527,34 @@ async function openCityMap(){
  }catch(error){say('نقشه تعاملی بارگذاری نشد؛ اتصال اینترنت را بررسی کن.');console.error('AHVAZ map view:',error);}
 }
 function action(a){
+if(a==='taxiCancel'){cancelActiveTaxiRide();return}
+ if(typeof a==='string'&&a.startsWith('taxiTo:')){
+  const destination=cityPois.find(p=>String(p.id)===a.slice(7));
+  if(!destination){say('مقصد دیگر روی نقشه در دسترس نیست؛ فهرست مقصدها را دوباره باز کن.');return}
+  if(state.inCar||state.inMotorcycle||activeTaxiRide){say('برای درخواست تاکسی ابتدا از وسیلهٔ نقلیهٔ فعلی خارج شو.');return}
+  const trip=createTaxiRoadTrip(citizenRoadNetwork,{x:state.x,z:state.z},{x:destination.x,z:destination.z});
+  if(!trip.ok){say(trip.reason==='road-network-unavailable'?'شبکهٔ خیابان‌های اهواز هنوز آماده نشده است.':trip.reason==='no-road-route'?'برای این مقصد مسیر خیابانی پیدا نشد.':'مسیر تاکسی خارج از محدودهٔ سرویس است.');return}
+  const fleet=taxiFleetWorld?.fleet||[],dispatch=dispatchNearestTaxi(citizenRoadNetwork,fleet,{x:state.x,z:state.z});
+  if(!dispatch.ok){say('فعلاً تاکسی آزادی در محدودهٔ خیابانی پیدا نشد.');return}
+  if(state.money<trip.fare){say('موجودی کافی نیست؛ کرایهٔ تخمینی '+fmt(trip.fare)+' تومان است.');return}
+  state.money-=trip.fare;taxiFleetWorld.setAvailability(dispatch.taxi.id,false);
+  const vehicle=new T.Group();vehicle.name='AHVAZ_TAXI_RIDE';
+  const body=new T.Mesh(new T.BoxGeometry(3.8,1.02,1.9),mat(0xf2c230));body.position.y=.82;body.castShadow=true;vehicle.add(body);
+  const cabin=new T.Mesh(new T.BoxGeometry(2.05,.95,1.55),mat(0x73909a,.32));cabin.position.set(-.18,1.72,0);cabin.castShadow=true;vehicle.add(cabin);
+  const sign=new T.Mesh(new T.BoxGeometry(.8,.22,.46),mat(0xf7f3dc));sign.position.set(-.18,2.32,0);vehicle.add(sign);
+  for(const wx of [-1.22,1.22])for(const wz of [-1,1]){const wheel=new T.Mesh(new T.CylinderGeometry(.4,.4,.22,12),mat(0x171b1e));wheel.rotation.x=Math.PI/2;wheel.position.set(wx,.46,wz);vehicle.add(wheel)}
+  scene.add(vehicle);vehicle.position.set(dispatch.taxi.x,0,dispatch.taxi.z);
+  activeTaxiRide={taxiId:dispatch.taxi.id,trip:dispatch.pickupTrip,destinationTrip:trip,stage:'pickup',pickupDistanceMeters:dispatch.pickupDistanceMeters,pickupEtaMinutes:dispatch.pickupEtaMinutes,vehicle,destination:{x:destination.x,z:destination.z},destinationName:mappedPoiTitle(destination)};
+  window.__AHVAZ_TAXI_FLEET__={status:'ready',count:taxiFleetWorld.fleet.length,taxis:taxiFleetWorld.snapshot()};
+  player.visible=false;acc=0;window.__AHVAZ_TAXI_RIDE__={status:'taxi-en-route',stage:'pickup',taxiId:dispatch.taxi.id,pickupDistanceMeters:dispatch.pickupDistanceMeters,pickupEtaMinutes:dispatch.pickupEtaMinutes,destination:activeTaxiRide.destinationName,distanceMeters:trip.distanceMeters,fare:trip.fare,progress:0};
+  say('تاکسی از نزدیک‌ترین مسیر خیابانی اعزام شد. زمان رسیدن تخمینی: '+dispatch.pickupEtaMinutes+' دقیقه.');
+  popup('درخواست تاکسی ثبت شد','خودرو در راه است. زمان رسیدن تخمینی: '+dispatch.pickupEtaMinutes+' دقیقه.',[{label:'لغو درخواست',action:'taxiCancel'}]);update();saveGame();return;
+ }
+
+
+
+
+
 if(typeof a==='string'&&a.startsWith('payFine:')){const result=payFine(state,a.slice(8));say(result.message);update();return}
 if(typeof a==='string'&&a.startsWith('courtReview:')){const result=requestCourtReview(state,a.slice(12));say(result.message);update();return}
 if(typeof a==='string'&&a.startsWith('courtDismiss:')){const result=resolveCourtCase(state,a.slice(13),'dismissed');say(result.message);update();return}
@@ -546,6 +619,13 @@ if(a==='house'){
   if(rental.active||rental.depositHeld)actions.push({label:'صحبت با صاحب‌خانه',action:'landlord'});
   popup('مدیریت خانه و قرارداد',lines.join('\n'),actions);
  }
+}
+if(a==='taxi'){
+ if(state.inCar||state.inMotorcycle||activeTaxiRide){popup('اسنپ اهواز','برای درخواست تاکسی ابتدا از وسیلهٔ نقلیهٔ فعلی خارج شو.');return}
+ if(!citizenRoadNetwork||!taxiFleetWorld){popup('اسنپ اهواز','شبکهٔ خیابان‌ها و ناوگان تاکسی هنوز در حال بارگذاری است. چند لحظه بعد دوباره امتحان کن.');return}
+ const destinations=cityPois.filter(p=>p&&Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.z))).map(poi=>({poi,distance:Math.hypot(poi.x-state.x,poi.z-state.z)})).filter(item=>item.distance>35).sort((a,b)=>a.distance-b.distance).slice(0,9);
+ const choices=destinations.map(({poi})=>{const trip=createTaxiRoadTrip(citizenRoadNetwork,{x:state.x,z:state.z},{x:poi.x,z:poi.z});return trip.ok?{label:mappedPoiTitle(poi)+' · '+fmt(trip.fare)+' تومان · '+trip.durationMinutes+' دقیقه',action:'taxiTo:'+poi.id}:null}).filter(Boolean);
+ popup('اسنپ اهواز','مبدأ: موقعیت فعلی بازیکن\\nمسیرها از گراف خیابان‌های OpenStreetMap محاسبه می‌شوند؛ خودرو در خیابان حرکت می‌کند و بازیکن پس از رسیدن پیاده می‌شود.',choices);return;
 }
 if(a==='phone')popup('گوشی همراه','شماره نمایشی: '+state.phone.number+'\\nاپراتور: '+state.phone.carrier+'\\nاعتبار: '+fmt(state.phone.credit)+' تومان\\nاینترنت باقی‌مانده: '+fmt(state.phone.dataGb)+' گیگابایت\\nبسته جدید ۱۰ گیگابایتی: ۵۰٬۰۰۰ تومان.',[{label:'خرید بسته اینترنت',action:'buyData'},{label:'بازکردن شبکه اجتماعی',action:'social'}]);
 if(a==='map'){openCityMap();return}
@@ -859,6 +939,7 @@ window.__AHVAZ_GENERATED_ASSET__={status:'loading'};
 loadGeneratedAhvazStreet({THREE:T,scene,GLTFLoader,position:{x:state.x-10,z:state.z+22},onStatus:result=>{window.__AHVAZ_GENERATED_ASSET__=result;if(result.status==='loaded')say('مدل سه‌بعدی تولیدشده از خیابان اهواز وارد جهان بازی شد.');else if(result.status==='failed')console.warn('AHVAZ generated street asset:',result.error);}}).catch(error=>{window.__AHVAZ_GENERATED_ASSET__={status:'failed',error:error?.message||'load-failed'};console.warn('AHVAZ generated street asset:',error);});
 // Houses, shops, streets and their props are placed from the OSM road/building geometry below.
 let citizenRoadNetwork=null;
+let taxiFleetWorld=null;
 let cityBuildingFootprints=[];
 let cityPois=[];
 let liveCityPois=[];
@@ -1006,7 +1087,7 @@ createAhvazPlaceStreaming({url:'./data/ahvaz-places.json',chunkRadiusMeters:1400
   console.info('AHVAZ offline place dataset:',error?.message||error);
 });
 window.__AHVAZ_COLLISION_WORLD__={status:'loading',footprints:0};
-window.__AHVAZ_OSM_WORLD__={status:'loading'};loadAhvazOsmWorld({THREE:T,scene,materials:mats,cars,render:{roads:false,buildings:false,busStops:false},onProgress:info=>{if(info.status==='loading'){osmMapStatus='در حال دریافت داده‌های زنده OpenStreetMap';say('در حال بارگذاری نقشه واقعی اهواز...');}if(info.status==='ready')window.__AHVAZ_OSM_WORLD__={status:info.ok?'ready':'empty',...info};}}).then(result=>{window.__AHVAZ_OSM_WORLD__={status:result.ok?'ready':'empty',...result};mappedTreeRecords=result.mappedTreeRecords||[];mappedFurnitureRecords=result.urbanFurnitureRecords||[];liveBusStopRecords=result.busStopRecords||[];refreshMappedBusStops();mappedRoadNetwork=result.roadNetwork||null;if(result.buildingFootprints&&(!ahvazBuildingStream||!cityBuildingFootprints.length)){cityBuildingFootprints=result.buildingFootprints;window.__AHVAZ_COLLISION_WORLD__={status:'ready',source:'live-overpass',footprints:cityBuildingFootprints.length};}if(result.roadNetwork){citizenRoadNetwork=result.roadNetwork;liveCityPois=result.roadNetwork.pois||[];refreshCityPois();createTrafficSimulation(cars.slice(1),citizenRoadNetwork,result.trafficSignalRecords||[]).then(ai=>{trafficAI=ai;trafficAI.setPedestrianCrossings(ahvazRoadStream?.pedestrianCrossings||[]);window.__AHVAZ_TRAFFIC__={engine:ai.engine,navigation:ai.navigation,count:ai.count,trafficSignals:ai.trafficSignals};say('ترافیک خودکار روی خیابان‌های نقشه فعال شد.');}).catch(error=>{window.__AHVAZ_TRAFFIC__={status:'fallback',error:error?.message||'traffic-ai-unavailable'};console.warn('AHVAZ traffic AI:',error);});if(citizenAI){citizenAI.setRoadNetwork(citizenRoadNetwork);const repairRoute=dispatchPendingRepairTechnician();if(repairRoute.ok)say('حمید رضایی به سمت '+(repairRoute.destination.name||repairRoute.destination.tags?.name||'تعمیرگاه نزدیک')+' حرکت کرد.');}window.__AHVAZ_CITIZENS__.roadGraphNodes=citizenRoadNetwork.nodes.length;window.__AHVAZ_CITIZENS__.roadGraphEdges=citizenRoadNetwork.edgeCount;window.__AHVAZ_CITIZENS__.mappedPOIs=citizenRoadNetwork.pois.length;}if(!result.ok){osmMapStatus='داده زنده در دسترس نبود؛ محیط جایگزین فعال است';say('اتصال به داده نقشه برقرار نشد؛ محیط جایگزین حفظ شد.');return;}if(result.roads>0){proceduralRoads.forEach(mesh=>mesh.visible=false);proceduralBridges.forEach(mesh=>mesh.visible=false);proceduralStreetLights.forEach(mesh=>mesh.visible=false);}if(ahvazRoadStream)hideOverlappingLocalRoads();if((result.buildingFootprints||[]).length>0){proceduralBuildings.forEach(mesh=>mesh.visible=false);scene.traverse(node=>{if(node.name.startsWith('AHVAZ_CC0_buildings_'))node.visible=false;});}if((result.waterways>0||result.waterAreas>0)&&proceduralRiver)proceduralRiver.visible=false;osmMapStatus='نقشه دقیق OSM فعال: '+result.roads+' مسیر خیابان، '+result.buildings+' ساختمان، '+result.houses+' خانه، '+result.shops+' مغازه، '+result.parks+' فضای سبز';say(osmMapStatus+' بارگذاری شد.');}).catch(error=>{window.__AHVAZ_OSM_WORLD__={status:'failed',error:error?.message||'osm-load-failed'};osmMapStatus='داده زنده در دسترس نبود؛ محیط جایگزین فعال است';say('نقشه زنده بارگذاری نشد؛ محیط جایگزین حفظ شد.');});
+window.__AHVAZ_OSM_WORLD__={status:'loading'};loadAhvazOsmWorld({THREE:T,scene,materials:mats,cars,render:{roads:false,buildings:false,busStops:false},onProgress:info=>{if(info.status==='loading'){osmMapStatus='در حال دریافت داده‌های زنده OpenStreetMap';say('در حال بارگذاری نقشه واقعی اهواز...');}if(info.status==='ready')window.__AHVAZ_OSM_WORLD__={status:info.ok?'ready':'empty',...info};}}).then(result=>{window.__AHVAZ_OSM_WORLD__={status:result.ok?'ready':'empty',...result};mappedTreeRecords=result.mappedTreeRecords||[];mappedFurnitureRecords=result.urbanFurnitureRecords||[];liveBusStopRecords=result.busStopRecords||[];refreshMappedBusStops();mappedRoadNetwork=result.roadNetwork||null;if(result.buildingFootprints&&(!ahvazBuildingStream||!cityBuildingFootprints.length)){cityBuildingFootprints=result.buildingFootprints;window.__AHVAZ_COLLISION_WORLD__={status:'ready',source:'live-overpass',footprints:cityBuildingFootprints.length};}if(result.roadNetwork){citizenRoadNetwork=result.roadNetwork;taxiFleetWorld=createAhvazTaxiFleetWorld({THREE:T,scene,roadNodes:citizenRoadNetwork.nodes,count:12});window.__AHVAZ_TAXI_FLEET__={status:'ready',count:taxiFleetWorld.fleet.length,taxis:taxiFleetWorld.snapshot()};liveCityPois=result.roadNetwork.pois||[];refreshCityPois();createTrafficSimulation(cars.slice(1),citizenRoadNetwork,result.trafficSignalRecords||[]).then(ai=>{trafficAI=ai;trafficAI.setPedestrianCrossings(ahvazRoadStream?.pedestrianCrossings||[]);window.__AHVAZ_TRAFFIC__={engine:ai.engine,navigation:ai.navigation,count:ai.count,trafficSignals:ai.trafficSignals};say('ترافیک خودکار روی خیابان‌های نقشه فعال شد.');}).catch(error=>{window.__AHVAZ_TRAFFIC__={status:'fallback',error:error?.message||'traffic-ai-unavailable'};console.warn('AHVAZ traffic AI:',error);});if(citizenAI){citizenAI.setRoadNetwork(citizenRoadNetwork);const repairRoute=dispatchPendingRepairTechnician();if(repairRoute.ok)say('حمید رضایی به سمت '+(repairRoute.destination.name||repairRoute.destination.tags?.name||'تعمیرگاه نزدیک')+' حرکت کرد.');}window.__AHVAZ_CITIZENS__.roadGraphNodes=citizenRoadNetwork.nodes.length;window.__AHVAZ_CITIZENS__.roadGraphEdges=citizenRoadNetwork.edgeCount;window.__AHVAZ_CITIZENS__.mappedPOIs=citizenRoadNetwork.pois.length;}if(!result.ok){osmMapStatus='داده زنده در دسترس نبود؛ محیط جایگزین فعال است';say('اتصال به داده نقشه برقرار نشد؛ محیط جایگزین حفظ شد.');return;}if(result.roads>0){proceduralRoads.forEach(mesh=>mesh.visible=false);proceduralBridges.forEach(mesh=>mesh.visible=false);proceduralStreetLights.forEach(mesh=>mesh.visible=false);}if(ahvazRoadStream)hideOverlappingLocalRoads();if((result.buildingFootprints||[]).length>0){proceduralBuildings.forEach(mesh=>mesh.visible=false);scene.traverse(node=>{if(node.name.startsWith('AHVAZ_CC0_buildings_'))node.visible=false;});}if((result.waterways>0||result.waterAreas>0)&&proceduralRiver)proceduralRiver.visible=false;osmMapStatus='نقشه دقیق OSM فعال: '+result.roads+' مسیر خیابان، '+result.buildings+' ساختمان، '+result.houses+' خانه، '+result.shops+' مغازه، '+result.parks+' فضای سبز';say(osmMapStatus+' بارگذاری شد.');}).catch(error=>{window.__AHVAZ_OSM_WORLD__={status:'failed',error:error?.message||'osm-load-failed'};osmMapStatus='داده زنده در دسترس نبود؛ محیط جایگزین فعال است';say('نقشه زنده بارگذاری نشد؛ محیط جایگزین حفظ شد.');});
 // Citizens: ANIMA procedural rigged humanoids + deterministic autonomous roaming.
 const npcRng=(seed)=>{let x=seed>>>0;return()=>{x=(x+0x6D2B79F5)>>>0;let t=x;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}};
 const npcRandom=npcRng(481029);
@@ -1098,7 +1179,7 @@ function frame(){
  let dt=Math.min(timer.getDelta(),.04);elapsed+=dt;acc+=dt;
  let f=Math.max(-1,Math.min(1,(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)+touch.y));
  let s=Math.max(-1,Math.min(1,(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touch.x));
- if(activeBusTrip||busAtStop){f=0;s=0;}
+ if(activeBusTrip||busAtStop||activeTaxiRide){f=0;s=0;}
  const inputLength=Math.hypot(f,s);if(inputLength>1){f/=inputLength;s/=inputLength}
  const wantsSprint=Boolean(keys.shift||touchSprint);
  const speed=state.inCar?VEHICLE_METRICS.citySpeed:(state.inMotorcycle?VEHICLE_METRICS.citySpeed*.78:(wantsSprint?HUMAN_METRICS.runningSpeed:HUMAN_METRICS.walkingSpeed));
@@ -1136,7 +1217,7 @@ function frame(){
  if(Math.hypot(dx,dz)>.001){player.rotation.y=Math.atan2(dx,dz);if(!state.inCar&&!state.inMotorcycle)state.energy=Math.max(0,state.energy-dt*(wantsSprint?.045:.012))}
  playerVelocity.set(state.inCar||state.inMotorcycle?0:dx/Math.max(dt,.0001),0,state.inCar||state.inMotorcycle?0:dz/Math.max(dt,.0001));
  playerLocomotion.update(dt,playerVelocity);
- player.visible=!activeBusTrip&&!busAtStop&&!state.inCar&&!state.inMotorcycle&&state.cameraMode!=='first';
+ player.visible=!activeBusTrip&&!busAtStop&&!activeTaxiRide&&!state.inCar&&!state.inMotorcycle&&state.cameraMode!=='first';
  motorcycle.visible=state.inMotorcycle;
  if(state.inCar){
   state.vehicle.fuel=Math.max(0,state.vehicle.fuel-dt*.06);
@@ -1163,9 +1244,12 @@ function frame(){
   });
  }
  if((pedestrianPromptClock+=dt)>.22){pedestrianPromptClock=0;refreshPedestrianCrossingButton();}
- if(trafficAI){trafficAI.setPedestrianPresence(npcs.map(n=>({x:n.p.position.x,z:n.p.position.z})));trafficAI.update(dt);}environmentAssets.update(elapsed);
+ if(trafficAI){trafficAI.setPedestrianPresence(npcs.map(n=>({x:n.p.position.x,z:n.p.position.z})));trafficAI.update(dt);}
+ if(taxiFleetWorld)taxiFleetWorld.update({x:player.position.x,z:player.position.z},dt,(position,direction)=>trafficAI?.getPlayerSignalDirective(position,direction));
+ if(activeTaxiRide)updateTaxiRide(dt);
+ environmentAssets.update(elapsed);
   if(ahvazHeightGrid){for(const citizen of npcs){const y=sampleTerrainHeight(ahvazHeightGrid,citizen.p.position.x,citizen.p.position.z);if(y!==null)citizen.p.position.y=y;}for(const car of cars){const y=sampleTerrainHeight(ahvazHeightGrid,car.g.position.x,car.g.position.z);if(y!==null)car.g.position.y=y;}if(state.inMotorcycle){const y=sampleTerrainHeight(ahvazHeightGrid,motorcycle.position.x,motorcycle.position.z);if(y!==null)motorcycle.position.y=y;}}
- cameraController.setMode(state.cameraMode);cameraController.update(yaw);if(state.inCar||activeBusTrip||busAtStop)player.visible=false;
+ cameraController.setMode(state.cameraMode);cameraController.update(yaw);if(state.inCar||activeBusTrip||busAtStop||activeTaxiRide)player.visible=false;
  if(acc>1){acc=0;const cityEvent=advanceCityMinutes(state,2);if(!state.repairJobs?.some(job=>job.technicianId==='building-repair-hamid'))citizenAI?.releaseWorkDispatch?.('building-repair-hamid');if(cityEvent)say('رویداد شهری: '+cityEvent.title);updateAhvazClimate();update()}
  if((autosave+=dt)>30){autosave=0;saveGame()}
  renderer.render(scene,camera)
@@ -1311,7 +1395,8 @@ function frame(){
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay.classList.contains('show'))shut();});
  document.querySelectorAll('[data-phone-action]').forEach(app=>app.addEventListener('click',()=>{
    const target=app.dataset.phoneAction;shut();
-   if(target==='google'||target==='snapp'||target==='digikala'||target==='divar'||target==='chatgpt'||target==='settings'){
+   if(target==='snapp'){action('taxi');return;}
+   if(target==='google'||target==='digikala'||target==='divar'||target==='chatgpt'||target==='settings'){
      const descriptions={
       google:'جست‌وجوی وب و خدمات شهری در نسخه‌های بعدی به این برنامه متصل می‌شود.',
       snapp:'درخواست تاکسی اینترنتی و انتخاب مقصد در حال توسعه است.',
