@@ -114,6 +114,13 @@ export async function createTrafficSimulation(cars, roadNetwork) {
       manager.update(step);
       for (const agent of agents) {
         const {car,vehicle}=agent;
+        if (car.isBus && Array.isArray(car.g?.userData?.passengerDoors)) {
+          const opening = car.g.userData.doorState === 'open';
+          for (const door of car.g.userData.passengerDoors) {
+            const target = opening ? door.userData.openAngle : 0;
+            door.rotation.y += (target - door.rotation.y) * Math.min(1, step * 5);
+          }
+        }
         if (car.isBus && agent.dwellRemaining > 0) {
           agent.dwellRemaining = Math.max(0,agent.dwellRemaining-step);
           if (agent.dwellRemaining === 0) {
