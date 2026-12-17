@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createSaveSystem } from '../src/core/save-system.js';
-import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, sellProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from '../src/systems/life-simulation.js';
+import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, renewPropertyLease, reletProperty, sellProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from '../src/systems/life-simulation.js';
 import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-settings.js';
 import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
 import { WORLD_SCALE, HUMAN_METRICS, getHumanEyeHeight, getHumanCollisionRadius, getAdultHumanHeight, getNpcWalkingSpeed } from '../src/core/human-scale.js';
@@ -646,6 +646,42 @@ test('district housing listings have different prices, named tenants and persist
   assert.equal(restored.properties.length, 2);
   assert.equal(restored.properties[0].tenantName, kianpars.property.tenantName);
   assert.equal(restored.properties[1].district, 'گلستان');
+});
+
+test('NPC rental contracts expire after 30 paid days and stop passive income', () => {
+  const state = createLifeState({ money: 500000000, hour: 0, minute: 0, cityDay: 1 });
+  const bought = purchaseProperty(state, 'apartment_kianpars');
+  assert.equal(bought.ok, true);
+  assert.equal(bought.property.lease.daysRemaining, 30);
+  advanceCityMinutes(state, 29 * 1440, () => 1);
+  assert.equal(bought.property.lease.daysRemaining, 1);
+  assert.equal(bought.property.occupied, true);
+  advanceCityMinutes(state, 1440, () => 1);
+  assert.equal(bought.property.lease.status, 'vacant');
+  assert.equal(bought.property.occupied, false);
+  assert.equal(bought.property.tenantName, 'واحد خالی');
+  assert.equal(getInvestmentSummary(state).dailyIncome, 0);
+  const incomeBefore = state.economyIncome;
+  advanceCityMinutes(state, 1440, () => 1);
+  assert.equal(state.economyIncome, incomeBefore);
+});
+
+test('NPC rental contracts renew in the final week and vacant properties can be re-let', () => {
+  const state = createLifeState({ money: 500000000, hour: 0, minute: 0, cityDay: 1 });
+  const bought = purchaseProperty(state, 'apartment_golestan');
+  assert.equal(renewPropertyLease(state, bought.property.id).ok, false);
+  advanceCityMinutes(state, 23 * 1440, () => 1);
+  const renewed = renewPropertyLease(state, bought.property.id);
+  assert.equal(renewed.ok, true);
+  assert.equal(renewed.daysRemaining, 37);
+  assert.equal(bought.property.lease.renewals, 1);
+  advanceCityMinutes(state, 37 * 1440, () => 1);
+  assert.equal(bought.property.lease.status, 'vacant');
+  const relet = reletProperty(state, bought.property.id);
+  assert.equal(relet.ok, true);
+  assert.ok(relet.tenant.id);
+  assert.equal(bought.property.lease.daysRemaining, 30);
+  assert.equal(getInvestmentSummary(state).dailyIncome, 275000);
 });
 
 test('investment interface is available in the live game menu', () => {
