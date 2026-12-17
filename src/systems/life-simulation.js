@@ -139,6 +139,7 @@ export function createLifeState(input = {}, now = Date.now()) {
     return property;
   });
   state.repairHistory = Array.isArray(state.repairHistory) ? state.repairHistory.filter(entry => entry && typeof entry === 'object').slice(-30) : [];
+  state.repairJobs = Array.isArray(state.repairJobs) ? state.repairJobs.filter(job => job && typeof job === 'object' && job.status !== 'completed' && job.status !== 'cancelled').map(job => ({ ...job, status: ['travelling', 'working'].includes(job.status) ? job.status : 'travelling', startedAt: Math.max(0, Number(job.startedAt) || 0), arrivalAt: Math.max(0, Number(job.arrivalAt) || 0), finishAt: Math.max(0, Number(job.finishAt) || 0), cost: Math.max(0, Number(job.cost) || 0), conditionBefore: Math.max(0, Math.min(100, Number(job.conditionBefore) || 0)) })) : [];
   state.businesses = Array.isArray(state.businesses) ? state.businesses : [];
   state.economyIncome = Math.max(0, Number(state.economyIncome) || 0);
   state.cityFine = Math.max(0, Number(state.cityFine) || 0);
@@ -213,6 +214,21 @@ export function advanceCityMinutes(state, minutes, random = Math.random) {
         item.occupied = false;
         item.tenantId = null;
         item.tenantName = 'واحد خالی';
+      }
+    }
+    const absoluteEnd = end;
+    for (const job of [...state.repairJobs]) {
+      const property = state.properties.find(item => item.id === job.propertyId);
+      if (!property) { state.repairJobs = state.repairJobs.filter(item => item.id !== job.id); continue; }
+      if (absoluteEnd >= job.finishAt) {
+        property.condition = 100;
+        property.wearDays = 0;
+        property.tenantSatisfaction = Math.min(100, Math.max(0, Number(property.tenantSatisfaction ?? 100)) + 15);
+        state.repairHistory.push({ propertyId: property.id, propertyTitle: property.title, day: state.cityDay, method: 'technician', technicianId: job.technicianId, technicianName: job.technicianName, conditionBefore: job.conditionBefore, conditionAfter: 100, cost: job.cost });
+        state.repairHistory = state.repairHistory.slice(-30);
+        state.repairJobs = state.repairJobs.filter(item => item.id !== job.id);
+      } else {
+        job.status = absoluteEnd >= job.arrivalAt ? 'working' : 'travelling';
       }
     }
     const businessIncome = state.businesses.reduce((sum, item) => sum + Math.max(0, Number(item.dailyProfit) || 0), 0);
@@ -511,6 +527,7 @@ export function orderPropertyRepair(state, propertyId) {
   Object.assign(state, createLifeState(state));
   const property = state.properties.find(item => item.id === propertyId);
   if (!property) return { ok: false, message: 'ملک در سبد دارایی‌ها پیدا نشد.' };
+  if (state.repairJobs.length) return { ok: false, message: 'حمید رضایی در حال انجام مأموریت تعمیر دیگری است؛ پس از پایان آن دوباره سفارش بده.' };
   const condition = Math.max(0, Math.min(100, Number(property.condition ?? 100)));
   const missing = 100 - condition;
   if (missing <= 0) return { ok: false, message: 'این ملک سالم است و نیازی به سفارش تعمیرکار ندارد.' };
@@ -518,18 +535,23 @@ export function orderPropertyRepair(state, propertyId) {
   const repairCost = serviceFee + missing * 30000;
   if (state.money < repairCost) return { ok: false, repairCost, message: 'برای اعزام حمید رضایی و تعمیر کامل ملک ' + repairCost.toLocaleString('fa-IR') + ' تومان لازم است.' };
   state.money -= repairCost;
-  const conditionBefore = condition;
-  property.condition = 100;
-  property.wearDays = 0;
-  property.tenantSatisfaction = Math.min(100, Math.max(0, Number(property.tenantSatisfaction ?? 100)) + 15);
   const technician = CITY_NPCS.find(person => person.id === 'building-repair-hamid');
-  state.repairHistory.push({
-    propertyId: property.id, propertyTitle: property.title, day: state.cityDay,
-    method: 'technician', technicianId: technician?.id || null, technicianName: technician?.name || 'تعمیرکار',
-    conditionBefore, conditionAfter: 100, cost: repairCost
-  });
-  state.repairHistory = state.repairHistory.slice(-30);
-  return { ok: true, repairCost, serviceFee, property, technician, message: 'حمید رضایی تعمیرات ' + property.title + ' را انجام داد؛ کیفیت به ۱۰۰٪ رسید و ' + repairCost.toLocaleString('fa-IR') + ' تومان پرداخت شد.' };
+  const now = (state.cityDay - 1) * 1440 + state.hour * 60 + state.minute;
+  const job = {
+    id: 'repair-' + property.id + '-' + now,
+    propertyId: property.id,
+    propertyTitle: property.title,
+    technicianId: technician?.id || 'building-repair-hamid',
+    technicianName: technician?.name || 'حمید رضایی',
+    status: 'travelling',
+    startedAt: now,
+    arrivalAt: now + 45,
+    finishAt: now + 120,
+    conditionBefore: condition,
+    cost: repairCost
+  };
+  state.repairJobs.push(job);
+  return { ok: true, repairCost, serviceFee, property, technician, job, message: 'مأموریت برای حمید رضایی ثبت شد. او به سمت محل کار حرکت می‌کند؛ حدود ۴۵ دقیقه تا شروع تعمیر و ۱۲۰ دقیقه تا تحویل نهایی زمان لازم است.' };
 }
 
 export function sellProperty(state, propertyId) {
