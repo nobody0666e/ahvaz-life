@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getAhvazTrafficSignalPhase, getAhvazSignalMovementLimit, synchronizeTrafficSignalControllers, getAhvazPedestrianCrossingApproach, getAhvazPedestrianStopLimit, getAhvazPedestrianCrossingId, isAhvazPedestrianCrossingOccupied, shouldAhvazBusWaitAtSignal, getAhvazVehicleFollowingLimit, getAhvazVehicleFollowingSpeed, createAhvazTrafficRandom } from '../src/systems/traffic-ai.js';
+import { getAhvazTrafficSignalPhase, getAhvazSignalMovementLimit, synchronizeTrafficSignalControllers, getAhvazPedestrianCrossingApproach, getAhvazPedestrianStopLimit, getAhvazPedestrianCrossingId, isAhvazPedestrianCrossingOccupied, shouldAhvazBusWaitAtSignal, getAhvazVehicleFollowingLimit, getAhvazVehicleFollowingSpeed, createAhvazTrafficRandom, getAhvazRouteTurnIntent } from '../src/systems/traffic-ai.js';
 test('mapped signal phases cycle green, amber, then red',()=>{const signal={phaseOffset:0};assert.equal(getAhvazTrafficSignalPhase(signal,0),'green');assert.equal(getAhvazTrafficSignalPhase(signal,15),'amber');assert.equal(getAhvazTrafficSignalPhase(signal,18),'red');assert.equal(getAhvazTrafficSignalPhase(signal,36),'green');});
 test('signal offsets are deterministic and wrap across cycles',()=>{const signal={phaseOffset:7.5};assert.equal(getAhvazTrafficSignalPhase(signal,0),'green');assert.equal(getAhvazTrafficSignalPhase(signal,8),'amber');assert.equal(getAhvazTrafficSignalPhase(signal,11),'red');assert.equal(getAhvazTrafficSignalPhase(signal,28.5),'green');});
 
@@ -89,4 +89,19 @@ test('traffic route randomizer is reproducible and stays inside the normalized r
  assert.deepEqual(a,b);
  assert.ok(a.every(value=>value>=0&&value<1));
  assert.notDeepEqual(a,Array.from({length:12},()=>createAhvazTrafficRandom(7)()));
+});
+
+test('route turn intent identifies left and right turns in the road plane',()=>{
+ const left=getAhvazRouteTurnIntent([{x:0,z:0},{x:0,z:10},{x:8,z:10}]);
+ const right=getAhvazRouteTurnIntent([{x:0,z:0},{x:0,z:10},{x:-8,z:10}]);
+ assert.equal(left.direction,'right');
+ assert.equal(right.direction,'left');
+ assert.ok(left.angle<0);
+ assert.ok(right.angle>0);
+});
+test('route turn intent ignores straight paths and degenerate segments',()=>{
+ assert.equal(getAhvazRouteTurnIntent([{x:0,z:0},{x:0,z:10},{x:0,z:20}]),null);
+ assert.equal(getAhvazRouteTurnIntent([{x:0,z:0},{x:0,z:0},{x:0,z:10}]),null);
+ assert.equal(getAhvazRouteTurnIntent(null),null);
+ assert.equal(getAhvazRouteTurnIntent([{x:0,z:0},{x:0,z:10}]),null);
 });
