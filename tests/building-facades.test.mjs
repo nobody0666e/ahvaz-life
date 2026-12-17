@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFacadeWindowTransforms, buildFacadeDoorTransforms, buildRoofParapetTransforms, buildFacadeBalconyTransforms, buildFacadeACTransforms } from '../src/world/building-facades.js';
+import { buildFacadeWindowTransforms, buildFacadeDoorTransforms, buildRoofParapetTransforms, buildFacadeBalconyTransforms, buildFacadeACTransforms, buildCommercialFrontTransforms } from '../src/world/building-facades.js';
 import { buildBuildingInteriorLayout } from '../src/world/building-interiors.js';
 
 const house = { id: 'h1', height: 6.4, points: [[0,0],[12,0],[12,9],[0,9]] };
@@ -123,4 +123,29 @@ test('facade AC details are deterministic and respect total limits', () => {
   assert.deepEqual(first, second);
   assert.ok(first.length <= 9);
   assert.ok(first.every(item => item.width > 0 && item.height > 0 && item.depth > 0));
+});
+
+
+test('commercial storefronts are generated only for mapped shop and public-service tags', () => {
+  const candidates = [
+    { ...house, id: 'shop', tags: { shop: 'convenience' } },
+    { ...house, id: 'cafe', tags: { amenity: 'cafe' }, points: house.points.map(([x,z]) => [x + 20,z]) },
+    { ...house, id: 'home', tags: { building: 'residential' }, points: house.points.map(([x,z]) => [x + 40,z]) }
+  ];
+  const fronts = buildCommercialFrontTransforms(candidates);
+  assert.equal(fronts.length, 2);
+  assert.ok(fronts.every(item => item.width >= 2.2 && item.height > 0 && item.depth > 0));
+  assert.ok(fronts.every(item => item.awningWidth > item.width && item.awningDepth > 0));
+  assert.ok(fronts.every(item => Number.isFinite(item.yaw) && Number.isFinite(item.awningYaw)));
+});
+
+test('commercial storefront generation is deterministic and bounded', () => {
+  const shops = Array.from({ length: 12 }, (_, index) => ({
+    ...house, id: 'store-' + index, tags: { shop: 'supermarket' },
+    points: house.points.map(([x,z]) => [x + index * 20,z])
+  }));
+  const first = buildCommercialFrontTransforms(shops, { maxTotal: 4 });
+  const second = buildCommercialFrontTransforms(shops, { maxTotal: 4 });
+  assert.deepEqual(first, second);
+  assert.equal(first.length, 4);
 });
