@@ -106,8 +106,12 @@ export function createLifeState(input = {}, now = Date.now()) {
       : savedBankLoan.security?.kind === 'guarantor'
         ? { kind: 'guarantor', npcId: String(savedBankLoan.security.npcId || ''), npcName: String(savedBankLoan.security.npcName || ''), relationshipAtApproval: Math.max(0, Math.min(100, Math.floor(Number(savedBankLoan.security.relationshipAtApproval) || 0))) }
         : null,
-    status: savedBankLoan.status === 'overdue' ? 'overdue' : 'active'
+    status: ['overdue', 'defaulted'].includes(savedBankLoan.status) ? savedBankLoan.status : 'active',
+    defaultedDay: Math.max(0, Math.floor(Number(savedBankLoan.defaultedDay) || 0)),
+    gracePeriodUntilDay: Math.max(0, Math.floor(Number(savedBankLoan.gracePeriodUntilDay) || 0)),
+    guarantorClaimed: Boolean(savedBankLoan.guarantorClaimed)
   } : null;
+  state.bankNotices = Array.isArray(state.bankNotices) ? state.bankNotices.filter(item => item && typeof item === 'object').slice(-30) : [];
   state.homeUtilityDebt = Math.max(0, Number(state.homeUtilityDebt) || 0);
   const rental = state.rentalHome && typeof state.rentalHome === 'object' ? state.rentalHome : {};
   const depositHeld = typeof rental.depositHeld === 'boolean' ? rental.depositHeld : Boolean(rental.active);
@@ -228,14 +232,30 @@ export function advanceCityMinutes(state, minutes, random = Math.random) {
       state.creditScore = Math.max(300, state.creditScore - 30);
     }
   }
-  if (state.bankLoan && state.cityDay >= state.bankLoan.nextDueDay) {
+  if (state.bankLoan && state.bankLoan.status !== 'defaulted' && state.cityDay >= state.bankLoan.nextDueDay) {
     const loan = state.bankLoan;
     loan.status = 'overdue';
-    if (state.cityDay >= loan.nextDueDay + 7 && loan.lastPenaltyDueDay !== loan.nextDueDay) {
-      loan.lateFee += Math.max(1000, Math.round(loan.monthlyPayment * 0.05));
-      loan.missedPayments += 1;
-      loan.lastPenaltyDueDay = loan.nextDueDay;
-      state.creditScore = Math.max(300, state.creditScore - 25);
+    if (state.cityDay >= loan.nextDueDay + 7) {
+      const latestPenaltyDueDay = loan.nextDueDay + Math.floor((state.cityDay - loan.nextDueDay - 7) / 30) * 30;
+      while (loan.lastPenaltyDueDay < latestPenaltyDueDay) {
+        loan.lastPenaltyDueDay = loan.lastPenaltyDueDay ? loan.lastPenaltyDueDay + 30 : loan.nextDueDay;
+        loan.lateFee += Math.max(1000, Math.round(loan.monthlyPayment * 0.05));
+        loan.missedPayments += 1;
+        state.creditScore = Math.max(300, state.creditScore - 25);
+      }
+      if (loan.missedPayments >= 3 && loan.status !== 'defaulted') {
+        loan.status = 'defaulted';
+        loan.defaultedDay = state.cityDay;
+        loan.gracePeriodUntilDay = state.cityDay + 14;
+        if (loan.security?.kind === 'guarantor' && !loan.guarantorClaimed) {
+          const relationship = Math.max(0, Number(state.relationships[loan.security.npcId]) || 0);
+          state.relationships[loan.security.npcId] = Math.max(0, relationship - 15);
+          loan.guarantorClaimed = true;
+          state.bankNotices.push({ id: 'guarantor-claim-' + loan.defaultedDay, day: state.cityDay, type: 'guarantor-claim', message: 'وام پس از سه قسط معوق وارد نکول شد؛ به ضامن ' + loan.security.npcName + ' اخطار مطالبه ضمانت ارسال شد و رابطه اجتماعی کاهش یافت.' });
+        } else {
+          state.bankNotices.push({ id: 'loan-default-' + loan.defaultedDay, day: state.cityDay, type: 'default', message: 'وام بانکی پس از سه قسط معوق وارد نکول شد. تا روز ' + loan.gracePeriodUntilDay + ' برای تسویه فرصت داری؛ پس از آن وثیقهٔ ملکی فقط با اقدام صریح قابل واگذاری است.' });
+        }
+      }
     }
   }
   const clock = end % 1440;
@@ -635,6 +655,7 @@ export function payBankLoanInstallment(state) {
   Object.assign(state, createLifeState(state));
   const loan = state.bankLoan;
   if (!loan) return { ok: false, message: 'وام شخصی یا کسب‌وکار فعالی برای پرداخت وجود ندارد.' };
+  if (loan.status === 'defaulted') return { ok: false, message: 'این وام وارد نکول شده است؛ از گزینهٔ تسویه کامل یا تعیین تکلیف وثیقه در بانک استفاده کن.' };
   if (state.cityDay < loan.nextDueDay) return { ok: false, message: 'هنوز موعد قسط نرسیده است؛ موعد روز ' + loan.nextDueDay.toLocaleString('fa-IR') + ' است.' };
   const dueDay = loan.nextDueDay;
   const wasLate = state.cityDay > dueDay;
@@ -659,6 +680,41 @@ export function payBankLoanInstallment(state) {
   }
   loan.status = state.cityDay >= loan.nextDueDay ? 'overdue' : 'active';
   return { ok: true, paid: due, principalPaid, interestPaid: interest, lateFeePaid: lateFee, remainingPrincipal: loan.remainingPrincipal, creditScore: state.creditScore, message: 'قسط وام پرداخت شد؛ ماندهٔ بدهی ' + loan.remainingPrincipal.toLocaleString('fa-IR') + ' تومان است.' };
+}
+
+export function settleDefaultedBankLoan(state) {
+  Object.assign(state, createLifeState(state));
+  const loan = state.bankLoan;
+  if (!loan || loan.status !== 'defaulted') return { ok: false, message: 'وام نکول‌شده‌ای برای تسویه وجود ندارد.' };
+  const interest = Math.round(loan.remainingPrincipal * loan.monthlyInterestRate);
+  const due = loan.remainingPrincipal + interest + loan.lateFee;
+  if (state.money + state.bankBalance < due) return { ok: false, due, message: 'برای تسویه کامل وام نکول‌شده به ' + due.toLocaleString('fa-IR') + ' تومان نیاز است.' };
+  const fromBank = Math.min(state.bankBalance, due);
+  state.bankBalance -= fromBank;
+  state.money -= due - fromBank;
+  state.bankNotices.push({ id: 'loan-settled-' + state.cityDay, day: state.cityDay, type: 'settled', message: 'وام نکول‌شده به‌طور کامل تسویه شد و تمام محدودیت‌های وثیقه برداشته شد.' });
+  state.bankLoan = null;
+  return { ok: true, paid: due, message: 'کل بدهی وام نکول‌شده پرداخت شد؛ وثیقه آزاد و پرونده وام بسته شد.' };
+}
+
+export function forecloseBankLoanCollateral(state) {
+  Object.assign(state, createLifeState(state));
+  const loan = state.bankLoan;
+  if (!loan || loan.status !== 'defaulted' || loan.security?.kind !== 'property') return { ok: false, message: 'برای این وام وثیقهٔ ملکیِ آمادهٔ واگذاری وجود ندارد.' };
+  if (state.cityDay < loan.gracePeriodUntilDay) return { ok: false, message: 'مهلت اخطار تا روز ' + loan.gracePeriodUntilDay.toLocaleString('fa-IR') + ' ادامه دارد؛ واگذاری وثیقه هنوز مجاز نیست.' };
+  const index = state.properties.findIndex(item => item.id === loan.security.propertyId);
+  if (index < 0) return { ok: false, message: 'ملک وثیقه در دارایی‌ها پیدا نشد؛ پرونده برای بررسی دستی باز می‌ماند.' };
+  const property = state.properties[index];
+  const interest = Math.round(loan.remainingPrincipal * loan.monthlyInterestRate);
+  const debt = loan.remainingPrincipal + interest + loan.lateFee;
+  const recovery = Math.max(0, Math.floor(loan.security.collateralValue));
+  const surplus = Math.max(0, recovery - debt);
+  state.properties.splice(index, 1);
+  state.investedCapital = Math.max(0, state.investedCapital - Math.max(0, Number(property.price) || 0));
+  state.money += surplus;
+  state.bankNotices.push({ id: 'collateral-foreclosed-' + state.cityDay, day: state.cityDay, type: 'foreclosure', message: 'وثیقهٔ ملکی پس از پایان مهلت اخطار به بانک واگذار شد؛ ارزش بازیافتی ' + recovery.toLocaleString('fa-IR') + ' تومان در برابر بدهی ' + debt.toLocaleString('fa-IR') + ' تومان محاسبه شد.' });
+  state.bankLoan = null;
+  return { ok: true, property, recovery, debt, surplus, message: property.title + ' پس از پایان مهلت قانونی بازی به بانک واگذار شد؛ بدهی بسته شد و مازاد احتمالی به موجودی برگشت.' };
 }
 
 export function interactWithNpc(state, npcId, now = Date.now()) {
