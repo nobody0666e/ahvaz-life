@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getAhvazTrafficSignalPhase, getAhvazSignalMovementLimit, synchronizeTrafficSignalControllers, getAhvazPedestrianCrossingApproach, getAhvazPedestrianStopLimit, getAhvazPedestrianCrossingId, isAhvazPedestrianCrossingOccupied, shouldAhvazBusWaitAtSignal, getAhvazVehicleFollowingLimit, getAhvazVehicleFollowingSpeed } from '../src/systems/traffic-ai.js';
+import { getAhvazTrafficSignalPhase, getAhvazSignalMovementLimit, synchronizeTrafficSignalControllers, getAhvazPedestrianCrossingApproach, getAhvazPedestrianStopLimit, getAhvazPedestrianCrossingId, isAhvazPedestrianCrossingOccupied, shouldAhvazBusWaitAtSignal, getAhvazVehicleFollowingLimit, getAhvazVehicleFollowingSpeed, createAhvazTrafficRandom } from '../src/systems/traffic-ai.js';
 test('mapped signal phases cycle green, amber, then red',()=>{const signal={phaseOffset:0};assert.equal(getAhvazTrafficSignalPhase(signal,0),'green');assert.equal(getAhvazTrafficSignalPhase(signal,15),'amber');assert.equal(getAhvazTrafficSignalPhase(signal,18),'red');assert.equal(getAhvazTrafficSignalPhase(signal,36),'green');});
 test('signal offsets are deterministic and wrap across cycles',()=>{const signal={phaseOffset:7.5};assert.equal(getAhvazTrafficSignalPhase(signal,0),'green');assert.equal(getAhvazTrafficSignalPhase(signal,8),'amber');assert.equal(getAhvazTrafficSignalPhase(signal,11),'red');assert.equal(getAhvazTrafficSignalPhase(signal,28.5),'green');});
 
@@ -81,4 +81,12 @@ test('autonomous following speed uses leader speed and a braking-distance envelo
  assert.ok(getAhvazVehicleFollowingSpeed(6.2,2,3.2)>getAhvazVehicleFollowingSpeed(6.2,0,3.2));
  assert.equal(getAhvazVehicleFollowingSpeed(20,2,3.2),3.2);
  assert.equal(getAhvazVehicleFollowingSpeed(10,2,-1),0);
+});
+
+test('traffic route randomizer is reproducible and stays inside the normalized range',()=>{
+ const first=createAhvazTrafficRandom(8675309),second=createAhvazTrafficRandom(8675309);
+ const a=Array.from({length:12},()=>first()),b=Array.from({length:12},()=>second());
+ assert.deepEqual(a,b);
+ assert.ok(a.every(value=>value>=0&&value<1));
+ assert.notDeepEqual(a,Array.from({length:12},()=>createAhvazTrafficRandom(7)()));
 });
