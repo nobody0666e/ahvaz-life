@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { createSaveSystem } from '../src/core/save-system.js';
-import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, assignPropertyUnit, listPropertyUnitForSale, cancelPropertyUnitListing, createPropertyUnitOffer, resolvePropertyUnitOffer, renewPropertyLease, reletProperty, repairProperty, orderPropertyRepair, sellProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from '../src/systems/life-simulation.js';
+import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, assignPropertyUnit, listPropertyUnitForSale, cancelPropertyUnitListing, createPropertyUnitOffer, counterPropertyUnitOffer, resolvePropertyUnitOffer, renewPropertyLease, reletProperty, repairProperty, orderPropertyRepair, sellProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from '../src/systems/life-simulation.js';
 import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-settings.js';
 import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
 import { WORLD_SCALE, HUMAN_METRICS, getHumanEyeHeight, getHumanCollisionRadius, getAdultHumanHeight, getNpcWalkingSpeed } from '../src/core/human-scale.js';
@@ -1065,6 +1065,30 @@ test('NPC buyers make persistent offers and accepted offers sell only the listed
   assert.equal(restored.properties[0].id, 'unit-offer-b');
   assert.equal(restored.properties[0].tenantName, 'مستأجر دوم');
   assert.equal(restored.money - beforeMoney, accepted.salePrice);
+});
+
+test('apartment buyer accepts a reasonable counteroffer and preserves the negotiation until confirmation', () => {
+  const state = createLifeState({ cityDay: 4, properties: [
+    { id: 'unit-counter-yes', title: 'واحد کیانپارس', price: 200000000, condition: 100, unitAssignment: { unitNumber: 4, floor: 2, listing: { active: true, askingPrice: 220000000, listedDay: 4, offer: { id: 'offer-counter-yes', buyerId: 'buyer-1', buyerName: 'خریدار آزمایشی', amount: 200000000, status: 'pending', createdDay: 4 } } } }
+  ] });
+  const result = counterPropertyUnitOffer(state, 'unit-counter-yes', 5);
+  assert.equal(result.ok, true);
+  assert.equal(result.accepted, true);
+  assert.equal(result.offer.amount, 210000000);
+  assert.equal(state.properties[0].unitAssignment.listing.offer.status, 'pending');
+  assert.equal(state.properties.length, 1);
+});
+
+test('apartment buyer can reject a counteroffer while the original offer remains available', () => {
+  const state = createLifeState({ cityDay: 1, properties: [
+    { id: 'unit-counter-no', title: 'واحد گلستان', price: 100000000, condition: 100, unitAssignment: { unitNumber: 1, floor: 1, listing: { active: true, askingPrice: 100000000, listedDay: 1, offer: { id: 'offer-counter-no', buyerId: 'buyer-2', buyerName: 'خریدار دوم', amount: 99000000, status: 'pending', createdDay: 1 } } } }
+  ] });
+  const result = counterPropertyUnitOffer(state, 'unit-counter-no', 20);
+  assert.equal(result.ok, true);
+  assert.equal(result.accepted, false);
+  assert.equal(result.offer.amount, 99000000);
+  assert.equal(result.offer.counteredAmount, 118800000);
+  assert.equal(state.properties[0].unitAssignment.listing.offer.status, 'pending');
 });
 
 test('NPC buyer offers can be rejected without removing the listing or changing ownership', () => {
