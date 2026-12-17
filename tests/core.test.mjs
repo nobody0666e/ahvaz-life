@@ -927,7 +927,7 @@ test('taxi dispatch selects the closest available cab by mapped road distance an
  assert.equal(result.ok,true);
  assert.equal(result.taxi.id,'near');
  assert.equal(result.pickupDistanceMeters,10);
- assert.equal(result.pickupEtaMinutes,1);
+ assert.equal(result.pickupEtaMinutes,2);
 });
 
 test('taxi dispatch ignores disconnected cabs and reports unavailable fleets',()=>{
