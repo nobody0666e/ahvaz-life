@@ -53,12 +53,29 @@ export function buildBuildingInteriorLayout(building, options = {}) {
     if (room.type === 'kitchen') furniture.push({ type: 'counter', x: room.x, z: room.z, rotation: 0 });
   }
 
+  const requestedEntrance = options.entrance && Number.isFinite(Number(options.entrance.x)) && Number.isFinite(Number(options.entrance.z))
+    ? { x: Number(options.entrance.x), z: Number(options.entrance.z) }
+    : { x: centerX, z: minZ };
+  const sideDistances = [
+    { side: 'north', distance: Math.abs(requestedEntrance.z - minZ) },
+    { side: 'south', distance: Math.abs(requestedEntrance.z - maxZ) },
+    { side: 'west', distance: Math.abs(requestedEntrance.x - minX) },
+    { side: 'east', distance: Math.abs(requestedEntrance.x - maxX) }
+  ].sort((a, b) => a.distance - b.distance);
+  const entranceSide = sideDistances[0].side;
+  const entrance = {
+    x: Math.max(minX + 0.8, Math.min(maxX - 0.8, requestedEntrance.x)),
+    z: Math.max(minZ + 0.8, Math.min(maxZ - 0.8, requestedEntrance.z)),
+    width: Math.min(1.15, Math.max(0.85, Number(options.entranceWidth) || 1.05)),
+    side: entranceSide
+  };
+
   return {
     buildingId: String(building.id ?? ''),
     bounds: { minX, maxX, minZ, maxZ, centerX, centerZ, width, depth },
     floor: { y: 0, thickness: 0.18 },
     walls: { height: wallHeight, thickness: wallThickness },
-    entrance: { x: centerX, z: minZ, width: 1.05 },
+    entrance,
     rooms,
     furniture,
     estimated: true
@@ -91,11 +108,35 @@ export function createBuildingInteriorScene(THREE, layout, options = {}) {
 
   addBox('INTERIOR_FLOOR', floorMaterial, centerX, 0, centerZ, width, layout.floor.thickness, depth);
   const midY = wallHeight / 2;
-  // Exterior wall strips leave a clear opening at the inferred entrance.
-  addBox('INTERIOR_WALL_NORTH', wallMaterial, centerX, midY, minZ, width, wallHeight, wallThickness);
-  addBox('INTERIOR_WALL_SOUTH', wallMaterial, centerX, midY, maxZ, width, wallHeight, wallThickness);
-  addBox('INTERIOR_WALL_WEST', wallMaterial, minX, midY, centerZ, wallThickness, wallHeight, depth);
-  addBox('INTERIOR_WALL_EAST', wallMaterial, maxX, midY, centerZ, wallThickness, wallHeight, depth);
+  // Split the selected facade around the actual inferred door position.
+  const opening = layout.entrance || { x: centerX, z: minZ, width: 1.05, side: 'north' };
+  const halfOpening = Math.min(opening.width / 2, (opening.side === 'north' || opening.side === 'south' ? width : depth) * 0.3);
+  const addHorizontalWall = (name, z) => {
+    if (opening.side !== name.replace('INTERIOR_WALL_', '').toLowerCase()) {
+      addBox(name, wallMaterial, centerX, midY, z, width, wallHeight, wallThickness);
+      return;
+    }
+    const gapCenter = Math.max(minX + halfOpening + 0.35, Math.min(maxX - halfOpening - 0.35, opening.x));
+    const leftWidth = Math.max(0, gapCenter - halfOpening - minX);
+    const rightWidth = Math.max(0, maxX - (gapCenter + halfOpening));
+    if (leftWidth > 0.15) addBox(name + '_A', wallMaterial, minX + leftWidth / 2, midY, z, leftWidth, wallHeight, wallThickness);
+    if (rightWidth > 0.15) addBox(name + '_B', wallMaterial, gapCenter + halfOpening + rightWidth / 2, midY, z, rightWidth, wallHeight, wallThickness);
+  };
+  const addVerticalWall = (name, x) => {
+    if (opening.side !== name.replace('INTERIOR_WALL_', '').toLowerCase()) {
+      addBox(name, wallMaterial, x, midY, centerZ, wallThickness, wallHeight, depth);
+      return;
+    }
+    const gapCenter = Math.max(minZ + halfOpening + 0.35, Math.min(maxZ - halfOpening - 0.35, opening.z));
+    const nearDepth = Math.max(0, gapCenter - halfOpening - minZ);
+    const farDepth = Math.max(0, maxZ - (gapCenter + halfOpening));
+    if (nearDepth > 0.15) addBox(name + '_A', wallMaterial, x, midY, minZ + nearDepth / 2, wallThickness, wallHeight, nearDepth);
+    if (farDepth > 0.15) addBox(name + '_B', wallMaterial, x, midY, gapCenter + halfOpening + farDepth / 2, wallThickness, wallHeight, farDepth);
+  };
+  addHorizontalWall('INTERIOR_WALL_NORTH', minZ);
+  addHorizontalWall('INTERIOR_WALL_SOUTH', maxZ);
+  addVerticalWall('INTERIOR_WALL_WEST', minX);
+  addVerticalWall('INTERIOR_WALL_EAST', maxX);
 
   // Interior partitions are deliberately low-count to keep mobile rendering inexpensive.
   for (const room of layout.rooms.slice(1)) {
