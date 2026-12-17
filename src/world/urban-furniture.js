@@ -46,6 +46,7 @@ function furnitureKind(tags = {}) {
 
 function taggedDirection(value) {
   const raw = String(value ?? '').trim().toLowerCase();
+  if (!raw) return null;
   const cardinal = {
     north: 0, n: 0, northeast: Math.PI / 4, ne: Math.PI / 4,
     east: Math.PI / 2, e: Math.PI / 2, southeast: Math.PI * .75, se: Math.PI * .75,
