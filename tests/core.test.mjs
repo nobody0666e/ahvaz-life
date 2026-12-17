@@ -13,6 +13,7 @@ import { AHVAZ_OSM_CONFIG, buildOverpassQuery, buildRoadNetwork, isBlockedByFoot
 import { reportOffense, payFine, requestCourtReview, resolveCourtCase, getLawSummary } from '../src/systems/law-system.js';
 import { createNpcSocialSimulation, getNpcActivity } from '../src/systems/npc-social.js';
 import { findRoadRoute, poiMatches } from '../src/systems/citizen-ai.js';
+import { createTaxiRoadTrip, advanceTaxiRoadTrip } from '../src/systems/taxi-service.js';
 import { GEMMA_NPC_MODEL, buildNpcMessages, buildNpcSystemPrompt } from '../src/systems/gemma-npc.js';
 import { AHVAZ_GENERATED_STREET_ASSET, normalizeGeneratedAsset } from '../src/world/generated-ahvaz-street.js';
 
@@ -850,4 +851,30 @@ test('landlord Mahmoud is a named walking citizen and seeks mapped real-estate o
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(html.includes('const profile=CITY_NPCS[i]||null'));
   assert.ok(html.includes('if(citizen?.profileId)openNpcChat(citizen.profileId)'));
+});
+
+
+test('taxi road trips follow the mapped road graph and calculate fares from route distance', () => {
+  const network={nodes:[
+    {id:'a',x:0,z:0,edges:[{id:'b',cost:100}]},
+    {id:'b',x:100,z:0,edges:[{id:'a',cost:100},{id:'c',cost:100}]},
+    {id:'c',x:200,z:0,edges:[{id:'b',cost:100}]}
+  ]};
+  const trip=createTaxiRoadTrip(network,{x:0,z:0},{x:200,z:0});
+  assert.equal(trip.ok,true);assert.equal(trip.distanceMeters,200);assert.equal(trip.fare,15000);assert.equal(trip.route.length,3);
+  const step=advanceTaxiRoadTrip(trip,1);assert.equal(step.done,false);assert.equal(step.position.x,10);
+  const arrival=advanceTaxiRoadTrip(trip,19);assert.equal(arrival.done,true);assert.equal(arrival.progress,1);assert.equal(arrival.position.x,200);
+});
+
+test('taxi road trips reject unavailable and disconnected street networks', () => {
+  assert.equal(createTaxiRoadTrip(null,{x:0,z:0},{x:20,z:0}).reason,'road-network-unavailable');
+  const disconnected={nodes:[{id:'a',x:0,z:0,edges:[]},{id:'b',x:100,z:0,edges:[]}]};
+  assert.equal(createTaxiRoadTrip(disconnected,{x:0,z:0},{x:100,z:0}).reason,'no-road-route');
+});
+
+test('the Snapp app drives a visible taxi along the street route before completing the ride', () => {
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  assert.ok(html.includes('createTaxiRoadTrip(citizenRoadNetwork'));assert.ok(html.includes('advanceTaxiRoadTrip(ride.trip,deltaSeconds)'));
+  assert.ok(html.includes('ride.vehicle.rotation.y=step.heading'));assert.ok(html.includes("window.__AHVAZ_TAXI_RIDE__={status:'completed'"));
+  assert.ok(html.includes('if(activeTaxiRide)updateTaxiRide(dt)'));assert.ok(html.includes("target==='snapp'?'taxi':target"));
 });
