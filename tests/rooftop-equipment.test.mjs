@@ -2,13 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRooftopWaterTankTransforms } from '../src/world/rooftop-equipment.js';
 
-const house={id:'house-17',height:7.2,tags:{building:'house'},points:[[0,0],[12,0],[12,9],[0,9]]};
+const house={id:'res-home-1',height:7.2,tags:{building:'house'},points:[[0,0],[12,0],[12,9],[0,9]]};
 
 test('residential flat-roof footprints produce deterministic rooftop tanks',()=>{
   const a=buildRooftopWaterTankTransforms([house]);
   const b=buildRooftopWaterTankTransforms([house]);
   assert.deepEqual(a,b);
-  if(a.length){assert.equal(a[0].id,'house-17');assert.equal(a[0].estimated,true);assert.ok(a[0].y>house.height);}
+  assert.equal(a.length,1);
+  assert.equal(a[0].id,'res-home-1');
+  assert.equal(a[0].estimated,true);
+  assert.ok(a[0].y>house.height);
 });
 
 test('pitched roofs, commercial buildings and invalid footprints are skipped',()=>{
