@@ -79,7 +79,7 @@ export function createLifeState(input = {}, now = Date.now()) {
         monthlyPayment: Math.max(0, Math.floor(Number(savedMortgage.monthlyPayment) || 0)),
         monthlyInterestRate: Math.max(0, Math.min(0.2, Number(savedMortgage.monthlyInterestRate) || 0.015)),
         remainingPayments: Math.max(1, Math.floor(Number(savedMortgage.remainingPayments) || 1)),
-        nextDueDay: Math.max(1, Math.floor(Number(savedMortgage.nextDueDay) || state.cityDay + 30)),
+        nextDueDay: Math.max(1, Math.floor(Number(savedMortgage.nextDueDay) || Math.floor(Number(state.cityDay) || 1) + 30)),
         totalInterestPaid: Math.max(0, Math.floor(Number(savedMortgage.totalInterestPaid) || 0)),
         status: savedMortgage.status === 'overdue' ? 'overdue' : 'active'
       }
@@ -464,7 +464,7 @@ export function purchasePropertyWithMortgage(state, propertyId, downPayment = nu
   if (bankTopUp > 0) { state.bankBalance -= bankTopUp; state.money += bankTopUp; }
   state.money += principal;
   const purchase = purchaseProperty(state, propertyId);
-  if (!purchase.ok) { state.money -= principal; state.bankBalance += bankTopUp; return purchase; }
+  if (!purchase.ok) { state.money -= principal + bankTopUp; state.bankBalance += bankTopUp; return purchase; }
   const monthlyInterestRate = 0.015;
   const termMonths = 12;
   const monthlyPayment = mortgagePaymentFor(principal, monthlyInterestRate, termMonths);
