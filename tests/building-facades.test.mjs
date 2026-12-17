@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFacadeWindowTransforms, buildFacadeDoorTransforms, buildRoofParapetTransforms } from '../src/world/building-facades.js';
+import { buildFacadeWindowTransforms, buildFacadeDoorTransforms, buildRoofParapetTransforms, buildFacadeWindowFrameTransforms, buildShopAwningTransforms } from '../src/world/building-facades.js';
 import { buildBuildingInteriorLayout, getInteriorEntranceWallSegments, createBuildingInteriorScene } from '../src/world/building-interiors.js';
 
 const house = { id: 'h1', height: 6.4, points: [[0,0],[12,0],[12,9],[0,9]] };
@@ -170,5 +170,34 @@ test('roof parapets skip explicitly pitched roofs and malformed footprints', () 
   assert.deepEqual(buildRoofParapetTransforms([
     { height: 8, tags: { 'roof:shape': 'gabled' }, points: house.points },
     { height: 8, points: [[0,0],[1,0],[1,1]] }
+  ]), []);
+});
+
+
+test('window frames generate four thin trim pieces for every facade window', () => {
+  const windows = buildFacadeWindowTransforms([house], { maxTotal: 12 });
+  const frames = buildFacadeWindowFrameTransforms([house], { maxTotal: 12 });
+  assert.equal(frames.length, windows.length * 4);
+  assert.ok(frames.every(frame => frame.width > 0 && frame.height > 0 && frame.depth > 0));
+  assert.ok(frames.every(frame => Number.isFinite(frame.x) && Number.isFinite(frame.y) && Number.isFinite(frame.z)));
+});
+
+test('shop awnings are restricted to mapped commercial buildings', () => {
+  const shop = { ...house, id: 'shop-1', height: 5, tags: { shop: 'bakery' } };
+  const home = { ...house, id: 'home-1', tags: { building: 'house' } };
+  const awnings = buildShopAwningTransforms([shop, home]);
+  assert.equal(awnings.length, 1);
+  assert.equal(awnings[0].id, 'shop-1');
+  assert.ok(awnings[0].width > 0 && awnings[0].depth > 0);
+  assert.ok(awnings[0].y < shop.height);
+});
+
+test('commercial awning generation respects limits and ignores malformed shops', () => {
+  const shops = Array.from({ length: 5 }, (_, i) => ({
+    ...house, id: 'shop-' + i, tags: { building: 'retail' }
+  }));
+  assert.equal(buildShopAwningTransforms(shops, { maxTotal: 2 }).length, 2);
+  assert.deepEqual(buildShopAwningTransforms([
+    { height: 5, tags: { shop: 'yes' }, points: [[0,0],[1,0],[1,1]] }
   ]), []);
 });
