@@ -379,14 +379,19 @@ function updateTaxiRide(seconds){
  const ride=activeTaxiRide;if(!ride)return;const step=advanceTaxiRoadTrip(ride.trip,seconds);if(!step)return;
  const sampled=ahvazHeightGrid?sampleTerrainHeight(ahvazHeightGrid,step.position.x,step.position.z):0,y=sampled===null?0:sampled;
  ride.vehicle.position.set(step.position.x,y,step.position.z);ride.vehicle.rotation.y=step.heading;
- player.position.set(step.position.x,y,step.position.z);player.rotation.y=step.heading;state.x=step.position.x;state.z=step.position.z;player.visible=false;
- if(step.done&&ride.stage==='pickup'){
-  ride.stage='ride';ride.trip=ride.destinationTrip;ride.destinationTrip=null;
-  window.__AHVAZ_TAXI_RIDE__={status:'passenger-onboard',destination:ride.destinationName,pickupDistanceMeters:ride.pickupDistanceMeters,fare:ride.trip.fare,progress:0};
-  say('تاکسی رسید و مسافر سوار شد. حرکت به سمت '+ride.destinationName+' شروع شد.');
+ if(ride.stage==='pickup'){
+  if(step.done){
+   ride.stage='ride';ride.trip=ride.destinationTrip;ride.destinationTrip=null;
+   player.position.set(step.position.x,y,step.position.z);player.rotation.y=step.heading;state.x=step.position.x;state.z=step.position.z;player.visible=false;
+   window.__AHVAZ_TAXI_RIDE__={status:'passenger-onboard',destination:ride.destinationName,pickupDistanceMeters:ride.pickupDistanceMeters,fare:ride.trip.fare,progress:0};
+   say('تاکسی رسید و مسافر سوار شد. حرکت به سمت '+ride.destinationName+' شروع شد.');
+  }else{
+   window.__AHVAZ_TAXI_RIDE__={status:'taxi-en-route',stage:'pickup',destination:ride.destinationName,pickupDistanceMeters:ride.pickupDistanceMeters,pickupProgress:step.progress,pickupEtaMinutes:Math.max(1,Math.ceil((1-step.progress)*(ride.pickupEtaMinutes||1))),fare:ride.destinationTrip.fare};
+  }
   return;
  }
- window.__AHVAZ_TAXI_RIDE__={status:step.done?'arriving':ride.stage==='pickup'?'taxi-en-route':'in-progress',stage:ride.stage,destination:ride.destinationName,distanceMeters:ride.trip.distanceMeters,fare:ride.trip.fare,progress:step.progress};
+ player.position.set(step.position.x,y,step.position.z);player.rotation.y=step.heading;state.x=step.position.x;state.z=step.position.z;player.visible=false;
+ window.__AHVAZ_TAXI_RIDE__={status:step.done?'arriving':'in-progress',stage:'ride',destination:ride.destinationName,distanceMeters:ride.trip.distanceMeters,fare:ride.trip.fare,progress:step.progress};
  if(step.done){activeTaxiRide=null;scene.remove(ride.vehicle);player.position.set(ride.destination.x,y,ride.destination.z);state.x=ride.destination.x;state.z=ride.destination.z;player.visible=state.cameraMode!=='first';advanceCityMinutes(state,ride.trip.durationMinutes,()=>1);acc=0;if(ahvazRoadStream)ahvazRoadStream.update(state.x,state.z);if(ahvazBuildingStream){ahvazBuildingStream.update(state.x,state.z);cityBuildingFootprints=ahvazBuildingStream.footprints;}window.__AHVAZ_TAXI_RIDE__={status:'completed',destination:ride.destinationName,distanceMeters:ride.trip.distanceMeters,fare:ride.trip.fare,progress:1};say('به '+ride.destinationName+' رسیدی. کرایه: '+fmt(ride.trip.fare)+' تومان · مسیر خیابانی: '+fmt(ride.trip.distanceMeters)+' متر.');update();saveGame();}
 }
 function cancelActiveTaxiRide(){
