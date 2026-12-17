@@ -277,6 +277,12 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
       social.update(clock);
       for (const agent of agents) {
         const { citizen, vehicle } = agent;
+        if (citizen.onBus) { vehicle.active = false; continue; }
+        if (vehicle.active === false) {
+          vehicle.position.set(citizen.p.position.x, 0, citizen.p.position.z);
+          vehicle.velocity.set(0, 0, 0);
+          vehicle.active = true;
+        }
         const distance = agent.destination
           ? Math.hypot(vehicle.position.x-agent.destination.x, vehicle.position.z-agent.destination.z)
           : Infinity;
