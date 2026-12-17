@@ -35,8 +35,19 @@ export function createProceduralCityBus(THREE, options = {}) {
   }
 
   addBox('BUS_LOWER_BODY', 2.48, 1.12, 9.35, 0, 1.18, 0, lowerMaterial);
-  addBox('BUS_UPPER_BODY', 2.4, 1.42, 8.78, 0, 2.43, -0.02, bodyMaterial);
+  // Keep the passenger cabin open behind the glazing: solid side slabs would
+  // hide every seat and rider from the camera.
+  addBox('BUS_FRONT_UPPER_PANEL', 2.4, 1.42, 0.18, 0, 2.43, 4.32, bodyMaterial);
+  addBox('BUS_REAR_UPPER_PANEL', 2.4, 1.42, 0.18, 0, 2.43, -4.36, bodyMaterial);
   addBox('BUS_ROOF', 2.42, 0.13, 8.92, 0, 3.21, -0.02, bodyMaterial);
+  for (const side of [-1, 1]) {
+    addBox('BUS_WINDOW_SILL_' + side, 0.12, 0.22, 8.55, side * 1.16, 1.86, -0.02, bodyMaterial);
+    addBox('BUS_WINDOW_HEADER_' + side, 0.12, 0.18, 8.55, side * 1.16, 3.06, -0.02, bodyMaterial);
+    for (let index = 0; index < 6; index++) {
+      addBox('BUS_WINDOW_PILLAR_' + side + '_' + index, 0.12, 1.05, 0.13,
+        side * 1.16, 2.48, -3.79 + index * 1.3, bodyMaterial);
+    }
+  }
   addBox('BUS_FRONT_WINDSHIELD', 2.08, 0.98, 0.055, 0, 2.58, 4.405, glassMaterial);
   addBox('BUS_REAR_GLASS', 1.72, 0.72, 0.055, 0, 2.52, -4.43, glassMaterial);
 
@@ -90,6 +101,40 @@ export function createProceduralCityBus(THREE, options = {}) {
   addBox('BUS_FRONT_BUMPER', 2.35, 0.18, 0.18, 0, 0.72, 4.73, hubMaterial);
   addBox('BUS_REAR_BUMPER', 2.35, 0.18, 0.18, 0, 0.72, -4.73, hubMaterial);
 
+  const seatMaterial = new THREE.MeshStandardMaterial({ color: 0x536d65, roughness: 0.88 });
+  const passengerMaterial = new THREE.MeshStandardMaterial({ color: 0x35434a, roughness: 0.92 });
+  const skinMaterial = new THREE.MeshStandardMaterial({ color: 0xc58e68, roughness: 0.9 });
+  // Two compact seat banks leave a central aisle and keep riders visible
+  // through the side windows without adding a heavy character rig.
+  for (const side of [-1, 1]) {
+    for (let row = 0; row < 6; row++) {
+      const z = -2.85 + row * 1.08;
+      addBox('BUS_PASSENGER_SEAT_' + side + '_' + row, 0.58, 0.48, 0.62,
+        side * 0.66, 1.93, z, seatMaterial);
+      addBox('BUS_PASSENGER_SEAT_BACK_' + side + '_' + row, 0.58, 0.58, 0.12,
+        side * 0.66, 2.36, z - 0.24, seatMaterial);
+    }
+  }
+  const passengerVisuals = [];
+  for (let index = 0; index < 30; index++) {
+    const rider = new THREE.Group();
+    rider.name = 'BUS_PASSENGER_VISUAL_' + index;
+    const side = index % 2 === 0 ? -1 : 1;
+    const row = Math.floor(index / 2);
+    const z = -2.85 + (row % 6) * 1.08;
+    rider.position.set(side * 0.66, 0, z);
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.48, 0.26), passengerMaterial);
+    torso.name = 'BUS_PASSENGER_TORSO';
+    torso.position.set(0, 2.13, 0.02);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.22), skinMaterial);
+    head.name = 'BUS_PASSENGER_HEAD';
+    head.position.set(0, 2.49, 0.02);
+    rider.add(torso, head);
+    rider.visible = false;
+    group.add(rider);
+    passengerVisuals.push(rider);
+  }
+
   group.userData = {
     vehicleType: 'city-bus',
     procedural: true,
@@ -100,6 +145,7 @@ export function createProceduralCityBus(THREE, options = {}) {
     passengerCount: 0,
     passengers: [],
     passengerDoors,
+    passengerVisuals,
     doorState: 'closed'
   };
   return group;
