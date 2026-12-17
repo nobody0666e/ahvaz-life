@@ -36,9 +36,10 @@ export function createSaveSystem(storage = null) {
       state.eventHistory = Array.isArray(saved.eventHistory) ? saved.eventHistory.slice(-20) : [];
       state.x = Number.isFinite(Number(state.x)) ? Number(state.x) : 0;
       state.z = Number.isFinite(Number(state.z)) ? Number(state.z) : DEFAULT_STATE.z;
-      // Older saves spawned at the geographic map origin, beside the river, where OSM has almost no buildings.
-      // Move only legacy near-origin saves to a mapped, built-up neighbourhood; preserve all established progress elsewhere.
-      if (previousVersion < 5 && Math.hypot(state.x, state.z) < 250) {
+      // The geographic origin is the Karun river corridor, not the playable built-up spawn.
+      // Relocate any near-origin save (including v5 saves created by earlier builds) while
+      // preserving money, inventory, relationships and all other progress.
+      if (Math.hypot(state.x, state.z) < 250) {
         state.x = DEFAULT_STATE.x;
         state.z = DEFAULT_STATE.z;
       }
