@@ -135,7 +135,7 @@ export function createLifeState(input = {}, now = Date.now()) {
     else property.mapLocation = null;
     if (property.unitAssignment && typeof property.unitAssignment === 'object') {
       const listing = property.unitAssignment.listing && typeof property.unitAssignment.listing === 'object' && property.unitAssignment.listing.active === true
-        ? { active: true, askingPrice: Math.max(1, Math.floor(Number(property.unitAssignment.listing.askingPrice) || Number(property.price) || 1)), listedDay: Math.max(1, Math.floor(Number(property.unitAssignment.listing.listedDay) || state.cityDay)) }
+        ? { active: true, askingPrice: Math.max(1, Math.floor(Number(property.unitAssignment.listing.askingPrice) || Number(property.price) || 1)), listedDay: Math.max(1, Math.floor(Number(property.unitAssignment.listing.listedDay) || state.cityDay)), offer: property.unitAssignment.listing.offer && typeof property.unitAssignment.listing.offer === 'object' ? { ...property.unitAssignment.listing.offer, amount: Math.max(1, Math.floor(Number(property.unitAssignment.listing.offer.amount) || 1)), status: ['pending','rejected'].includes(property.unitAssignment.listing.offer.status) ? property.unitAssignment.listing.offer.status : 'pending' } : null }
         : null;
       property.unitAssignment = { ...property.unitAssignment, floor: Math.max(1, Math.floor(Number(property.unitAssignment.floor) || 1)), unitNumber: Math.max(1, Math.floor(Number(property.unitAssignment.unitNumber) || 1)), parking: ['assigned','not_listed','unknown'].includes(property.unitAssignment.parking) ? property.unitAssignment.parking : 'unknown', listing };
     }
@@ -542,6 +542,40 @@ export function listPropertyUnitForSale(state, propertyId, askingPrice = null) {
   return { ok: true, property, listing: property.unitAssignment.listing, message: 'آگهی فروش واحد ' + property.unitAssignment.unitNumber.toLocaleString('fa-IR') + ' با قیمت ' + price.toLocaleString('fa-IR') + ' تومان در بازار املاک ثبت شد. قرارداد مستأجر و درآمد اجاره تا زمان فروش حفظ می‌شود.' };
 }
 
+export function createPropertyUnitOffer(state, propertyId) {
+  Object.assign(state, createLifeState(state));
+  const property = state.properties.find(item => item.id === propertyId);
+  const listing = property?.unitAssignment?.listing;
+  if (!property || !listing?.active) return { ok: false, message: 'برای این واحد آگهی فعال وجود ندارد.' };
+  if (listing.offer?.status === 'pending') return { ok: false, message: 'یک پیشنهاد خرید در انتظار پاسخ توست.' };
+  const buyers = CITY_NPCS.filter(person => person.id !== LANDLORD_NPC.id && person.id !== property.tenantId && person.role !== 'تعمیرکار ساختمان');
+  if (!buyers.length) return { ok: false, message: 'در حال حاضر خریدار واجد شرایطی پیدا نشد.' };
+  const seed = Math.abs(String(property.id).split('').reduce((sum, char) => sum + char.charCodeAt(0), state.cityDay));
+  const buyer = buyers[seed % buyers.length];
+  const factor = 0.9 + (state.cityDay % 7) * 0.015;
+  const amount = Math.max(1, Math.floor(listing.askingPrice * factor));
+  listing.offer = { id: 'offer-' + property.id + '-' + state.cityDay, buyerId: buyer.id, buyerName: buyer.name, amount, status: 'pending', createdDay: state.cityDay };
+  return { ok: true, offer: listing.offer, property, message: buyer.name + ' برای واحد ' + property.unitAssignment.unitNumber.toLocaleString('fa-IR') + ' پیشنهاد ' + amount.toLocaleString('fa-IR') + ' تومان داده است. پس از کسر هزینه معامله و اثر کیفیت ملک، مبلغ نهایی محاسبه می‌شود.' };
+}
+
+export function resolvePropertyUnitOffer(state, propertyId, decision) {
+  Object.assign(state, createLifeState(state));
+  const property = state.properties.find(item => item.id === propertyId);
+  const offer = property?.unitAssignment?.listing?.offer;
+  if (!property || !property.unitAssignment?.listing?.active || offer?.status !== 'pending') return { ok: false, message: 'پیشنهاد خرید فعالی برای این واحد وجود ندارد.' };
+  if (decision === 'reject') {
+    property.unitAssignment.listing.offer = { ...offer, status: 'rejected', resolvedDay: state.cityDay };
+    return { ok: true, accepted: false, offer, message: 'پیشنهاد ' + offer.buyerName + ' رد شد؛ آگهی فروش همچنان فعال است.' };
+  }
+  if (decision !== 'accept') return { ok: false, message: 'تصمیم معامله معتبر نیست.' };
+  const acceptedAmount = offer.amount;
+  property.unitAssignment.listing.offer = { ...offer, status: 'accepted', resolvedDay: state.cityDay };
+  const result = sellProperty(state, propertyId);
+  if (!result.ok) return result;
+  result.offer = offer;
+  return { ...result, message: 'معامله با ' + offer.buyerName + ' نهایی شد؛ واحد ' + result.property.unitAssignment.unitNumber.toLocaleString('fa-IR') + ' با مبلغ پیشنهادی ' + acceptedAmount.toLocaleString('fa-IR') + ' تومان فروخته شد و ' + result.salePrice.toLocaleString('fa-IR') + ' تومان پس از هزینه معامله و محاسبه کیفیت به موجودی اضافه شد.' };
+}
+
 export function cancelPropertyUnitListing(state, propertyId) {
   Object.assign(state, createLifeState(state));
   const property = state.properties.find(item => item.id === propertyId);
@@ -639,7 +673,8 @@ export function sellProperty(state, propertyId) {
   const originalPrice = Math.max(0, Number(property.price) || Number(catalog?.price) || 0);
   if (!originalPrice) return { ok: false, message: 'ارزش فروش این ملک قابل محاسبه نیست.' };
   const conditionFactor = 0.5 + Math.max(0, Math.min(100, Number(property.condition ?? 100))) / 200;
-  const askingPrice = property.unitAssignment?.listing?.active ? property.unitAssignment.listing.askingPrice : originalPrice;
+  const activeListing = property.unitAssignment?.listing?.active ? property.unitAssignment.listing : null;
+  const askingPrice = activeListing?.offer?.status === 'pending' ? activeListing.offer.amount : activeListing ? activeListing.askingPrice : originalPrice;
   const salePrice = Math.floor(askingPrice * 0.9 * conditionFactor);
   state.properties.splice(index, 1);
   state.money += salePrice;
