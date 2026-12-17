@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { buildAhvazUrbanFurnitureTransforms } from '../src/world/urban-furniture.js';
+import { buildOverpassQuery } from '../src/world/ahvaz-osm-world.js';
+
+const road = [{ a: { x: 0, z: 0 }, b: { x: 100, z: 0 } }];
+const mapped = (id, x, z, amenity, tags = {}) => ({ id, x, z, tags: { amenity, ...tags } });
+
+test('OSM benches and waste containers become deterministic street-furniture transforms', () => {
+  const nodes = [
+    mapped(1, 12, 3, 'bench'),
+    mapped(2, 22, -4, 'waste_basket'),
+    mapped(3, 32, 5, 'recycling', { recycling_type: 'container' })
+  ];
+  const first = buildAhvazUrbanFurnitureTransforms(nodes, road);
+  assert.deepEqual(first, buildAhvazUrbanFurnitureTransforms(nodes, road));
+  assert.deepEqual(first.map(item => item.kind), ['bench', 'waste-basket', 'recycling-bin']);
+  assert.ok(first.every(item => Number.isFinite(item.yaw) && Number.isFinite(item.baseY)));
+});
+
+test('unmapped or unsupported amenities are ignored', () => {
+  const nodes = [
+    mapped(1, 12, 3, 'cafe'),
+    mapped(2, 22, -4, 'parking'),
+    { id: 3, x: 32, z: 5, tags: { shop: 'bakery' } },
+    { id: 4, x: NaN, z: 5, tags: { amenity: 'bench' } }
+  ];
+  assert.deepEqual(buildAhvazUrbanFurnitureTransforms(nodes, road), []);
+});
+
+test('furniture outside parks must be close to a mapped road', () => {
+  const nodes = [mapped(1, 80, 90, 'bench'), mapped(2, 15, 4, 'bench')];
+  const transforms = buildAhvazUrbanFurnitureTransforms(nodes, road, [], [], { maxRoadDistance: 8 });
+  assert.deepEqual(transforms.map(item => item.id), ['2']);
+});
+
+test('park furniture can be placed away from roads while building footprints stay blocked', () => {
+  const park = [{ points: [{ x: 40, z: 40 }, { x: 80, z: 40 }, { x: 80, z: 80 }, { x: 40, z: 80 }] }];
+  const footprints = [{ points: [{ x: 54, z: 54 }, { x: 64, z: 54 }, { x: 64, z: 64 }, { x: 54, z: 64 }] }];
+  const nodes = [mapped(1, 45, 50, 'bench'), mapped(2, 58, 58, 'waste_basket')];
+  const transforms = buildAhvazUrbanFurnitureTransforms(nodes, [], park, footprints);
+  assert.deepEqual(transforms.map(item => item.id), ['1']);
+});
+
+test('OSM direction tags override road orientation', () => {
+  const transforms = buildAhvazUrbanFurnitureTransforms(
+    [mapped(1, 12, 3, 'bench', { direction: 'south' })],
+    road
+  );
+  assert.ok(Math.abs(transforms[0].yaw - Math.PI) < 1e-10);
+});
+
+test('terrain height and instance limits are applied safely', () => {
+  const nodes = [
+    mapped(1, 10, 3, 'bench'),
+    mapped(2, 20, 3, 'bench'),
+    mapped(3, 30, 3, 'waste_basket')
+  ];
+  const transforms = buildAhvazUrbanFurnitureTransforms(nodes, road, [], [], {
+    maxTotal: 2,
+    maxPerType: 1,
+    heightAt: point => point.x / 10
+  });
+  assert.equal(transforms.length, 2);
+  assert.deepEqual(transforms.map(item => item.baseY), [1, 2]);
+  assert.deepEqual(buildAhvazUrbanFurnitureTransforms(nodes, road, [], [], { maxTotal: 0 }), []);
+});
+
+test('OSM query and world loader connect the mapped furniture renderer', () => {
+  const query = buildOverpassQuery({ south: 31, west: 48, north: 32, east: 49 });
+  const source = readFileSync(new URL('../src/world/ahvaz-osm-world.js', import.meta.url), 'utf8');
+  assert.ok(query.includes('node["amenity"]'));
+  assert.ok(source.includes("from './urban-furniture.js'"));
+  assert.ok(source.includes('addUrbanFurniture'));
+  assert.ok(source.includes('urbanFurniture'));
+  assert.ok(source.includes('recyclingBins'));
+});
