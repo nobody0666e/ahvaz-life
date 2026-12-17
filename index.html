@@ -408,7 +408,7 @@ function mappedPoiTitle(poi){const tags=poi.tags||{};const named=tags['name:fa']
 function popup(t,b,actions=[]){$('#mtitle').textContent=t;$('#mbody').textContent=b;$('#npcChatPanel').style.display='none';const area=$('#modalActions');area.replaceChildren();actions.forEach(item=>{const button=document.createElement('button');button.textContent=item.label;button.addEventListener('click',()=>{$('#modal').classList.remove('show');action(item.action)});area.appendChild(button)});$('#modal').classList.add('show')}
 let cityMapView=null;
 function updateTaxiRide(seconds){
- const ride=activeTaxiRide;if(!ride)return;const step=advanceTaxiRoadTrip(ride.trip,seconds);if(!step)return;
+ const ride=activeTaxiRide;if(!ride)return;const step=advanceTaxiRoadTrip(ride.trip,seconds,{getSignalDirective:(position,direction)=>trafficAI?.getPlayerSignalDirective(position,direction)});if(!step)return;
  const sampled=ahvazHeightGrid?sampleTerrainHeight(ahvazHeightGrid,step.position.x,step.position.z):0,y=sampled===null?0:sampled;
  ride.vehicle.position.set(step.position.x,y,step.position.z);ride.vehicle.rotation.y=step.heading;
  if(ride.stage==='pickup'){
@@ -417,11 +417,11 @@ function updateTaxiRide(seconds){
    player.position.set(step.position.x,y,step.position.z);player.rotation.y=step.heading;state.x=step.position.x;state.z=step.position.z;player.visible=false;
    window.__AHVAZ_TAXI_RIDE__={status:'passenger-onboard',stage:'ride',destination:ride.destinationName,pickupDistanceMeters:ride.pickupDistanceMeters,fare:ride.trip.fare,progress:0};
    say('تاکسی رسید و مسافر سوار شد. حرکت به سمت '+ride.destinationName+' شروع شد.');
-  }else window.__AHVAZ_TAXI_RIDE__={status:'taxi-en-route',stage:'pickup',destination:ride.destinationName,pickupDistanceMeters:ride.pickupDistanceMeters,pickupProgress:step.progress,pickupEtaMinutes:Math.max(1,Math.ceil((1-step.progress)*(ride.pickupEtaMinutes||1))),fare:ride.destinationTrip.fare};
+  }else window.__AHVAZ_TAXI_RIDE__={status:step.waitingAtSignal?'waiting-at-signal':'taxi-en-route',waitingAtSignal:Boolean(step.waitingAtSignal),stage:'pickup',destination:ride.destinationName,pickupDistanceMeters:ride.pickupDistanceMeters,pickupProgress:step.progress,pickupEtaMinutes:Math.max(1,Math.ceil((1-step.progress)*(ride.pickupEtaMinutes||1))),fare:ride.destinationTrip.fare};
   return;
  }
  player.position.set(step.position.x,y,step.position.z);player.rotation.y=step.heading;state.x=step.position.x;state.z=step.position.z;player.visible=false;
- window.__AHVAZ_TAXI_RIDE__={status:step.done?'arriving':'in-progress',stage:'ride',destination:ride.destinationName,distanceMeters:ride.trip.distanceMeters,fare:ride.trip.fare,progress:step.progress};
+ window.__AHVAZ_TAXI_RIDE__={status:step.waitingAtSignal?'waiting-at-signal':step.done?'arriving':'in-progress',waitingAtSignal:Boolean(step.waitingAtSignal),stage:'ride',destination:ride.destinationName,distanceMeters:ride.trip.distanceMeters,fare:ride.trip.fare,progress:step.progress};
  if(step.done){
   activeTaxiRide=null;scene.remove(ride.vehicle);taxiFleetWorld?.setAvailability(ride.taxiId,true,ride.destination);
   if(taxiFleetWorld)window.__AHVAZ_TAXI_FLEET__={status:'ready',count:taxiFleetWorld.fleet.length,taxis:taxiFleetWorld.snapshot()};
