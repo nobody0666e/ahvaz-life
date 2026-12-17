@@ -65,6 +65,38 @@ export function buildBuildingInteriorLayout(building, options = {}) {
   };
 }
 
+// Returns the north-wall pieces around the inferred doorway, plus a lintel above it.
+// Keeping this geometry calculation pure makes the doorway dimensions testable.
+export function getInteriorEntranceWallSegments(layout) {
+  if (!layout?.bounds || !layout?.entrance || !layout?.walls) return [];
+  const { minX, maxX, minZ, width } = layout.bounds;
+  const wallHeight = layout.walls.height;
+  const wallThickness = layout.walls.thickness;
+  if (![minX, maxX, minZ, width, wallHeight, wallThickness].every(Number.isFinite) || width <= 1) return [];
+
+  const openingWidth = Math.min(Math.max(0.8, Number(layout.entrance.width) || 1.05), width - 0.4);
+  const openingX = Math.max(minX + openingWidth / 2,
+    Math.min(maxX - openingWidth / 2, Number(layout.entrance.x) || (minX + maxX) / 2));
+  const leftWidth = openingX - openingWidth / 2 - minX;
+  const rightWidth = maxX - (openingX + openingWidth / 2);
+  const segments = [];
+  if (leftWidth > 0.05) segments.push({
+    name: 'INTERIOR_WALL_NORTH_LEFT', x: minX + leftWidth / 2,
+    y: wallHeight / 2, z: minZ, width: leftWidth, height: wallHeight, depth: wallThickness
+  });
+  if (rightWidth > 0.05) segments.push({
+    name: 'INTERIOR_WALL_NORTH_RIGHT', x: openingX + openingWidth / 2 + rightWidth / 2,
+    y: wallHeight / 2, z: minZ, width: rightWidth, height: wallHeight, depth: wallThickness
+  });
+  const lintelHeight = Math.min(0.32, wallHeight * 0.18);
+  segments.push({
+    name: 'INTERIOR_WALL_NORTH_LINTEL', x: openingX,
+    y: wallHeight - lintelHeight / 2, z: minZ,
+    width: openingWidth, height: lintelHeight, depth: wallThickness
+  });
+  return segments;
+}
+
 
 // Build a low-poly interior scene from a generated plan. Kept separate from the
 // exterior chunk meshes so it can be shown/hidden when the player enters a building.
@@ -91,8 +123,11 @@ export function createBuildingInteriorScene(THREE, layout, options = {}) {
 
   addBox('INTERIOR_FLOOR', floorMaterial, centerX, 0, centerZ, width, layout.floor.thickness, depth);
   const midY = wallHeight / 2;
-  // Exterior wall strips leave a clear opening at the inferred entrance.
-  addBox('INTERIOR_WALL_NORTH', wallMaterial, centerX, midY, minZ, width, wallHeight, wallThickness);
+  // The north wall is split into two jambs and a lintel so the entrance is physically open.
+  for (const segment of getInteriorEntranceWallSegments(layout)) {
+    addBox(segment.name, wallMaterial, segment.x, segment.y, segment.z,
+      segment.width, segment.height, segment.depth);
+  }
   addBox('INTERIOR_WALL_SOUTH', wallMaterial, centerX, midY, maxZ, width, wallHeight, wallThickness);
   addBox('INTERIOR_WALL_WEST', wallMaterial, minX, midY, centerZ, wallThickness, wallHeight, depth);
   addBox('INTERIOR_WALL_EAST', wallMaterial, maxX, midY, centerZ, wallThickness, wallHeight, depth);
