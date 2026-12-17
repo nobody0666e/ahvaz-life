@@ -330,7 +330,7 @@ import { loadAhvazOsmWorld, isBlockedByFootprints } from "./src/world/ahvaz-osm-
 import { findNearestAhvazBench } from "./src/world/urban-furniture.js";
 import { findNearestAhvazBusStop, collectAhvazBusStopRecords } from "./src/world/bus-stop-structures.js";
 import { findAhvazBusRoadRoute } from "./src/world/bus-stop-structures.js";
-import { createAhvazBusTrip, advanceAhvazBusTrip, sampleAhvazBusTrip, getAhvazBusTripNextStop } from "./src/systems/bus-transit.js";
+import { createAhvazBusTrip, advanceAhvazBusTrip, sampleAhvazBusTrip, getAhvazBusTripNextStop, advanceAhvazBusDoorState } from "./src/systems/bus-transit.js";
 import { createAhvazRoadStreaming } from "./src/world/ahvaz-road-streaming.js";
 import { createAhvazBuildingStreaming } from "./src/world/ahvaz-building-streaming.js";
 import { buildBuildingInteriorLayout, createBuildingInteriorScene } from "./src/world/building-interiors.js";
@@ -703,6 +703,20 @@ const busGlass=new T.Mesh(new T.BoxGeometry(2.47,.9,6.4),new T.MeshStandardMater
 busGlass.position.y=2.15;busVisual.add(busGlass);
 const busFront=new T.Mesh(new T.BoxGeometry(2.46,.92,.12),new T.MeshStandardMaterial({color:0x263746,roughness:.3}));
 busFront.position.set(0,2.12,3.62);busVisual.add(busFront);
+const busDoorGroup=new T.Group();busDoorGroup.name='AHVAZ_BUS_SLIDING_DOORS';
+for(const [name,z,direction] of [['AHVAZ_BUS_DOOR_FRONT',-.2,-1],['AHVAZ_BUS_DOOR_REAR',.2,1]]){
+ const panel=new T.Mesh(new T.BoxGeometry(.055,1.42,.42),new T.MeshStandardMaterial({color:0x263746,roughness:.34,metalness:.08}));
+ panel.name=name;panel.position.set(1.255,1.43,z);
+ panel.userData.closedZ=z;panel.userData.slideDirection=direction;
+ busDoorGroup.add(panel);
+}
+busVisual.add(busDoorGroup);
+function setBusDoorAmount(visual,amount){
+ for(const name of ['AHVAZ_BUS_DOOR_FRONT','AHVAZ_BUS_DOOR_REAR']){
+  const panel=visual.getObjectByName(name);if(!panel)continue;
+  panel.position.z=panel.userData.closedZ+panel.userData.slideDirection*.28*Math.max(0,Math.min(1,amount));
+ }
+}
 for(const wx of [-1.22,1.22])for(const wz of [-2.35,2.35]){
  const wheel=new T.Mesh(new T.CylinderGeometry(.48,.48,.22,12),new T.MeshStandardMaterial({color:0x202326,roughness:.9}));
  wheel.rotation.z=Math.PI/2;wheel.position.set(wx,.48,wz);busVisual.add(wheel);
@@ -760,6 +774,8 @@ function updateAutonomousCityBuses(dt){
   const done=waitingAtSignal?false:advanceAhvazBusTrip(bus.trip,step);
   const sample=sampleAhvazBusTrip(bus.trip);
   const busId='city-'+bus.lineIndex;
+  bus.doorState=advanceAhvazBusDoorState(bus.doorState,!!sample?.stopped&&!waitingAtSignal,step);
+  setBusDoorAmount(bus.visual,bus.doorState.openAmount);
   if(sample){
    bus.visual.position.set(sample.x,0,sample.z);bus.visual.rotation.y=sample.yaw;
    citizenAI?.setTransitBusPosition(sample,busId);
