@@ -55,7 +55,7 @@ export function getAhvazSolarState({
   ) + Math.PI;
   const azimuthDeg = ((azimuth / DEG) % 360 + 360) % 360;
 
-  const daylight = smoothstep(-6, 8, altitudeDeg);
+  const daylight = smoothstep(-8, 24, altitudeDeg);
   const directSun = smoothstep(-2, 16, altitudeDeg);
   const night = 1 - smoothstep(-9, -1, altitudeDeg);
   const goldenHour = smoothstep(-6, 2, altitudeDeg) * (1 - smoothstep(5, 25, altitudeDeg));
