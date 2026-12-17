@@ -282,7 +282,7 @@ test('mapped OSM street trees are requested and rendered as shadow-casting veget
 
 test('Ahvaz OSM query requests roads, buildings, water and green spaces', () => {
   const query = buildOverpassQuery({ south: 31.32, west: 48.68, north: 31.34, east: 48.70 });
-  for (const tag of ['highway', 'building', 'waterway', 'natural', 'leisure', 'landuse', 'natural\\\"=\\\"tree']) assert.ok(query.includes(tag));
+  for (const tag of ['highway', 'building', 'waterway', 'natural', 'leisure', 'landuse']) assert.ok(query.includes(tag));
   assert.ok(query.includes('(31.32,48.68,31.34,48.7)'));
   assert.ok(query.includes('out skel qt'));
 });
