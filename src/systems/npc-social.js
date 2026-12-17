@@ -4,6 +4,7 @@ function roleRoutine(role, random) {
   if (value.includes('دانشجو')) return { workStart: 8, workEnd: 14, secondShiftStart: 0, secondShiftEnd: 0, mealHour: 14, leisureStart: 18, homeHour: 22 };
   if (value.includes('راننده')) return { workStart: 6, workEnd: 11, secondShiftStart: 16, secondShiftEnd: 20, mealHour: 13, leisureStart: 20, homeHour: 23 };
   if (value.includes('پرستار') || value.includes('پزشک')) return { workStart: 7, workEnd: 15, secondShiftStart: 0, secondShiftEnd: 0, mealHour: 15, leisureStart: 18, homeHour: 22 };
+  if (value.includes('تعمیرکار ساختمان')) return { workStart: 7, workEnd: 16, secondShiftStart: 0, secondShiftEnd: 0, mealHour: 12, leisureStart: 18, homeHour: 21 };
   if (value.includes('فروشنده') || value.includes('مغازه') || value.includes('کافه')) return { workStart: 9, workEnd: 14, secondShiftStart: 17, secondShiftEnd: 21, mealHour: 14, leisureStart: 21, homeHour: 23 };
   if (value.includes('کارمند') || value.includes('برنامه‌نویس') || value.includes('طراح')) return { workStart: 9, workEnd: 17, secondShiftStart: 0, secondShiftEnd: 0, mealHour: 13, leisureStart: 18, homeHour: 22 };
   const start = 7 + Math.floor(random() * 3);
