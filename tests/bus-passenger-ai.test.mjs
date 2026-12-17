@@ -81,3 +81,20 @@ test('queue slots support rotated stops and expand into a second row', async () 
   assert.ok(Number.isFinite(first.x) && Number.isFinite(first.z));
   assert.ok(Math.hypot(fourth.x - first.x, fourth.z - first.z) > 0.5);
 });
+
+
+test('only citizens waiting at the arriving bus stop enter its boarding pool', async () => {
+  const { getWaitingPassengersAtStop } = await import('../src/systems/bus-passenger-ai.js');
+  const first = citizen('first', 1, 0);
+  const second = citizen('second', 2, 0);
+  const aboard = citizen('aboard', 3, 0);
+  first.transitState = 'waiting';
+  first.transitStopId = 'stop-a';
+  second.transitState = 'waiting';
+  second.transitStopId = 'stop-b';
+  aboard.transitState = 'onboard';
+  aboard.transitStopId = 'stop-a';
+  aboard.onBus = true;
+  assert.deepEqual(getWaitingPassengersAtStop([first, second, aboard], 'stop-a'), [first]);
+  assert.deepEqual(getWaitingPassengersAtStop([first, second], 'missing-stop'), []);
+});
