@@ -1,0 +1,37 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DEFAULT_BUS_PASSENGER_CAPACITY, getBusPassengerCapacity, planPassengerBoarding, planPassengerAlighting } from '../src/systems/bus-passenger-ai.js';
+
+const citizen = (id, x, z, visible = true) => ({
+  id, onBus: false, p: { visible, position: { x, z } }
+});
+
+test('bus capacity uses a safe default and accepts a positive configured value', () => {
+  assert.equal(getBusPassengerCapacity(null), DEFAULT_BUS_PASSENGER_CAPACITY);
+  assert.equal(getBusPassengerCapacity({ userData: { passengerCapacity: 24.8 } }), 24);
+  assert.equal(getBusPassengerCapacity({ userData: { passengerCapacity: -1 } }), DEFAULT_BUS_PASSENGER_CAPACITY);
+});
+
+test('boarding selects nearest visible pedestrians and respects capacity and radius', () => {
+  const near = citizen('near', 1, 0);
+  const far = citizen('far', 6, 0);
+  const hidden = citizen('hidden', 0.5, 0, false);
+  const alreadyOnboard = citizen('onboard', 0.2, 0);
+  alreadyOnboard.onBus = true;
+  const boarded = planPassengerBoarding([far, hidden, alreadyOnboard, near], { x: 0, z: 0 }, [], 1, 7);
+  assert.deepEqual(boarded, [near]);
+});
+
+test('boarding rejects invalid positions and fills only remaining seats', () => {
+  const people = [citizen('a', 1, 0), citizen('b', 2, 0), citizen('c', 3, 0)];
+  assert.deepEqual(planPassengerBoarding(people, { x: NaN, z: 0 }), []);
+  assert.deepEqual(planPassengerBoarding(people, { x: 0, z: 0 }, [{ citizen: {} }], 2, 7), [people[0]]);
+});
+
+test('alighting separates passengers whose destination matches the current stop', () => {
+  const first = { citizen: citizen('a', 0, 0), destinationStopId: 'stop-a' };
+  const second = { citizen: citizen('b', 0, 0), destinationStopId: 'stop-b' };
+  const result = planPassengerAlighting([first, second], 'stop-a');
+  assert.deepEqual(result.alighting, [first]);
+  assert.deepEqual(result.remaining, [second]);
+});
