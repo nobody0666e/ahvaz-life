@@ -111,5 +111,5 @@ test('vehicle light state blinks only the selected turn indicator and keeps brak
  assert.deepEqual(getAhvazVehicleLightState('right',false,.5),{turnSignal:'right',turnSignalOn:false,brakeLights:false});
  assert.deepEqual(getAhvazVehicleLightState(null,true,.9),{turnSignal:null,turnSignalOn:false,brakeLights:true});
  assert.deepEqual(getAhvazVehicleLightState('hazard',false,1),{turnSignal:null,turnSignalOn:false,brakeLights:false});
- assert.equal(getAhvazVehicleLightState('left',false,1.35).turnSignalOn,true);
+ assert.equal(getAhvazVehicleLightState('left',false,1.3).turnSignalOn,true);
 });
