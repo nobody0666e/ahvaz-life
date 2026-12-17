@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createSaveSystem } from '../src/core/save-system.js';
+import { estimateTaxiTrip } from '../src/systems/taxi-service.js';
 import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from '../src/systems/life-simulation.js';
 import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-settings.js';
 import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
@@ -810,4 +811,29 @@ test('landlord Mahmoud is a named walking citizen and seeks mapped real-estate o
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(html.includes('const profile=CITY_NPCS[i]||null'));
   assert.ok(html.includes('if(citizen?.profileId)openNpcChat(citizen.profileId)'));
+});
+
+
+test('taxi fare estimates are deterministic, distance-based and include a minimum fare', () => {
+  const short = estimateTaxiTrip({x:0,z:0},{x:100,z:0});
+  const long = estimateTaxiTrip({x:0,z:0},{x:1000,z:0});
+  assert.equal(short.ok,true);
+  assert.equal(short.distanceMeters,100);
+  assert.equal(short.fare,15000);
+  assert.ok(long.fare>short.fare);
+  assert.ok(long.durationMinutes>short.durationMinutes);
+});
+
+test('taxi estimates reject invalid coordinates and trips outside the service area', () => {
+  assert.equal(estimateTaxiTrip({x:NaN,z:0},{x:10,z:10}).ok,false);
+  assert.equal(estimateTaxiTrip({x:0,z:0},{x:30000,z:0}).ok,false);
+});
+
+test('the in-game Snapp phone app offers mapped destinations and completes paid taxi trips', () => {
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  assert.ok(html.includes('estimateTaxiTrip({x:state.x,z:state.z}'));
+  assert.ok(html.includes("if(a==='taxi')"));
+  assert.ok(html.includes("a.startsWith('taxiTo:')"));
+  assert.ok(html.includes("target==='snapp'?'taxi':target"));
+  assert.ok(html.includes('state.money-=estimate.fare'));
 });
