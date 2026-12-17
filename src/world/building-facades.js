@@ -188,7 +188,8 @@ export function buildShopAwningTransforms(buildings, options = {}) {
     if (result.length >= maxTotal) break;
     const tags = building?.tags || {};
     const buildingType = String(tags.building || '').toLowerCase();
-    const isShop = Boolean(tags.shop) || ['retail', 'commercial', 'supermarket'].includes(buildingType);
+    const amenity = String(tags.amenity || '').toLowerCase();
+    const isShop = Boolean(tags.shop) || ['restaurant', 'cafe', 'fast_food'].includes(amenity);
     if (!isShop) continue;
     const height = Number(building.height);
     if (!Number.isFinite(height) || height < 3.2) continue;
@@ -223,4 +224,107 @@ export function buildShopAwningTransforms(buildings, options = {}) {
     });
   }
   return result;
+}
+
+
+function findBusinessFacadeEdge(building, minLength = 2.4) {
+  const points = (building?.points || []).map(point => Array.isArray(point)
+    ? { x: Number(point[0]), z: Number(point[1]) }
+    : { x: Number(point?.x), z: Number(point?.z) })
+    .filter(point => Number.isFinite(point.x) && Number.isFinite(point.z));
+  if (points.length < 4) return null;
+  const center = points.reduce((sum, point) => ({
+    x: sum.x + point.x / points.length,
+    z: sum.z + point.z / points.length
+  }), { x: 0, z: 0 });
+  let best = null;
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i], b = points[(i + 1) % points.length];
+    const dx = b.x - a.x, dz = b.z - a.z, length = Math.hypot(dx, dz);
+    if (length < minLength || (best && length <= best.length)) continue;
+    const midX = (a.x + b.x) / 2, midZ = (a.z + b.z) / 2;
+    let nx = midX - center.x, nz = midZ - center.z;
+    const normalLength = Math.hypot(nx, nz) || 1;
+    nx /= normalLength; nz /= normalLength;
+    best = { length, x: midX, z: midZ, nx, nz, yaw: Math.atan2(nx, nz) };
+  }
+  return best;
+}
+
+export function buildShopStorefrontTransforms(buildings, options = {}) {
+  const maxTotal = Number.isInteger(options.maxTotal) ? Math.max(0, options.maxTotal) : 400;
+  const result = [];
+  for (const building of Array.isArray(buildings) ? buildings : []) {
+    if (result.length >= maxTotal) break;
+    const tags = building?.tags || {};
+    const amenity = String(tags.amenity || '').toLowerCase();
+    if (!tags.shop && !['restaurant', 'cafe', 'fast_food'].includes(amenity)) continue;
+    if (String(building?.building || tags.building || '').toLowerCase() === 'roof') continue;
+    const height = Number(building?.height);
+    if (!Number.isFinite(height) || height < 3.2) continue;
+    const edge = findBusinessFacadeEdge(building, 2.2);
+    if (!edge) continue;
+    const width = Math.min(3.8, edge.length - 0.45);
+    if (width < 1.55) continue;
+    const depth = Number.isFinite(options.depth) ? Math.max(0.06, options.depth) : 0.1;
+    const outwardOffset = Number.isFinite(options.outwardOffset) ? Math.max(0, options.outwardOffset) : 0.075;
+    result.push({
+      id: String(building.id ?? ''),
+      x: edge.x + edge.nx * outwardOffset,
+      y: Math.min(1.18, height * 0.36),
+      z: edge.z + edge.nz * outwardOffset,
+      yaw: edge.yaw,
+      width,
+      height: Math.min(1.28, height * 0.42),
+      depth
+    });
+  }
+  return result;
+}
+
+export function buildShopSignTransforms(buildings, options = {}) {
+  const maxTotal = Number.isInteger(options.maxTotal) ? Math.max(0, options.maxTotal) : 250;
+  const result = [];
+  for (const building of Array.isArray(buildings) ? buildings : []) {
+    if (result.length >= maxTotal) break;
+    const tags = building?.tags || {};
+    const amenity = String(tags.amenity || '').toLowerCase();
+    const eligible = Boolean(tags.shop) || ['restaurant', 'bank', 'post_office'].includes(amenity);
+    if (!eligible || String(tags.building || '').toLowerCase() === 'roof') continue;
+    const height = Number(building?.height);
+    if (!Number.isFinite(height) || height < 3.0) continue;
+    const edge = findBusinessFacadeEdge(building, 2.2);
+    if (!edge) continue;
+    const width = Math.min(3.9, edge.length - 0.35);
+    if (width < 1.45) continue;
+    const signHeight = Number.isFinite(options.height) ? Math.max(0.28, options.height) : 0.48;
+    const depth = Number.isFinite(options.depth) ? Math.max(0.05, options.depth) : 0.12;
+    const outwardOffset = Number.isFinite(options.outwardOffset) ? Math.max(0, options.outwardOffset) : 0.13;
+    result.push({
+      id: String(building.id ?? ''),
+      label: String(tags.name || '').trim(),
+      shopType: String(tags.shop || amenity || ''),
+      x: edge.x + edge.nx * outwardOffset,
+      y: Math.min(2.55, height - signHeight * 0.8),
+      z: edge.z + edge.nz * outwardOffset,
+      yaw: edge.yaw,
+      width,
+      height: signHeight,
+      depth
+    });
+  }
+  return result;
+}
+
+export function getFacadeMaterialTint(building = {}) {
+  const tags = building?.tags || {};
+  const type = String(tags.building || '').toLowerCase();
+  const shop = Boolean(tags.shop);
+  if (['industrial', 'warehouse', 'factory'].includes(type)) return { r: 0.86, g: 0.89, b: 0.91 };
+  if (['mosque', 'church', 'shrine'].includes(type)) return { r: 0.94, g: 0.86, b: 0.75 };
+  if (['school', 'hospital', 'university', 'college'].includes(type)) return { r: 0.96, g: 0.94, b: 0.87 };
+  if (shop || ['commercial', 'retail', 'supermarket'].includes(type)) return { r: 1.0, g: 0.91, b: 0.80 };
+  if (['apartments', 'residential', 'dormitory'].includes(type)) return { r: 0.94, g: 0.92, b: 0.87 };
+  if (type === 'house') return { r: 1.0, g: 0.96, b: 0.89 };
+  return { r: 0.97, g: 0.94, b: 0.88 };
 }
