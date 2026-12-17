@@ -14,6 +14,8 @@ import { reportOffense, payFine, requestCourtReview, resolveCourtCase, getLawSum
 import { createNpcSocialSimulation, getNpcActivity } from '../src/systems/npc-social.js';
 import { findRoadRoute, poiMatches } from '../src/systems/citizen-ai.js';
 import { createTaxiRoadTrip, advanceTaxiRoadTrip } from '../src/systems/taxi-service.js';
+import { dispatchNearestTaxi } from '../src/systems/taxi-dispatch.js';
+
 import { GEMMA_NPC_MODEL, buildNpcMessages, buildNpcSystemPrompt } from '../src/systems/gemma-npc.js';
 import { AHVAZ_GENERATED_STREET_ASSET, normalizeGeneratedAsset } from '../src/world/generated-ahvaz-street.js';
 
@@ -909,4 +911,26 @@ test('the Snapp app drives a visible taxi along the street route before completi
  assert.ok(html.includes('createTaxiRoadTrip(citizenRoadNetwork'));assert.ok(html.includes('advanceTaxiRoadTrip(ride.trip,seconds)'));
  assert.ok(html.includes('ride.vehicle.rotation.y=step.heading'));assert.ok(html.includes("window.__AHVAZ_TAXI_RIDE__={status:'completed'"));
  assert.ok(html.includes('if(activeTaxiRide)updateTaxiRide(dt)'));assert.ok(html.includes('if(activeTaxiRide){f=0;s=0;}'));assert.ok(html.includes("target==='snapp'?'taxi':target"));
+});
+
+test('taxi dispatch selects the closest available cab by mapped road distance and estimates pickup ETA',()=>{
+ const network={nodes:[
+  {id:'a',x:0,z:0,edges:[{id:'b',cost:100}]},
+  {id:'b',x:100,z:0,edges:[{id:'a',cost:100},{id:'c',cost:100}]},
+  {id:'c',x:200,z:0,edges:[{id:'b',cost:100}]},
+  {id:'d',x:100,z:100,edges:[{id:'b',cost:100}]}
+ ]};
+ const result=dispatchNearestTaxi(network,[
+  {id:'far',x:200,z:0},{id:'near',x:100,z:0},{id:'offline',x:0,z:0,available:false}
+ ],{x:100,z:0});
+ assert.equal(result.ok,true);
+ assert.equal(result.taxi.id,'near');
+ assert.equal(result.pickupDistanceMeters,0);
+ assert.equal(result.pickupEtaMinutes,1);
+});
+
+test('taxi dispatch ignores disconnected cabs and reports unavailable fleets',()=>{
+ const network={nodes:[{id:'a',x:0,z:0,edges:[]},{id:'b',x:100,z:0,edges:[]}]};
+ assert.equal(dispatchNearestTaxi(network,[{id:'lost',x:0,z:0}],{x:100,z:0}).reason,'no-reachable-taxi');
+ assert.equal(dispatchNearestTaxi(network,[],{x:100,z:0}).reason,'no-taxis-available');
 });
