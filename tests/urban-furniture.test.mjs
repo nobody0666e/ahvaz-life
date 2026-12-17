@@ -95,3 +95,12 @@ test('nearest bench lookup is distance-limited and ignores non-benches', () => {
   assert.equal(findNearestAhvazBench({ x: 0, z: 0 }, records, 1), null);
   assert.equal(findNearestAhvazBench({ x: NaN, z: 0 }, records), null);
 });
+
+test('browser exposes mapped benches as a sit-and-rest interaction', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes("import { findNearestAhvazBench } from \"./src/world/urban-furniture.js\""));
+  assert.ok(html.includes('mappedFurnitureRecords=result.urbanFurnitureRecords||[]'));
+  assert.ok(html.includes("if(a==='sitBench')"));
+  assert.ok(html.includes('advanceCityMinutes(state,20)'));
+  assert.ok(html.includes('findNearestAhvazBench({x:state.x,z:state.z},mappedFurnitureRecords,2.2)'));
+});
