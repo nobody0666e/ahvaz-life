@@ -519,7 +519,10 @@ if(typeof a==='string'&&a.startsWith('orderRepair:')){const result=orderProperty
 if(typeof a==='string'&&a.startsWith('renewProperty:')){const result=renewPropertyLease(state,a.slice(14));say(result.message);update();return}
 if(typeof a==='string'&&a.startsWith('reletProperty:')){const result=reletProperty(state,a.slice(13));say(result.message);update();return}
 if(typeof a==='string'&&a.startsWith('listUnitSale:')){const result=listPropertyUnitForSale(state,a.slice(13));say(result.message);update();saveGame();return}
-if(typeof a==='string'&&a.startsWith('cancelUnitSale:')){const result=cancelPropertyUnitListing(state,a.slice(15));say(result.message);update();saveGame();return}\nif(typeof a==='string'&&a.startsWith('requestUnitOffer:')){const result=createPropertyUnitOffer(state,a.slice(17));say(result.message);update();saveGame();return}\nif(typeof a==='string'&&a.startsWith('acceptUnitOffer:')){const result=resolvePropertyUnitOffer(state,a.slice(16),'accept');say(result.message);update();saveGame();return}\nif(typeof a==='string'&&a.startsWith('rejectUnitOffer:')){const result=resolvePropertyUnitOffer(state,a.slice(16),'reject');say(result.message);update();saveGame();return}
+if(typeof a==='string'&&a.startsWith('cancelUnitSale:')){const result=cancelPropertyUnitListing(state,a.slice(15));say(result.message);update();saveGame();return}
+if(typeof a==='string'&&a.startsWith('requestUnitOffer:')){const result=createPropertyUnitOffer(state,a.slice(17));say(result.message);update();saveGame();return}
+if(typeof a==='string'&&a.startsWith('acceptUnitOffer:')){const result=resolvePropertyUnitOffer(state,a.slice(16),'accept');say(result.message);update();saveGame();return}
+if(typeof a==='string'&&a.startsWith('rejectUnitOffer:')){const result=resolvePropertyUnitOffer(state,a.slice(16),'reject');say(result.message);update();saveGame();return}
 if(typeof a==='string'&&a.startsWith('sellProperty:')){const result=sellProperty(state,a.slice(13));say(result.message);update();return}
 if(typeof a==='string'&&a.startsWith('investBusiness:')){const result=investInBusiness(state,a.slice(15));say(result.message);update();return}
 if(typeof a==='string'&&a.startsWith('meetNpc:')){openNpcChat(a.slice(8));return}
