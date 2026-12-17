@@ -166,7 +166,8 @@ test('browser entry point has valid module JavaScript and all core imports', () 
     assert.ok(moduleSource.includes(path), `missing module import: ${path}`);
   }
   const parseable = moduleSource.replace(/^import .*;\s*$/gm, '');
-  assert.doesNotThrow(() => new Function(parseable));
+  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
+  assert.doesNotThrow(() => new AsyncFunction(parseable));
 });
 
 test('community vehicle assets use verified CC0 GLB sources', () => {
