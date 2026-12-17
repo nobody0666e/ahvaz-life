@@ -128,6 +128,18 @@ export function createBuildingInteriorScene(THREE, layout, options = {}) {
   };
 
   addBox('INTERIOR_FLOOR', floorMaterial, centerX, 0, centerZ, width, layout.floor.thickness, depth);
+
+  // A warm, low-cost ceiling light makes the generated room readable on entry.
+  const lampMaterial = new THREE.MeshStandardMaterial({
+    color: 0xffdca8, emissive: 0xffb45c, emissiveIntensity: 0.65, roughness: 0.55
+  });
+  addBox('INTERIOR_CEILING_LAMP', lampMaterial, centerX, wallHeight - 0.12, centerZ, 0.42, 0.08, 0.42);
+  if (typeof THREE.PointLight === 'function') {
+    const ceilingLight = new THREE.PointLight(0xffd19a, 3.2, Math.max(width, depth) * 2.2, 2);
+    ceilingLight.name = 'INTERIOR_WARM_POINT_LIGHT';
+    ceilingLight.position.set(centerX, wallHeight - 0.28, centerZ);
+    group.add(ceilingLight);
+  }
   const midY = wallHeight / 2;
   // The north wall is split into two jambs and a lintel so the entrance is physically open.
   for (const segment of getInteriorEntranceWallSegments(layout)) {
