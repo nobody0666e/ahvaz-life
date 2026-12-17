@@ -796,3 +796,16 @@ test('active rental blocks a second home purchase and malformed zero-day leases 
   assert.equal(malformed.rentalHome.active, false);
   assert.equal(malformed.rentalHome.status, 'expired');
 });
+
+
+test('Ahvaz bus service follows the simulated city clock and charges a fixed game fare', async () => {
+  const { getAhvazBusServiceState, AHVAZ_BUS_FARE } = await import('../src/systems/bus-transit.js');
+  assert.equal(getAhvazBusServiceState(4).active, false);
+  assert.equal(getAhvazBusServiceState(5).active, true);
+  assert.equal(getAhvazBusServiceState(22).active, true);
+  assert.equal(getAhvazBusServiceState(23).active, false);
+  assert.equal(getAhvazBusServiceState(29).hour, 5);
+  assert.equal(getAhvazBusServiceState(-1).hour, 23);
+  assert.equal(getAhvazBusServiceState('invalid').active, true);
+  assert.equal(AHVAZ_BUS_FARE, 5000);
+});
