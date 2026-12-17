@@ -391,7 +391,7 @@ function updateTaxiRide(seconds){
 }
 function cancelActiveTaxiRide(){
  const ride=activeTaxiRide;if(!ride)return false;
- const result=cancelTaxiDispatch({stage:ride.stage,fare:ride.stage==='pickup'?(ride.destinationTrip?.fare||0):ride.trip?.fare||0});
+ const result=cancelTaxiDispatch(ride);
  if(!result.ok)return false;
  scene.remove(ride.vehicle);activeTaxiRide=null;state.money+=result.refund;
  const y=ahvazHeightGrid?sampleTerrainHeight(ahvazHeightGrid,state.x,state.z):0;
