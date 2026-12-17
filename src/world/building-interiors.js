@@ -58,7 +58,13 @@ export function buildBuildingInteriorLayout(building, options = {}) {
     bounds: { minX, maxX, minZ, maxZ, centerX, centerZ, width, depth },
     floor: { y: 0, thickness: 0.18 },
     walls: { height: wallHeight, thickness: wallThickness },
-    entrance: { x: centerX, z: minZ, width: 1.05 },
+    entrance: {
+      x: Number.isFinite(options.entrance?.x)
+        ? Math.max(minX + 0.525, Math.min(maxX - 0.525, options.entrance.x))
+        : centerX,
+      z: minZ,
+      width: 1.05
+    },
     rooms,
     furniture,
     estimated: true
