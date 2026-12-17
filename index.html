@@ -323,7 +323,10 @@ try {
     THREE = await import("https://unpkg.com/three@0.160.1/build/three.module.js");
   } catch (backupError) {
     const gameHost = document.getElementById("game");
-    if (gameHost) gameHost.innerHTML = '<div style="padding:25vh 24px;text-align:center;color:white;line-height:2">موتور گرافیکی سه‌بعدی از هیچ‌کدام از سرورها بارگذاری نشد.<br>اتصال اینترنت را بررسی کن و دوباره تلاش کن.</div>';
+    if (gameHost) {
+      gameHost.textContent = "موتور گرافیکی سه‌بعدی از هیچ‌کدام از سرورها بارگذاری نشد. اتصال اینترنت را بررسی کن و دوباره تلاش کن.";
+      gameHost.style.cssText = "padding:25vh 24px;text-align:center;color:white;line-height:2";
+    }
     console.error("AHVAZ: Three.js could not be loaded from either CDN.", backupError);
     throw backupError;
   }
