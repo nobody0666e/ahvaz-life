@@ -119,18 +119,22 @@ export function createProceduralCityBus(THREE, options = {}) {
   for (let index = 0; index < 30; index++) {
     const rider = new THREE.Group();
     rider.name = 'BUS_PASSENGER_VISUAL_' + index;
-    const column = index % 3;
-    const row = Math.floor(index / 3);
-    const x = [-0.66, 0, 0.66][column];
-    const z = -3.6 + row * 0.8;
+    const seated = index < 12;
+    // The first twelve proxies occupy the actual two seat banks. Remaining
+    // proxies stand in the aisle, with compact spacing along the cabin.
+    const x = seated ? (index % 2 === 0 ? -0.66 : 0.66) : 0;
+    const z = seated
+      ? -2.85 + Math.floor(index / 2) * 1.08
+      : -3.55 + (index - 12) * 0.41;
     rider.position.set(x, 0, z);
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.48, 0.26), passengerMaterial);
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.34, seated ? 0.42 : 0.52, 0.26), passengerMaterial);
     torso.name = 'BUS_PASSENGER_TORSO';
-    torso.position.set(0, 2.13, 0.02);
+    torso.position.set(0, seated ? 2.25 : 2.38, 0.02);
     const head = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.22), skinMaterial);
     head.name = 'BUS_PASSENGER_HEAD';
-    head.position.set(0, 2.49, 0.02);
+    head.position.set(0, seated ? 2.56 : 2.78, 0.02);
     rider.add(torso, head);
+    rider.userData = { slotIndex: index, pose: seated ? 'seated' : 'standing', citizen: null, citizenId: null };
     rider.visible = false;
     group.add(rider);
     passengerVisuals.push(rider);
