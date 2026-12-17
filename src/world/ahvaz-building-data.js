@@ -28,6 +28,38 @@ export function getAhvazBuildingHeight(tags={}){
   return {meters:3.4,estimated:true};
 }
 
+export function findNearestAhvazBuilding(chunks, point, options = {}) {
+  if (!chunks || !point || !Number.isFinite(point.x) || !Number.isFinite(point.z)) return null;
+  const maxDistance = Number.isFinite(options.maxDistance) ? Math.max(0, options.maxDistance) : 180;
+  const use = options.use || 'any';
+  let best = null, bestDistance = maxDistance;
+  for (const [chunkKey, chunk] of Object.entries(chunks)) {
+    for (const building of chunk?.buildings || []) {
+      const tags = building?.tags || {};
+      const kind = String(tags.building || tags['building:part'] || '').toLowerCase();
+      if (use === 'residential' && (tags.shop || tags.amenity || tags.office || ['retail','commercial','industrial'].includes(kind))) continue;
+      if (use === 'commercial' && !tags.shop && !tags.amenity && !['retail','commercial','supermarket','kiosk'].includes(kind)) continue;
+      if (use === 'office' && !tags.office && !['office','commercial'].includes(kind)) continue;
+      const points = building.points;
+      if (!Array.isArray(points) || points.length < 4) continue;
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      for (const pair of points) {
+        if (!Array.isArray(pair) || !Number.isFinite(pair[0]) || !Number.isFinite(pair[1])) continue;
+        minX = Math.min(minX, pair[0]); maxX = Math.max(maxX, pair[0]);
+        minZ = Math.min(minZ, pair[1]); maxZ = Math.max(maxZ, pair[1]);
+      }
+      if (!Number.isFinite(minX) || !Number.isFinite(minZ)) continue;
+      const x = (minX + maxX) / 2, z = (minZ + maxZ) / 2;
+      const distance = Math.hypot(x - point.x, z - point.z);
+      if (distance > bestDistance) continue;
+      bestDistance = distance;
+      best = { id: String(building.id), x, z, distance, chunk: chunkKey, tags: { ...tags },
+        label: String(tags.name || tags['addr:street'] || tags['addr:housenumber'] || 'ساختمان ثبت‌شده در نقشه') };
+    }
+  }
+  return best;
+}
+
 export function getAhvazBuildingChunk(x,z,options={}){
   const size=options.chunkSizeMeters??AHVAZ_BUILDING_CONFIG.chunkSizeMeters;
   const world=options.worldSizeMeters??AHVAZ_BUILDING_CONFIG.worldSizeMeters;
