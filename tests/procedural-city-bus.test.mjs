@@ -41,6 +41,9 @@ test('procedural city bus is created without external model assets', () => {
   assert.equal(bus.userData.vehicleType, 'city-bus');
   assert.equal(bus.userData.procedural, true);
   assert.equal(bus.userData.lengthMeters, 9.5);
+  assert.equal(bus.userData.passengerCapacity, 30);
+  assert.equal(bus.userData.passengerCount, 0);
+  assert.deepEqual(bus.userData.passengers, []);
   assert.ok(bus.children.length > 25);
 });
 
