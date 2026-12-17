@@ -12,7 +12,7 @@ import { ENVIRONMENT_SEARCHES, assetUrl, recordsFrom, unwrapAssetPayload } from 
 import { AHVAZ_OSM_CONFIG, buildOverpassQuery, buildRoadNetwork, isBlockedByFootprints, localizeOsmCoordinate, roadWidthForClass, roadWidthForWay, pointInOsmPolygon, polygonCentroid, classifyOsmBuilding } from '../src/world/ahvaz-osm-world.js';
 import { reportOffense, payFine, requestCourtReview, resolveCourtCase, getLawSummary } from '../src/systems/law-system.js';
 import { createNpcSocialSimulation, getNpcActivity } from '../src/systems/npc-social.js';
-import { findRoadRoute } from '../src/systems/citizen-ai.js';
+import { findRoadRoute, poiMatches } from '../src/systems/citizen-ai.js';
 import { GEMMA_NPC_MODEL, buildNpcMessages, buildNpcSystemPrompt } from '../src/systems/gemma-npc.js';
 import { AHVAZ_GENERATED_STREET_ASSET, normalizeGeneratedAsset } from '../src/world/generated-ahvaz-street.js';
 
@@ -795,4 +795,19 @@ test('active rental blocks a second home purchase and malformed zero-day leases 
   });
   assert.equal(malformed.rentalHome.active, false);
   assert.equal(malformed.rentalHome.status, 'expired');
+});
+
+
+test('landlord Mahmoud is a named walking citizen and seeks mapped real-estate offices', () => {
+  const landlord = CITY_NPCS.find(person => person.id === LANDLORD_NPC.id);
+  assert.ok(landlord);
+  assert.equal(landlord.name, 'محمود مرادی');
+  assert.match(landlord.role, /صاحب‌خانه/);
+  assert.equal(landlord.home, 'کیانپارس');
+  assert.equal(poiMatches({ tags: { shop: 'estate_agent' } }, 'work', landlord.role), true);
+  assert.equal(poiMatches({ tags: { office: 'estate_agent' } }, 'work', landlord.role), true);
+  assert.equal(poiMatches({ tags: { amenity: 'cafe' } }, 'work', landlord.role), false);
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('const profile=CITY_NPCS[i]||null'));
+  assert.ok(html.includes('if(citizen?.profileId)openNpcChat(citizen.profileId)'));
 });
