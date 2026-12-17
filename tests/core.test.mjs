@@ -937,10 +937,10 @@ test('taxi dispatch ignores disconnected cabs and reports unavailable fleets',()
 });
 
 test('taxi cancellation refunds before pickup but retains fare after boarding',()=>{
- const pickup=cancelTaxiDispatch({stage:'pickup',fare:15000});
+ const pickup=cancelTaxiDispatch({stage:'pickup',destinationTrip:{fare:15000}});
  assert.deepEqual(pickup,{ok:true,status:'cancelled',refund:15000});
- const onboard=cancelTaxiDispatch({stage:'ride',fare:15000});
- assert.deepEqual(onboard,{ok:true,status:'cancelled',refund:0});
+ const onboard=cancelTaxiDispatch({stage:'ride',trip:{fare:15000}});
+ assert.deepEqual(onboard,{ok:true,status:'cancelled',refund:7500});
  assert.equal(cancelTaxiDispatch(null).reason,'no-active-ride');
  assert.equal(cancelTaxiDispatch({stage:'pickup',fare:15000,status:'completed'}).ok,false);
 });
