@@ -138,6 +138,7 @@ export function createLifeState(input = {}, now = Date.now()) {
     if (!property.occupied) { property.tenantId = null; property.tenantName = 'واحد خالی'; }
     return property;
   });
+  state.repairHistory = Array.isArray(state.repairHistory) ? state.repairHistory.filter(entry => entry && typeof entry === 'object').slice(-30) : [];
   state.businesses = Array.isArray(state.businesses) ? state.businesses : [];
   state.economyIncome = Math.max(0, Number(state.economyIncome) || 0);
   state.cityFine = Math.max(0, Number(state.cityFine) || 0);
@@ -494,8 +495,15 @@ export function repairProperty(state, propertyId) {
   const repairCost = missing * 25000;
   if (state.money < repairCost) return { ok: false, message: 'برای تعمیر کامل ملک ' + repairCost.toLocaleString('fa-IR') + ' تومان لازم است.' };
   state.money -= repairCost;
+  const conditionBefore = condition;
   property.condition = 100;
   property.wearDays = 0;
+  state.repairHistory.push({
+    propertyId: property.id, propertyTitle: property.title, day: state.cityDay,
+    method: 'self', technicianId: null, technicianName: null,
+    conditionBefore, conditionAfter: 100, cost: repairCost
+  });
+  state.repairHistory = state.repairHistory.slice(-30);
   return { ok: true, repairCost, property, message: property.title + ' تعمیر شد؛ کیفیت ساختمان به ۱۰۰٪ برگشت و ' + repairCost.toLocaleString('fa-IR') + ' تومان هزینه شد.' };
 }
 
@@ -510,10 +518,18 @@ export function orderPropertyRepair(state, propertyId) {
   const repairCost = serviceFee + missing * 30000;
   if (state.money < repairCost) return { ok: false, repairCost, message: 'برای اعزام حمید رضایی و تعمیر کامل ملک ' + repairCost.toLocaleString('fa-IR') + ' تومان لازم است.' };
   state.money -= repairCost;
+  const conditionBefore = condition;
   property.condition = 100;
   property.wearDays = 0;
   property.tenantSatisfaction = Math.min(100, Math.max(0, Number(property.tenantSatisfaction ?? 100)) + 15);
-  return { ok: true, repairCost, serviceFee, property, technician: CITY_NPCS.find(person => person.id === 'building-repair-hamid'), message: 'حمید رضایی تعمیرات ' + property.title + ' را انجام داد؛ کیفیت به ۱۰۰٪ رسید و ' + repairCost.toLocaleString('fa-IR') + ' تومان پرداخت شد.' };
+  const technician = CITY_NPCS.find(person => person.id === 'building-repair-hamid');
+  state.repairHistory.push({
+    propertyId: property.id, propertyTitle: property.title, day: state.cityDay,
+    method: 'technician', technicianId: technician?.id || null, technicianName: technician?.name || 'تعمیرکار',
+    conditionBefore, conditionAfter: 100, cost: repairCost
+  });
+  state.repairHistory = state.repairHistory.slice(-30);
+  return { ok: true, repairCost, serviceFee, property, technician, message: 'حمید رضایی تعمیرات ' + property.title + ' را انجام داد؛ کیفیت به ۱۰۰٪ رسید و ' + repairCost.toLocaleString('fa-IR') + ' تومان پرداخت شد.' };
 }
 
 export function sellProperty(state, propertyId) {
