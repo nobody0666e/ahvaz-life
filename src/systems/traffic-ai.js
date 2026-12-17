@@ -14,10 +14,10 @@ function loadYuka() {
   return yukaPromise;
 }
 
-export function getBusStopRoadYaw(stop, roadNetwork) {
+export function getBusStopRoadYaw(stop, roadNetwork, nodeIndex = null) {
   if (!Number.isFinite(stop?.x) || !Number.isFinite(stop?.z)) return null;
   const nodes = Array.isArray(roadNetwork?.nodes) ? roadNetwork.nodes : [];
-  const byId = new Map(nodes.filter(node => node?.id != null).map(node => [String(node.id), node]));
+  const byId = nodeIndex || new Map(nodes.filter(node => node?.id != null).map(node => [String(node.id), node]));
   let best = null;
   for (const node of nodes) {
     if (!Number.isFinite(node?.x) || !Number.isFinite(node?.z)) continue;
@@ -38,6 +38,8 @@ export function getBusStopRoadYaw(stop, roadNetwork) {
 
 export function getAhvazBusRouteStops(pois, roadNetwork = null) {
   const seen = new Set();
+  const nodes = Array.isArray(roadNetwork?.nodes) ? roadNetwork.nodes : [];
+  const nodeIndex = new Map(nodes.filter(node => node?.id != null).map(node => [String(node.id), node]));
   return (Array.isArray(pois) ? pois : [])
     .filter(poi => Number.isFinite(poi?.x) && Number.isFinite(poi?.z) &&
       (poi.tags?.public_transport === 'platform' || poi.tags?.highway === 'bus_stop'))
@@ -54,7 +56,7 @@ export function getAhvazBusRouteStops(pois, roadNetwork = null) {
         z: poi.z,
         name: String(poi.tags?.name || 'ایستگاه اتوبوس')
       };
-      const yaw = getBusStopRoadYaw(stop, roadNetwork);
+      const yaw = getBusStopRoadYaw(stop, roadNetwork, nodeIndex);
       if (yaw !== null) stop.yaw = yaw;
       return stop;
     });
