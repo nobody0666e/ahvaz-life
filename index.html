@@ -665,11 +665,11 @@ const player=new T.Group();player.name='AHVAZ_PLAYER_AVATAR';player.add(playerRi
 let playerLocomotion=new Locomotion(playerRig);const playerVelocity=new T.Vector3();
 scene.add(player);player.position.set(state.x,0,state.z);
 busVisual=new T.Group();busVisual.name='AHVAZ_CITY_BUS';
-const busBody=new T.Mesh(new T.BoxGeometry(2.45,2.25,7.2),new T.MeshStandardMaterial({color:0xf0c94b,roughness:.72}));
+const busBody=new T.Mesh(new T.BoxGeometry(2.45,2.25,7.2),new T.MeshStandardMaterial({color:0xf0c94b,roughness:.72,transparent:true,opacity:.18,depthWrite:false}));
 busBody.position.y=1.65;busVisual.add(busBody);
 const busLower=new T.Mesh(new T.BoxGeometry(2.48,.55,7.22),new T.MeshStandardMaterial({color:0x263746,roughness:.8}));
 busLower.position.y=.48;busVisual.add(busLower);
-const busGlass=new T.Mesh(new T.BoxGeometry(2.47,.9,6.4),new T.MeshStandardMaterial({color:0x8db5c5,roughness:.24,metalness:.12}));
+const busGlass=new T.Mesh(new T.BoxGeometry(2.47,.9,6.4),new T.MeshStandardMaterial({color:0x8db5c5,roughness:.24,metalness:.12,transparent:true,opacity:.2,depthWrite:false}));
 busGlass.position.y=2.15;busVisual.add(busGlass);
 const busFront=new T.Mesh(new T.BoxGeometry(2.46,.92,.12),new T.MeshStandardMaterial({color:0x263746,roughness:.3}));
 busFront.position.set(0,2.12,3.62);busVisual.add(busFront);
