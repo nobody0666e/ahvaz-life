@@ -165,7 +165,7 @@ export function createAhvazBusTransit({ THREE, scene, stops = [], roadNetwork } 
     return result;
   }
 
-  function getBoardingInfo(x, z, maxDistance = 18) {
+  function getBoardingInfo(x, z, maxDistance = 22) {
     const nearest = nearestStop(x, z);
     if (!nearest || nearest.distance > maxDistance) {
       return { nearStop: false, canBoard: false, distance: nearest?.distance ?? Infinity };
