@@ -80,18 +80,35 @@ try {
     throw new Error('Building interior enter/exit round trip failed: ' + JSON.stringify(interiorResult));
   }
 
-  await page.waitForFunction(() => {
-    const buildings = window.__AHVAZ_BUILDING_NETWORK__;
-    return buildings?.status === 'ready'
-      && buildings.worldSizeMeters === 20000
-      && buildings.chunkSizeMeters === 1000
-      && buildings.footprints >= 1000
-      && buildings.chunks >= 1
-      && buildings.centerChunk === '-3:-3'
-      && buildings.facadeWindowInstances > 0
-      && buildings.facadeDoorInstances > 0
-      && buildings.buildingMeshes > 100;
-  }, null, { timeout: 90000 });
+  try {
+    await page.waitForFunction(() => {
+      const buildings = window.__AHVAZ_BUILDING_NETWORK__;
+      return buildings?.status === 'ready'
+        && buildings.worldSizeMeters === 20000
+        && buildings.chunkSizeMeters === 1000
+        && buildings.footprints >= 1000
+        && buildings.chunks >= 1
+        && buildings.centerChunk === '-3:-3'
+        && buildings.facadeWindowInstances > 0
+        && buildings.facadeDoorInstances > 0
+        && buildings.buildingMeshes > 100;
+    }, null, { timeout: 90000 });
+  } catch (error) {
+    const diagnostics = await page.evaluate(() => ({
+      player: window.__AHVAZ_PLAYER__?.position?.toArray?.() || null,
+      roads: window.__AHVAZ_ROAD_NETWORK__ || null,
+      buildings: window.__AHVAZ_BUILDING_NETWORK__ || null,
+      collision: window.__AHVAZ_COLLISION_WORLD__ || null,
+      renderer: window.renderer ? {
+        size: [window.renderer.domElement.width, window.renderer.domElement.height],
+        calls: window.renderer.info.render.calls,
+        triangles: window.renderer.info.render.triangles
+      } : null
+    }));
+    await mkdir('artifacts', { recursive: true });
+    await page.screenshot({ path: 'artifacts/ahvaz-life-building-failure.png', fullPage: true }).catch(() => {});
+    throw new Error('Mapped building stream did not meet visual readiness criteria: ' + JSON.stringify(diagnostics) + '\\n' + error.message + '\\n' + browserDiagnostics.join('\\n'));
+  }
 
   await mkdir('artifacts', { recursive: true });
   await page.screenshot({ path: 'artifacts/ahvaz-life-road-network.png' });
