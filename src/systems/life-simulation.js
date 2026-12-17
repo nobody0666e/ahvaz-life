@@ -133,6 +133,8 @@ export function createLifeState(input = {}, now = Date.now()) {
     }
     if (property.mapLocation && Number.isFinite(property.mapLocation.x) && Number.isFinite(property.mapLocation.z)) property.mapLocation = { ...property.mapLocation, x: Number(property.mapLocation.x), z: Number(property.mapLocation.z), osmId: String(property.mapLocation.osmId || '') };
     else property.mapLocation = null;
+    if (property.unitAssignment && typeof property.unitAssignment === 'object') property.unitAssignment = { ...property.unitAssignment, floor: Math.max(1, Math.floor(Number(property.unitAssignment.floor) || 1)), unitNumber: Math.max(1, Math.floor(Number(property.unitAssignment.unitNumber) || 1)), parking: ['assigned','not_listed','unknown'].includes(property.unitAssignment.parking) ? property.unitAssignment.parking : 'unknown' };
+    else property.unitAssignment = null;
     property.condition = Math.max(0, Math.min(100, Math.floor(Number(property.condition ?? 100) || 0)));
     property.tenantSatisfaction = Math.max(0, Math.min(100, Math.floor(Number(property.tenantSatisfaction ?? 100) || 0)));
     property.wearDays = Math.max(0, Math.floor(Number(property.wearDays) || 0));
@@ -474,6 +476,50 @@ export function purchaseProperty(state, propertyId) {
     message: property.title + ' در محلهٔ ' + property.district + ' خریداری شد. ' +
       (tenant ? 'مستأجر: ' + tenant.name + '؛' : 'ملک فعلاً خالی است؛') +
       ' درآمد اجارهٔ روزانه ' + property.dailyRent.toLocaleString('fa-IR') + ' تومان.'
+  };
+}
+
+export function assignPropertyUnit(state, propertyId, building = {}) {
+  Object.assign(state, createLifeState(state));
+  const property = state.properties.find(item => item.id === propertyId);
+  if (!property) return { ok: false, message: 'ملک در سبد دارایی‌ها پیدا نشد.' };
+  const mapLocation = property.mapLocation;
+  const osmId = String(building.id ?? mapLocation?.osmId ?? '');
+  if (!mapLocation || !osmId) return { ok: false, message: 'برای این ملک ساختمان نقشه‌ای ثبت نشده است.' };
+  const tags = building.tags && typeof building.tags === 'object' ? building.tags : mapLocation.tags || {};
+  const levelsValue = Number(tags['building:levels'] ?? tags.levels);
+  const levels = Number.isFinite(levelsValue) && levelsValue > 0 ? Math.min(100, Math.floor(levelsValue)) : 1;
+  const flatsValue = Number(tags['building:flats'] ?? tags['addr:flats'] ?? tags['building:units']);
+  const hasVerifiedUnitCount = Number.isFinite(flatsValue) && flatsValue > 0;
+  const totalUnits = hasVerifiedUnitCount ? Math.min(1000, Math.floor(flatsValue)) : levels;
+  const unitsPerFloor = Math.max(1, Math.ceil(totalUnits / levels));
+  const occupiedSlots = state.properties
+    .filter(item => item.id !== propertyId && String(item.mapLocation?.osmId || '') === osmId && item.unitAssignment)
+    .map(item => item.unitAssignment.unitNumber);
+  let unitNumber = 1;
+  while (occupiedSlots.includes(unitNumber) && unitNumber <= totalUnits) unitNumber += 1;
+  if (unitNumber > totalUnits) return { ok: false, message: 'برای این ساختمان واحد آزاد دیگری در داده‌های ثبت‌شده وجود ندارد.' };
+  const floor = Math.min(levels, Math.floor((unitNumber - 1) / unitsPerFloor) + 1);
+  const parkingValue = Number(tags['parking:spaces'] ?? tags['building:parking:spaces']);
+  const hasParkingData = Number.isFinite(parkingValue) && parkingValue >= 0;
+  const parkingSpaces = hasParkingData ? Math.floor(parkingValue) : null;
+  const usedParking = state.properties.filter(item => item.id !== propertyId && String(item.mapLocation?.osmId || '') === osmId && item.unitAssignment?.parking === 'assigned').length;
+  const parking = hasParkingData ? (usedParking < parkingSpaces ? 'assigned' : 'not_listed') : 'unknown';
+  property.unitAssignment = {
+    buildingId: osmId,
+    floor,
+    unitNumber,
+    totalUnits,
+    totalFloors: levels,
+    estimated: !hasVerifiedUnitCount || !Number.isFinite(levelsValue) || levelsValue <= 0,
+    parking,
+    parkingSpaces
+  };
+  return {
+    ok: true,
+    unit: property.unitAssignment,
+    message: 'واحد ' + unitNumber.toLocaleString('fa-IR') + '، طبقه ' + floor.toLocaleString('fa-IR') + ' برای این ملک ثبت شد.' +
+      (parking === 'assigned' ? ' ظرفیت پارکینگ در دادهٔ نقشه موجود بود و یک جایگاه تخصیص یافت.' : parking === 'not_listed' ? ' ظرفیت پارکینگ ثبت‌شدهٔ ساختمان تکمیل است.' : ' وضعیت پارکینگ در داده‌های نقشه مشخص نیست.')
   };
 }
 
