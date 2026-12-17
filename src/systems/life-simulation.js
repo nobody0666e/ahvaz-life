@@ -101,6 +101,11 @@ export function createLifeState(input = {}, now = Date.now()) {
     missedPayments: Math.max(0, Math.floor(Number(savedBankLoan.missedPayments) || 0)),
     lastPenaltyDueDay: Math.max(0, Math.floor(Number(savedBankLoan.lastPenaltyDueDay) || 0)),
     totalInterestPaid: Math.max(0, Math.floor(Number(savedBankLoan.totalInterestPaid) || 0)),
+    security: savedBankLoan.security?.kind === 'property'
+      ? { kind: 'property', propertyId: String(savedBankLoan.security.propertyId || ''), propertyTitle: String(savedBankLoan.security.propertyTitle || ''), collateralValue: Math.max(0, Math.floor(Number(savedBankLoan.security.collateralValue) || 0)) }
+      : savedBankLoan.security?.kind === 'guarantor'
+        ? { kind: 'guarantor', npcId: String(savedBankLoan.security.npcId || ''), npcName: String(savedBankLoan.security.npcName || ''), relationshipAtApproval: Math.max(0, Math.min(100, Math.floor(Number(savedBankLoan.security.relationshipAtApproval) || 0))) }
+        : null,
     status: savedBankLoan.status === 'overdue' ? 'overdue' : 'active'
   } : null;
   state.homeUtilityDebt = Math.max(0, Number(state.homeUtilityDebt) || 0);
@@ -581,6 +586,51 @@ export function applyBankLoan(state, type = 'personal') {
   return { ok: true, loan: state.bankLoan, message: (loanType === 'business' ? 'وام کسب‌وکار' : 'وام شخصی') + ' به مبلغ ' + principal.toLocaleString('fa-IR') + ' تومان به موجودی نقدی اضافه شد؛ قسط ماهانه ' + monthlyPayment.toLocaleString('fa-IR') + ' تومان است.' };
 }
 
+
+export function applySecuredBankLoan(state, security = {}) {
+  Object.assign(state, createLifeState(state));
+  if (state.bankLoan || state.mortgageLoan) return { ok: false, message: 'برای دریافت وام تضمین‌شده، ابتدا تمام وام‌های فعال را تسویه کن.' };
+  if (state.creditScore < 580) return { ok: false, message: 'امتیاز اعتباری برای وام تضمین‌شده باید حداقل ۵۸۰ باشد.' };
+  let collateral = null;
+  let guarantor = null;
+  let principal = 0;
+  let securityRecord = null;
+  if (security.kind === 'property') {
+    collateral = state.properties.find(item => item.id === security.propertyId);
+    if (!collateral) return { ok: false, message: 'ملک وثیقه در دارایی‌هایت پیدا نشد.' };
+    if (state.mortgageLoan?.propertyId === collateral.id) return { ok: false, message: 'ملکی که هنوز در رهن وام مسکن است، وثیقهٔ دوم نمی‌شود.' };
+    if (collateral.unitAssignment?.listing?.active) return { ok: false, message: 'ابتدا آگهی فروش این ملک را لغو کن؛ ملک آگهی‌شده وثیقه پذیرفته نمی‌شود.' };
+    const collateralValue = Math.floor((Number(collateral.price) || 0) * Math.max(0, Math.min(100, Number(collateral.condition ?? 100))) / 100);
+    principal = Math.min(25000000, Math.floor(collateralValue * 0.35));
+    if (principal < 10000000) return { ok: false, message: 'ارزش وثیقه برای دریافت حداقل وام ۱۰ میلیون تومانی کافی نیست.' };
+    securityRecord = { kind: 'property', propertyId: collateral.id, propertyTitle: collateral.title, collateralValue };
+  } else if (security.kind === 'guarantor') {
+    guarantor = CITY_NPCS.find(person => person.id === security.npcId);
+    if (!guarantor || guarantor.id === LANDLORD_NPC.id || guarantor.role === 'تعمیرکار ساختمان') return { ok: false, message: 'این شهروند نمی‌تواند ضامن این وام باشد.' };
+    const relationship = Math.max(0, Math.min(100, Number(state.relationships[guarantor.id]) || 0));
+    if (relationship < 70) return { ok: false, message: 'برای ضمانت، رابطهٔ شهروند با تو باید حداقل ۷۰ از ۱۰۰ باشد.' };
+    principal = 8000000;
+    securityRecord = { kind: 'guarantor', npcId: guarantor.id, npcName: guarantor.name, relationshipAtApproval: relationship };
+  } else {
+    return { ok: false, message: 'نوع تضمین معتبر نیست؛ وثیقهٔ ملکی یا ضامن معتبر انتخاب کن.' };
+  }
+  const monthlyInterestRate = 0.018;
+  const termMonths = security.kind === 'property' ? 12 : 10;
+  const monthlyPayment = mortgagePaymentFor(principal, monthlyInterestRate, termMonths);
+  state.money += principal;
+  state.bankLoan = {
+    type: 'personal', principal, remainingPrincipal: principal, monthlyPayment,
+    monthlyInterestRate, remainingPayments: termMonths, nextDueDay: state.cityDay + 30,
+    lateFee: 0, missedPayments: 0, lastPenaltyDueDay: 0, totalInterestPaid: 0,
+    security: securityRecord, status: 'active'
+  };
+  return {
+    ok: true, loan: state.bankLoan,
+    message: (collateral ? 'وام با وثیقهٔ '+collateral.title : 'وام با ضمانت '+guarantor.name)
+      +' به مبلغ '+principal.toLocaleString('fa-IR')+' تومان تصویب شد؛ قسط ماهانه '+monthlyPayment.toLocaleString('fa-IR')+' تومان است.'
+  };
+}
+
 export function payBankLoanInstallment(state) {
   Object.assign(state, createLifeState(state));
   const loan = state.bankLoan;
@@ -716,6 +766,7 @@ export function listPropertyUnitForSale(state, propertyId, askingPrice = null) {
   Object.assign(state, createLifeState(state));
   const property = state.properties.find(item => item.id === propertyId);
   if (!property) return { ok: false, message: 'این واحد در سبد دارایی‌ها پیدا نشد.' };
+  if (state.bankLoan?.security?.kind === 'property' && state.bankLoan.security.propertyId === propertyId) return { ok: false, message: 'این ملک تا تسویهٔ وام بانکی در وثیقه است و آگهی فروش نمی‌شود.' };
   if (!property.unitAssignment) return { ok: false, message: 'برای ثبت آگهی، ابتدا باید واحد این ملک به یک ساختمان نقشه‌ای متصل شود.' };
   if (property.unitAssignment.listing?.active) return { ok: false, message: 'این واحد هم‌اکنون آگهی فعال دارد.' };
   const price = askingPrice == null ? Math.max(1, Math.floor(Number(property.price) || 0)) : Math.floor(Number(askingPrice));
@@ -870,6 +921,7 @@ export function sellProperty(state, propertyId) {
   const index = state.properties.findIndex(item => item.id === propertyId);
   if (index < 0) return { ok: false, message: 'این ملک در سبد دارایی‌هایت نیست.' };
   const property = state.properties[index];
+  if (state.bankLoan?.security?.kind === 'property' && state.bankLoan.security.propertyId === propertyId) return { ok: false, message: 'این ملک تا تسویهٔ وام بانکی در وثیقه است و قابل فروش نیست.' };
   const catalog = PROPERTY_CATALOG[property.id];
   const originalPrice = Math.max(0, Number(property.price) || Number(catalog?.price) || 0);
   if (!originalPrice) return { ok: false, message: 'ارزش فروش این ملک قابل محاسبه نیست.' };
