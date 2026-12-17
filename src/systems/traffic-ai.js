@@ -23,7 +23,7 @@ export function getAhvazTrafficSignalPhase(signal, elapsedSeconds, direction = n
  const shifted=(cycle+18)%36;
  return shifted<15?'green':shifted<18?'amber':'red';
 }
-export function synchronizeTrafficSignalControllers(signals, radius = 24) {
+export function synchronizeTrafficSignalControllers(signals, radius = 12) {
  const source=(signals||[]).filter(s=>Number.isFinite(s.x)&&Number.isFinite(s.z));
  const visited=new Set(),result=[];
  for(let i=0;i<source.length;i++){
