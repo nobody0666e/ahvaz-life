@@ -64,6 +64,7 @@ export function createLifeState(input = {}, now = Date.now()) {
   state.energy = Number.isFinite(energy) ? Math.max(0, Math.min(100, energy)) : 100;
   state.food = Number.isFinite(food) ? Math.max(0, food) : 0;
   state.bankBalance = Math.max(0, Number(state.bankBalance) || 0);
+  state.homeUtilityDebt = Math.max(0, Number(state.homeUtilityDebt) || 0);
   state.inventory = { food: 2, water: 2, console: false, laptop: false, pc: false, ...(state.inventory || {}) };
   state.phone = { ...DEFAULT_PHONE, ...(state.phone || {}) };
   state.phone.credit = Math.max(0, Number(state.phone.credit) || 0);
@@ -119,6 +120,7 @@ export function advanceCityMinutes(state, minutes, random = Math.random) {
     state.bankBalance = Math.round(state.bankBalance * Math.pow(1.002, daysPassed));
   }
   if (daysPassed > 0) {
+    if (state.home) state.homeUtilityDebt += 35000 * daysPassed;
     const propertyIncome = state.properties.reduce((sum, item) => sum + Math.max(0, Number(item.dailyRent) || 0), 0);
     const businessIncome = state.businesses.reduce((sum, item) => sum + Math.max(0, Number(item.dailyProfit) || 0), 0);
     const income = (propertyIncome + businessIncome) * daysPassed;
@@ -183,6 +185,18 @@ export function purchaseItem(state, itemId) {
   if (itemId === 'laptop') state.inventory.laptop = true;
   if (itemId === 'pc') state.inventory.pc = true;
   return { ok: true, price, message: item.title + ' خریداری شد.' };
+}
+
+
+export function payHomeUtilities(state, amount = state.homeUtilityDebt) {
+  Object.assign(state, createLifeState(state));
+  if (!state.home) return { ok: false, message: 'برای پرداخت قبض، ابتدا باید خانه داشته باشی.' };
+  const value = Math.floor(Number(amount) || 0);
+  if (value <= 0 || value > state.homeUtilityDebt) return { ok: false, message: 'مبلغ قبض معتبر نیست.' };
+  if (state.money < value) return { ok: false, message: 'موجودی نقدی برای پرداخت قبض کافی نیست.' };
+  state.money -= value;
+  state.homeUtilityDebt -= value;
+  return { ok: true, paid: value, remaining: state.homeUtilityDebt, message: value.toLocaleString('fa-IR') + ' تومان قبض خدمات خانه پرداخت شد.' };
 }
 
 export function restAtHome(state) {
