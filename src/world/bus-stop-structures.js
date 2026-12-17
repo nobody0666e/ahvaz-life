@@ -23,3 +23,17 @@ export function buildAhvazBusStopTransforms(stops,roadSegments=[],options={}) {
   }
   return result;
 }
+
+
+// Find the closest mapped public-transport stop for an on-foot interaction.
+export function findNearestAhvazBusStop(point, stopRecords, maxDistance = 8) {
+  if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.z)) return null;
+  const limit = Number.isFinite(maxDistance) ? Math.max(0, maxDistance) : 8;
+  let nearest = null;
+  for (const stop of Array.isArray(stopRecords) ? stopRecords : []) {
+    if (!Number.isFinite(stop?.x) || !Number.isFinite(stop?.z)) continue;
+    const distance = Math.hypot(point.x - stop.x, point.z - stop.z);
+    if (distance <= limit && (!nearest || distance < nearest.distance)) nearest = { ...stop, distance };
+  }
+  return nearest;
+}
