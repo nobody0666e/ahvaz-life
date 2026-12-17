@@ -268,7 +268,8 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     const separation = new YUKA.SeparationBehavior();
     separation.weight = 0.8;
     vehicle.steering.add(separation);
-    agent.destination = {x:destination.x,z:destination.z};
+    const reachedPoint = destination.snapToRoad && route.length ? route[route.length - 1] : destination;
+    agent.destination = {x:reachedPoint.x,z:reachedPoint.z};
     agent.crossingRoute = crossingRoute;
     agent.reached = false;
     agent.behavior = follow;
@@ -316,6 +317,17 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     if (!routed) return { ok: false, message: 'برای مقصدهای تعمیرگاهی مسیر پیاده‌روی پیوسته پیدا نشد.' };
     agent.dispatched = true;
     return { ok: true, destination: agent.destination, message: 'مسیر مستقیم به نزدیک‌ترین مقصد تعمیرگاهی نقشه تنظیم شد.' };
+  }
+
+  function dispatchToPosition(citizenId, point, label = 'محل مأموریت') {
+    const agent = agents.find(item => item.citizen.id === citizenId);
+    if (!agent) return { ok: false, message: 'شهروند موردنظر در شهر فعال نیست.' };
+    if (!activeNetwork?.nodes?.length) return { ok: false, message: 'شبکه مسیرهای شهر هنوز آماده نیست.' };
+    if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.z)) return { ok: false, message: 'مختصات مقصد معتبر نیست.' };
+    const destination = { x: point.x, z: point.z, name: label, tags: { name: label }, snapToRoad: true };
+    if (!routeAgent(agent, 'work', destination)) return { ok: false, message: 'مسیر پیاده‌روی پیوسته تا ساختمان هدف پیدا نشد.' };
+    agent.dispatched = true;
+    return { ok: true, destination: agent.destination, message: 'مسیر پیاده‌روی تا نزدیک‌ترین نقطهٔ دسترسی خیابانی ساختمان تنظیم شد.' };
   }
 
   function releaseWorkDispatch(citizenId) {
@@ -401,6 +413,7 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     snapshot() { return social.snapshot(); },
     setRoadNetwork,
     dispatchToWork,
+    dispatchToPosition,
     releaseWorkDispatch,
     setPedestrianCrossings,
     setClock,
