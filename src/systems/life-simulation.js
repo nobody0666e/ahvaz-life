@@ -157,7 +157,7 @@ export function advanceCityMinutes(state, minutes, random = Math.random) {
         lease.status = 'expired';
       }
     }
-    const propertyIncome = state.properties.reduce((sum, item) => sum + Math.max(0, Number(item.dailyRent) || 0), 0);
+    const propertyIncome = state.properties.reduce((sum, item) => sum + (item.occupied === false ? 0 : Math.max(0, Number(item.dailyRent) || 0)), 0);
     const businessIncome = state.businesses.reduce((sum, item) => sum + Math.max(0, Number(item.dailyProfit) || 0), 0);
     const income = (propertyIncome + businessIncome) * daysPassed;
     state.money += income;
@@ -434,7 +434,7 @@ export function investInBusiness(state, businessId) {
 
 export function getInvestmentSummary(state) {
   Object.assign(state, createLifeState(state));
-  const propertyIncome = state.properties.reduce((sum, item) => sum + (Number(item.dailyRent) || 0), 0);
+  const propertyIncome = state.properties.reduce((sum, item) => sum + (item.occupied === false ? 0 : (Number(item.dailyRent) || 0)), 0);
   const businessIncome = state.businesses.reduce((sum, item) => sum + (Number(item.dailyProfit) || 0), 0);
   return {
     properties: state.properties.slice(),
