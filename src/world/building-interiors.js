@@ -203,7 +203,7 @@ export function createBuildingInteriorScene(THREE, layout, options = {}) {
       addBox('INTERIOR_WAITING_SEAT', furnitureMaterial, item.x, 0.34, item.z, 0.82, 0.62, 0.72);
     }
   }
-  group.userData = { buildingId: layout.buildingId, estimated: true, roomCount: layout.rooms.length };
+  group.userData = { buildingId: layout.buildingId, estimated: true, usage: layout.usage || 'residential', commercialCategory: layout.commercialCategory || null, roomCount: layout.rooms.length, interactables: layout.furniture.map((item, index) => ({ id: item.type + '-' + index, type: item.type, x: item.x, z: item.z })) };
   group.visible = false;
   return group;
 }
