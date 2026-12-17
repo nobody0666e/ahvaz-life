@@ -119,10 +119,11 @@ export function createProceduralCityBus(THREE, options = {}) {
   for (let index = 0; index < 30; index++) {
     const rider = new THREE.Group();
     rider.name = 'BUS_PASSENGER_VISUAL_' + index;
-    const side = index % 2 === 0 ? -1 : 1;
-    const row = Math.floor(index / 2);
-    const z = -2.85 + (row % 6) * 1.08;
-    rider.position.set(side * 0.66, 0, z);
+    const column = index % 3;
+    const row = Math.floor(index / 3);
+    const x = [-0.66, 0, 0.66][column];
+    const z = -3.6 + row * 0.8;
+    rider.position.set(x, 0, z);
     const torso = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.48, 0.26), passengerMaterial);
     torso.name = 'BUS_PASSENGER_TORSO';
     torso.position.set(0, 2.13, 0.02);
