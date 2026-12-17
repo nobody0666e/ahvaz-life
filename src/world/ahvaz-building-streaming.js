@@ -1,5 +1,5 @@
 import {AHVAZ_BUILDING_CONFIG,getAhvazBuildingChunkKey} from './ahvaz-building-data.js';
-import { buildFacadeWindowTransforms, buildFacadeDoorTransforms, buildRoofParapetTransforms, buildFacadeBalconyTransforms, buildFacadeACTransforms } from './building-facades.js';
+import { buildFacadeWindowTransforms, buildFacadeDoorTransforms, buildRoofParapetTransforms, buildFacadeBalconyTransforms, buildFacadeACTransforms, buildCommercialFrontTransforms } from './building-facades.js';
 import { sampleTerrainHeight } from './terrain-heightfield.js';
 
 function makeBuildingMesh(THREE,building,material,heightGrid){
@@ -140,6 +140,8 @@ export async function createAhvazBuildingStreaming({THREE,scene,heightGrid=null,
   const balconyMaterial=new THREE.MeshStandardMaterial({color:0x9a8b78,roughness:.9,metalness:0});
   const balconyRailMaterial=new THREE.MeshStandardMaterial({color:0x655f57,roughness:.72,metalness:.18});
   const acMaterial=new THREE.MeshStandardMaterial({color:0xd9d5ca,roughness:.78,metalness:.04});
+  const storefrontMaterial=new THREE.MeshStandardMaterial({color:0x426b78,roughness:.24,metalness:.16,emissive:0x10232a,emissiveIntensity:.08});
+  const awningMaterial=new THREE.MeshStandardMaterial({color:0xb76f45,roughness:.82,metalness:0});
   const cache=new Map();let centerKey=null;
   const stats=Object.freeze({...data.stats,worldSizeMeters:half*2,chunkSizeMeters:size});
   let activeFootprints=[];
@@ -166,11 +168,17 @@ export async function createAhvazBuildingStreaming({THREE,scene,heightGrid=null,
         const balconies=makeFacadeBalconies(THREE,chunk.buildings||[],balconyMaterial,balconyRailMaterial,heightGrid);if(balconies)group.add(balconies);
         const acTransforms=buildFacadeACTransforms(chunk.buildings||[],{maxTotal:1400});
         const acUnits=makeFacadeDetails(THREE,acTransforms,acMaterial,'AHVAZ_OSM_FACADE_AC_UNITS',heightGrid);if(acUnits)group.add(acUnits);
+        const commercialFronts=buildCommercialFrontTransforms(chunk.buildings||[],{maxTotal:500});
+        const shopWindows=makeFacadeDetails(THREE,commercialFronts,storefrontMaterial,'AHVAZ_OSM_COMMERCIAL_FRONT_WINDOWS',heightGrid);if(shopWindows)group.add(shopWindows);
+        const awningTransforms=commercialFronts.map(item=>({x:item.awningX,y:item.awningY,z:item.awningZ,yaw:item.awningYaw,width:item.awningWidth,height:item.awningHeight,depth:item.awningDepth}));
+        const awnings=makeFacadeDetails(THREE,awningTransforms,awningMaterial,'AHVAZ_OSM_COMMERCIAL_AWNINGS',heightGrid);if(awnings)group.add(awnings);
         group.userData.facadeWindowInstances=windows?.count||windows?.userData?.instanceCount||0;
         group.userData.facadeDoorInstances=doors?.count||doors?.userData?.instanceCount||0;
         group.userData.roofParapetInstances=parapets?.count||parapets?.userData?.instanceCount||0;
         group.userData.balconyInstances=balconies?.children?.[0]?.count||balconies?.children?.[0]?.userData?.instanceCount||0;
         group.userData.acUnitInstances=acUnits?.count||acUnits?.userData?.instanceCount||0;
+        group.userData.commercialFrontInstances=shopWindows?.count||shopWindows?.userData?.instanceCount||0;
+        group.userData.awningInstances=awnings?.count||awnings?.userData?.instanceCount||0;
         group.userData.buildingMeshes=group.children.filter(child=>child.name.startsWith('AHVAZ_OSM_BUILDING_')).length;
         scene.add(group);cache.set(key,group);
       }
@@ -182,11 +190,11 @@ export async function createAhvazBuildingStreaming({THREE,scene,heightGrid=null,
       if(Math.abs(x0-cx)>cacheRadiusChunks||Math.abs(z0-cz)>cacheRadiusChunks){group.traverse(o=>{if(o.geometry)o.geometry.dispose();});group.parent?.remove(group);cache.delete(key);}
     }
     activeFootprints=nextFootprints;
-    onProgress({status:'ready',centerChunk:next,visibleChunks:wanted.size,cachedChunks:cache.size,collisionFootprints:activeFootprints.length,facadeWindowInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.facadeWindowInstances||0),0),facadeDoorInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.facadeDoorInstances||0),0),roofParapetInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.roofParapetInstances||0),0),balconyInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.balconyInstances||0),0),acUnitInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.acUnitInstances||0),0),buildingMeshes:[...cache.values()].reduce((sum,group)=>sum+(group.userData.buildingMeshes||0),0)});
+    onProgress({status:'ready',centerChunk:next,visibleChunks:wanted.size,cachedChunks:cache.size,collisionFootprints:activeFootprints.length,facadeWindowInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.facadeWindowInstances||0),0),facadeDoorInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.facadeDoorInstances||0),0),roofParapetInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.roofParapetInstances||0),0),balconyInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.balconyInstances||0),0),acUnitInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.acUnitInstances||0),0),commercialFrontInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.commercialFrontInstances||0),0),awningInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.awningInstances||0),0),buildingMeshes:[...cache.values()].reduce((sum,group)=>sum+(group.userData.buildingMeshes||0),0)});
     return true;
   }
   function setExteriorVisible(visible){for(const group of cache.values())group.visible=Boolean(visible);}
-  function destroy(){for(const group of cache.values()){group.traverse(o=>{if(o.geometry)o.geometry.dispose();});group.parent?.remove(group);}cache.clear();material.dispose();windowMaterial.dispose();doorMaterial.dispose();roofMaterial.dispose();balconyMaterial.dispose();balconyRailMaterial.dispose();acMaterial.dispose();}
+  function destroy(){for(const group of cache.values()){group.traverse(o=>{if(o.geometry)o.geometry.dispose();});group.parent?.remove(group);}cache.clear();material.dispose();windowMaterial.dispose();doorMaterial.dispose();roofMaterial.dispose();balconyMaterial.dispose();balconyRailMaterial.dispose();acMaterial.dispose();storefrontMaterial.dispose();awningMaterial.dispose();}
   onProgress({status:'loaded',...stats});
   return {stats,update,destroy,setExteriorVisible,get centerChunk(){return centerKey;},get cachedChunkCount(){return cache.size;},get footprints(){return activeFootprints;}};
 }
