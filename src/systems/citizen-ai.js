@@ -296,6 +296,49 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
   }
 
 
+  let transitBusPosition = null;
+  function boardAtBusStop(stop, { capacity = 8, radius = 18 } = {}) {
+    if (!Number.isFinite(stop?.x) || !Number.isFinite(stop?.z)) return 0;
+    const available = agents.filter(agent => !agent.onBus)
+      .map(agent => ({ agent, distance: Math.hypot(agent.vehicle.position.x - stop.x, agent.vehicle.position.z - stop.z) }))
+      .filter(item => item.distance <= Math.max(1, radius))
+      .sort((a, b) => a.distance - b.distance);
+    const seats = Math.max(0, Math.floor(capacity) - agents.filter(agent => agent.onBus).length);
+    const boarded = available.slice(0, seats);
+    for (const { agent } of boarded) {
+      agent.onBus = true;
+      agent.vehicle.steering.clear();
+      agent.vehicle.velocity.set(0, 0, 0);
+      agent.citizen.p.visible = false;
+    }
+    return boarded.length;
+  }
+
+  function setTransitBusPosition(position) {
+    transitBusPosition = position && Number.isFinite(position.x) && Number.isFinite(position.z)
+      ? { x: position.x, z: position.z } : null;
+    return agents.filter(agent => agent.onBus).length;
+  }
+
+  function disembarkAtBusStop(stop) {
+    if (!Number.isFinite(stop?.x) || !Number.isFinite(stop?.z)) return 0;
+    const passengers = agents.filter(agent => agent.onBus);
+    passengers.forEach((agent, index) => {
+      const angle = index * 2.399963229728653;
+      const radius = 2.2 + Math.floor(index / 8) * 1.1;
+      const x = stop.x + Math.cos(angle) * radius, z = stop.z + Math.sin(angle) * radius;
+      agent.onBus = false;
+      agent.vehicle.position.set(x, 0, z);
+      agent.vehicle.velocity.set(0, 0, 0);
+      agent.citizen.p.position.set(x, 0, z);
+      agent.citizen.p.visible = true;
+      agent.slot = -1;
+    });
+    transitBusPosition = null;
+    if (passengers.length) applySchedule();
+    return passengers.length;
+  }
+
   function setClock(nextClock = {}) {
     clock = { ...clock, ...nextClock };
     applySchedule();
@@ -312,12 +355,23 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     setRoadNetwork,
     setPedestrianCrossings,
     setClock,
+    boardAtBusStop,
+    setTransitBusPosition,
+    disembarkAtBusStop,
+    get onboardPassengers() { return agents.filter(agent => agent.onBus).length; },
     update(delta, nextClock) {
       if (nextClock) setClock(nextClock);
       manager.update(Math.min(delta, 0.05));
       social.update(clock);
       for (const agent of agents) {
         const { citizen, vehicle } = agent;
+        if (agent.onBus) {
+          if (transitBusPosition) vehicle.position.set(transitBusPosition.x, 0, transitBusPosition.z);
+          vehicle.velocity.set(0, 0, 0);
+          citizen.p.visible = false;
+          citizen.p.position.set(vehicle.position.x, 0, vehicle.position.z);
+          continue;
+        }
         const distance = agent.destination
           ? Math.hypot(vehicle.position.x-agent.destination.x, vehicle.position.z-agent.destination.z)
           : Infinity;

@@ -46,3 +46,16 @@ test('invalid routes and distant stops are ignored safely', () => {
   assert.equal(trip.stops.length, 0);
   assert.equal(trip.durationSeconds, 30);
 });
+
+
+test('citizen bus boarding and disembarking are connected to the active bus trip', () => {
+  const ai = readFileSync(new URL('../src/systems/citizen-ai.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(ai.includes('function boardAtBusStop'));
+  assert.ok(ai.includes('function setTransitBusPosition'));
+  assert.ok(ai.includes('function disembarkAtBusStop'));
+  assert.ok(ai.includes('get onboardPassengers()'));
+  assert.ok(html.includes('citizenAI?.boardAtBusStop(origin)'));
+  assert.ok(html.includes('citizenAI?.boardAtBusStop(sample.stop)'));
+  assert.ok(html.includes('citizenAI?.disembarkAtBusStop(completed.to)'));
+});
