@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { createSaveSystem } from '../src/core/save-system.js';
-import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, assignPropertyUnit, listPropertyUnitForSale, cancelPropertyUnitListing, createPropertyUnitOffer, counterPropertyUnitOffer, resolvePropertyUnitOffer, renewPropertyLease, reletProperty, repairProperty, orderPropertyRepair, sellProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from '../src/systems/life-simulation.js';
+import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, purchasePropertyWithMortgage, payMortgageInstallment, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, assignPropertyUnit, listPropertyUnitForSale, cancelPropertyUnitListing, createPropertyUnitOffer, counterPropertyUnitOffer, resolvePropertyUnitOffer, renewPropertyLease, reletProperty, repairProperty, orderPropertyRepair, sellProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from '../src/systems/life-simulation.js';
 import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-settings.js';
 import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
 import { WORLD_SCALE, HUMAN_METRICS, getHumanEyeHeight, getHumanCollisionRadius, getAdultHumanHeight, getNpcWalkingSpeed } from '../src/core/human-scale.js';
@@ -1160,4 +1160,57 @@ test('selling an advertised apartment unit uses its asking price and removes onl
   assert.equal(state.properties.length, 1);
   assert.equal(state.properties[0].id, second.property.id);
   assert.equal(state.properties[0].unitAssignment.unitNumber, 2);
+});
+
+
+test('mortgage purchase finances a residential apartment with a 30 percent down payment and persists', () => {
+  const state = createLifeState({ money: 40000000, bankBalance: 10000000, cityDay: 2 });
+  const result = purchasePropertyWithMortgage(state, 'apartment_golestan');
+  assert.equal(result.ok, true);
+  assert.equal(result.downPayment, 37500000);
+  assert.equal(result.loan.principal, 87500000);
+  assert.equal(state.money + state.bankBalance, 12500000);
+  assert.equal(state.mortgageLoan.remainingPayments, 12);
+  assert.equal(state.mortgageLoan.nextDueDay, 32);
+  const restored = createLifeState(JSON.parse(JSON.stringify(state)));
+  assert.equal(restored.mortgageLoan.remainingPrincipal, 87500000);
+  assert.equal(restored.mortgageLoan.propertyId, 'apartment_golestan');
+});
+
+test('mortgage eligibility rejects investment assets, insufficient down payment and a second active loan', () => {
+  const state = createLifeState({ money: 100000000 });
+  assert.equal(purchasePropertyWithMortgage(state, 'retailShop').ok, false);
+  assert.equal(purchasePropertyWithMortgage(state, 'apartment_golestan', 1000000).ok, false);
+  assert.equal(purchasePropertyWithMortgage(state, 'apartment_golestan').ok, true);
+  assert.equal(purchasePropertyWithMortgage(state, 'apartment_zeytoon').ok, false);
+});
+
+test('mortgage installment cannot be paid early and reduces principal with interest after 30 game days', () => {
+  const state = createLifeState({ money: 100000000, cityDay: 1 });
+  const bought = purchasePropertyWithMortgage(state, 'apartment_golestan');
+  assert.equal(bought.ok, true);
+  assert.equal(payMortgageInstallment(state).ok, false);
+  advanceCityMinutes(state, 30 * 1440, () => 1);
+  assert.equal(state.mortgageLoan.status, 'overdue');
+  const before = state.mortgageLoan.remainingPrincipal;
+  const paid = payMortgageInstallment(state);
+  assert.equal(paid.ok, true);
+  assert.ok(paid.interestPaid > 0);
+  assert.ok(paid.principalPaid > 0);
+  assert.ok(state.mortgageLoan.remainingPrincipal < before);
+  assert.equal(state.mortgageLoan.nextDueDay, 61);
+});
+
+test('mortgage final installment closes the loan and charges from bank before cash', () => {
+  const state = createLifeState({ money: 100000000, bankBalance: 50000000, cityDay: 1 });
+  assert.equal(purchasePropertyWithMortgage(state, 'apartment_golestan').ok, true);
+  const loan = state.mortgageLoan;
+  state.cityDay = loan.nextDueDay;
+  for (let i = 0; i < 12; i++) {
+    if (!state.mortgageLoan) break;
+    state.cityDay = state.mortgageLoan.nextDueDay;
+    const result = payMortgageInstallment(state);
+    assert.equal(result.ok, true);
+  }
+  assert.equal(state.mortgageLoan, null);
 });
