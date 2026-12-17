@@ -22,6 +22,36 @@ export function createAhvazTrafficRandom(seed = 1400) {
   };
 }
 
+export function getAhvazRouteTurnIntent(route, minimumAngle = 28) {
+  if (!Array.isArray(route) || route.length < 3) return null;
+  const threshold = Number.isFinite(minimumAngle)
+    ? Math.max(0, Math.min(150, minimumAngle))
+    : 28;
+  for (let index = 1; index < route.length - 1; index++) {
+    const previous = route[index - 1];
+    const current = route[index];
+    const next = route[index + 1];
+    const ax = current.x - previous.x;
+    const az = current.z - previous.z;
+    const bx = next.x - current.x;
+    const bz = next.z - current.z;
+    const aLength = Math.hypot(ax, az);
+    const bLength = Math.hypot(bx, bz);
+    if (aLength < 0.01 || bLength < 0.01) continue;
+    const cross = (ax * bz) - (az * bx);
+    const dot = (ax * bx) + (az * bz);
+    const angle = Math.atan2(cross, dot) * 180 / Math.PI;
+    if (Math.abs(angle) < threshold) continue;
+    return {
+      direction: angle < 0 ? 'right' : 'left',
+      angle,
+      waypointIndex: index,
+      waypoint: { x: current.x, z: current.z }
+    };
+  }
+  return null;
+}
+
 export function shouldAhvazBusWaitAtSignal(directive, stopDistance = 8.5) {
  if(!directive||!Number.isFinite(directive.distance))return false;
  const limit=Number.isFinite(stopDistance)?Math.max(0,stopDistance):8.5;
@@ -146,7 +176,7 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
     vehicle.updateNeighborhood = true;
     vehicle.neighborhoodRadius = 5.2;
     manager.add(vehicle);
-    return { car, vehicle, destination: null };
+    return { car, vehicle, destination: null, turnIntent: null };
   });
 
   function plan(agent) {
@@ -168,6 +198,9 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
     separation.weight = 1.1;
     vehicle.steering.add(separation);
     agent.destination = {x:target.x,z:target.z};
+    agent.turnIntent = getAhvazRouteTurnIntent(route);
+    car.turnSignal = agent.turnIntent?.direction || null;
+    car.turnSignalWaypoint = agent.turnIntent?.waypoint || null;
     return true;
   }
 
