@@ -248,9 +248,9 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     return { citizen, vehicle, slot: -1, destination: null, reached: false, behavior: null };
   });
 
-  function routeAgent(agent, activity) {
+  function routeAgent(agent, activity, forcedDestination = null) {
     const { citizen, vehicle } = agent;
-    const destination = pickDestination(citizen, activeNetwork, activity);
+    const destination = forcedDestination || pickDestination(citizen, activeNetwork, activity);
     if (!destination) return false;
     const fromPoint={x:vehicle.position.x,z:vehicle.position.z};
     const crossingRoute=findPedestrianCrossingRoute(activeNetwork,fromPoint,destination,pedestrianCrossings);
@@ -304,9 +304,16 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     if (!activeNetwork?.nodes?.length) return { ok: false, message: 'شبکه مسیرهای شهر هنوز آماده نیست.' };
     const maintenancePois = (activeNetwork.pois || []).filter(poi => poiMatches(poi, 'work', agent.citizen.role));
     if (!maintenancePois.length) return { ok: false, message: 'مقصد تعمیرگاهی معتبر در داده‌های نقشه پیدا نشد.' };
-    const routed = routeAgent(agent, 'work');
-    if (!routed) return { ok: false, message: 'مسیر پیاده‌روی تا محل کار پیدا نشد؛ مأموریت زمانی همچنان ثبت شده است.' };
-    return { ok: true, destination: agent.destination, message: 'مسیر کاری برای ' + citizenId + ' تنظیم شد.' };
+    const candidates = maintenancePois.slice().sort((a, b) =>
+      Math.hypot(a.x - agent.vehicle.position.x, a.z - agent.vehicle.position.z) -
+      Math.hypot(b.x - agent.vehicle.position.x, b.z - agent.vehicle.position.z)
+    );
+    let routed = false;
+    for (const destination of candidates) {
+      if (routeAgent(agent, 'work', destination)) { routed = true; break; }
+    }
+    if (!routed) return { ok: false, message: 'برای مقصدهای تعمیرگاهی مسیر پیاده‌روی پیوسته پیدا نشد.' };
+    return { ok: true, destination: agent.destination, message: 'مسیر مستقیم به نزدیک‌ترین مقصد تعمیرگاهی نقشه تنظیم شد.' };
   }
 
   function setPedestrianCrossings(records) {
