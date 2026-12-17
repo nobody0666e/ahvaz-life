@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { createSaveSystem } from '../src/core/save-system.js';
-import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, purchasePropertyWithMortgage, payMortgageInstallment, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, assignPropertyUnit, listPropertyUnitForSale, cancelPropertyUnitListing, createPropertyUnitOffer, counterPropertyUnitOffer, resolvePropertyUnitOffer, renewPropertyLease, reletProperty, repairProperty, orderPropertyRepair, sellProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from '../src/systems/life-simulation.js';
+import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, purchasePropertyWithMortgage, payMortgageInstallment, applyBankLoan, payBankLoanInstallment, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, assignPropertyUnit, listPropertyUnitForSale, cancelPropertyUnitListing, createPropertyUnitOffer, counterPropertyUnitOffer, resolvePropertyUnitOffer, renewPropertyLease, reletProperty, repairProperty, orderPropertyRepair, sellProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from '../src/systems/life-simulation.js';
 import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-settings.js';
 import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
 import { WORLD_SCALE, HUMAN_METRICS, getHumanEyeHeight, getHumanCollisionRadius, getAdultHumanHeight, getNpcWalkingSpeed } from '../src/core/human-scale.js';
@@ -1260,4 +1260,59 @@ test('mortgage unpaid for seven days adds one late fee and damages credit only o
   assert.equal(result.ok, true);
   assert.equal(result.lateFeePaid, fee);
   assert.equal(state.mortgageLoan.lateFee, 0);
+});
+
+
+test('personal bank loan is credit-gated, paid into cash and persisted', () => {
+  const state = createLifeState({ money: 100000, cityDay: 3, creditScore: 650 });
+  const result = applyBankLoan(state, 'personal');
+  assert.equal(result.ok, true);
+  assert.equal(state.money, 5100000);
+  assert.equal(state.bankLoan.principal, 5000000);
+  assert.equal(state.bankLoan.remainingPayments, 6);
+  const restored = createLifeState(JSON.parse(JSON.stringify(state)));
+  assert.equal(restored.bankLoan.remainingPrincipal, 5000000);
+  assert.equal(restored.bankLoan.type, 'personal');
+});
+
+test('business bank loan requires an active business and cannot overlap another loan', () => {
+  const state = createLifeState({ money: 100000000, cityDay: 1 });
+  assert.equal(applyBankLoan(state, 'business').ok, false);
+  assert.equal(applyBankLoan(state, 'personal').ok, true);
+  assert.equal(applyBankLoan(state, 'business').ok, false);
+  const owner = createLifeState({ money: 100000000 });
+  assert.equal(investInBusiness(owner, 'cafe').ok, true);
+  assert.equal(applyBankLoan(owner, 'business').ok, true);
+  assert.equal(owner.bankLoan.principal, 20000000);
+});
+
+test('bank loan installments repay principal, improve credit on time and close after final payment', () => {
+  const state = createLifeState({ money: 100000000, cityDay: 1, creditScore: 650 });
+  assert.equal(applyBankLoan(state, 'personal').ok, true);
+  assert.equal(payBankLoanInstallment(state).ok, false);
+  for (let i = 0; i < 6; i++) {
+    state.cityDay = state.bankLoan.nextDueDay;
+    const paid = payBankLoanInstallment(state);
+    assert.equal(paid.ok, true);
+  }
+  assert.equal(state.bankLoan, null);
+  assert.equal(state.creditScore, 686);
+});
+
+test('bank loan overdue penalty is applied once per due date and persisted', () => {
+  const state = createLifeState({ money: 100000000, cityDay: 1, creditScore: 650 });
+  assert.equal(applyBankLoan(state, 'personal').ok, true);
+  const due = state.bankLoan.nextDueDay;
+  state.cityDay = due + 7;
+  advanceCityMinutes(state, 1, () => 1);
+  const fee = state.bankLoan.lateFee;
+  assert.ok(fee > 0);
+  assert.equal(state.bankLoan.missedPayments, 1);
+  assert.equal(state.creditScore, 625);
+  advanceCityMinutes(state, 1440, () => 1);
+  assert.equal(state.bankLoan.lateFee, fee);
+  const restored = createLifeState(JSON.parse(JSON.stringify(state)));
+  assert.equal(restored.bankLoan.lateFee, fee);
+  assert.equal(payBankLoanInstallment(restored).ok, true);
+  assert.equal(restored.bankLoan.lateFee, 0);
 });
