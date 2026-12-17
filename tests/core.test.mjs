@@ -691,6 +691,14 @@ test('building repair technician can be hired for owned properties', () => {
   assert.equal(state.properties[0].condition, 100);
   assert.equal(state.properties[0].tenantSatisfaction, 85);
   assert.equal(orderPropertyRepair(state, propertyId).ok, false);
+  assert.equal(state.repairHistory.length, 1);
+  assert.deepEqual(state.repairHistory[0], {
+    propertyId, propertyTitle: 'آپارتمان مسکونی کیانپارس', day: 1,
+    method: 'technician', technicianId: 'building-repair-hamid',
+    technicianName: 'حمید رضایی', conditionBefore: 80, conditionAfter: 100, cost: 700000
+  });
+  const restored = createLifeState({ ...state, repairHistory: [...state.repairHistory] });
+  assert.equal(restored.repairHistory[0].technicianName, 'حمید رضایی');
 });
 
 test('investment properties wear over time and can be repaired with a transparent cost', () => {
@@ -708,6 +716,9 @@ test('investment properties wear over time and can be repaired with a transparen
   assert.equal(state.properties[0].condition, 100);
   assert.equal(state.money, before - 50000);
   assert.equal(repairProperty(state, bought.property.id).ok, false);
+  assert.equal(state.repairHistory.at(-1).method, 'self');
+  assert.equal(state.repairHistory.at(-1).conditionBefore, 98);
+  assert.equal(state.repairHistory.at(-1).cost, 50000);
 });
 
 test('NPC rental contracts expire after 30 paid days and stop passive income', () => {
