@@ -54,7 +54,7 @@ export function createAhvazTaxiFleetWorld({ THREE, scene, roadNodes, count = 12,
       const mesh = taxis.get(record.id);
       if (!mesh) continue;
       const nearby = Math.hypot(record.x - lastCullPosition.x, record.z - lastCullPosition.z) <= visibleRadius;
-      mesh.visible = nearby;
+      mesh.visible = nearby && record.available !== false;
     }
   }
 
@@ -64,7 +64,7 @@ export function createAhvazTaxiFleetWorld({ THREE, scene, roadNodes, count = 12,
     if (mesh) {
       mesh.userData.status = available ? 'available' : 'busy';
       if (position) mesh.position.set(Number(position.x), 0, Number(position.z));
-      mesh.visible = Boolean(available);
+      mesh.visible = Boolean(available) && (!lastCullPosition || Math.hypot(Number(position?.x ?? record.x) - lastCullPosition.x, Number(position?.z ?? record.z) - lastCullPosition.z) <= visibleRadius);
     }
     return true;
   }
