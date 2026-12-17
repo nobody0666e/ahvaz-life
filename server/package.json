@@ -1,0 +1,13 @@
+{
+  "name": "ahvaz-life-pocket-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Lightweight self-hosted backend for AHVAZ LIFE",
+  "scripts": {
+    "start": "node src/index.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}
