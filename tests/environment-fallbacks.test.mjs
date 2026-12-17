@@ -38,4 +38,7 @@ test('environment streaming falls back locally when catalogue discovery or model
   assert.ok(source.includes('fallbackModel'));
   assert.ok(source.includes('model-download-and-fallback-failed'));
   assert.ok(source.includes('proceduralFallback:'));
+  assert.ok(source.includes("typeof GLTFLoader === 'function' ? new GLTFLoader() : null"));
+  assert.ok(source.includes('if (loader) assets = await discover(group.query)'));
+  assert.ok(source.includes("throw new Error('GLTFLoader unavailable')"));
 });
