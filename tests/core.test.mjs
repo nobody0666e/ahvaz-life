@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createSaveSystem } from '../src/core/save-system.js';
-import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from '../src/systems/life-simulation.js';
+import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, sellProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from '../src/systems/life-simulation.js';
 import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-settings.js';
 import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
 import { WORLD_SCALE, HUMAN_METRICS, getHumanEyeHeight, getHumanCollisionRadius, getAdultHumanHeight, getNpcWalkingSpeed } from '../src/core/human-scale.js';
@@ -606,6 +606,21 @@ test('property and business ownership create daily passive income', () => {
   advanceCityMinutes(state,1440,()=>1);
   assert.equal(state.economyIncome,850000);
   assert.equal(state.money,315850000);
+});
+
+test('investment properties can be resold with a transparent 10 percent transaction fee', () => {
+  const state = createLifeState({ money: 200000000, cityDay: 4 });
+  assert.equal(purchaseProperty(state, 'rentalApartment').ok, true);
+  assert.equal(state.money, 80000000);
+  advanceCityMinutes(state, 2 * 1440, () => 1);
+  assert.equal(state.money, 80500000);
+  const sale = sellProperty(state, 'rentalApartment');
+  assert.equal(sale.ok, true);
+  assert.equal(sale.salePrice, 108000000);
+  assert.equal(state.money, 188500000);
+  assert.equal(state.properties.length, 0);
+  assert.equal(state.investedCapital, 0);
+  assert.equal(sellProperty(state, 'rentalApartment').ok, false);
 });
 
 test('investment interface is available in the live game menu', () => {
