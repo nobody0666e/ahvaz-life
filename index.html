@@ -342,6 +342,7 @@ import { createGemmaNpcClient } from "./src/systems/gemma-npc.js";
 import { loadCommunityEnvironmentAssets } from "./src/world/community-environment-assets.js";
 import { createTrafficSimulation } from "./src/systems/traffic-ai.js";
 import { createTaxiRoadTrip, advanceTaxiRoadTrip } from "./src/systems/taxi-service.js";
+import { dispatchNearestTaxi } from "./src/systems/taxi-dispatch.js";
 import { getLawSummary, reportOffense, payFine, requestCourtReview, resolveCourtCase } from "./src/systems/law-system.js";
 import { DEFAULT_CHARACTER_PROFILE, normalizeCharacterProfile, deriveCharacterFromPrompt, validateCharacterReferenceImage } from "./src/systems/character-studio.js";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js";
@@ -379,7 +380,13 @@ function updateTaxiRide(seconds){
  const sampled=ahvazHeightGrid?sampleTerrainHeight(ahvazHeightGrid,step.position.x,step.position.z):0,y=sampled===null?0:sampled;
  ride.vehicle.position.set(step.position.x,y,step.position.z);ride.vehicle.rotation.y=step.heading;
  player.position.set(step.position.x,y,step.position.z);player.rotation.y=step.heading;state.x=step.position.x;state.z=step.position.z;player.visible=false;
- window.__AHVAZ_TAXI_RIDE__={status:step.done?'arriving':'in-progress',destination:ride.destinationName,distanceMeters:ride.trip.distanceMeters,fare:ride.trip.fare,progress:step.progress};
+ if(step.done&&ride.stage==='pickup'){
+  ride.stage='ride';ride.trip=ride.destinationTrip;ride.destinationTrip=null;
+  window.__AHVAZ_TAXI_RIDE__={status:'passenger-onboard',destination:ride.destinationName,pickupDistanceMeters:ride.pickupDistanceMeters,fare:ride.trip.fare,progress:0};
+  say('تاکسی رسید و مسافر سوار شد. حرکت به سمت '+ride.destinationName+' شروع شد.');
+  return;
+ }
+ window.__AHVAZ_TAXI_RIDE__={status:step.done?'arriving':ride.stage==='pickup'?'taxi-en-route':'in-progress',stage:ride.stage,destination:ride.destinationName,distanceMeters:ride.trip.distanceMeters,fare:ride.trip.fare,progress:step.progress};
  if(step.done){activeTaxiRide=null;scene.remove(ride.vehicle);player.position.set(ride.destination.x,y,ride.destination.z);state.x=ride.destination.x;state.z=ride.destination.z;player.visible=state.cameraMode!=='first';advanceCityMinutes(state,ride.trip.durationMinutes,()=>1);acc=0;if(ahvazRoadStream)ahvazRoadStream.update(state.x,state.z);if(ahvazBuildingStream){ahvazBuildingStream.update(state.x,state.z);cityBuildingFootprints=ahvazBuildingStream.footprints;}window.__AHVAZ_TAXI_RIDE__={status:'completed',destination:ride.destinationName,distanceMeters:ride.trip.distanceMeters,fare:ride.trip.fare,progress:1};say('به '+ride.destinationName+' رسیدی. کرایه: '+fmt(ride.trip.fare)+' تومان · مسیر خیابانی: '+fmt(ride.trip.distanceMeters)+' متر.');update();saveGame();}
 }
 function renderNpcChat(){
@@ -466,15 +473,21 @@ if(typeof a==='string'&&a.startsWith('taxiTo:')){
  if(state.inCar||state.inMotorcycle||activeTaxiRide){say('برای درخواست تاکسی ابتدا از وسیلهٔ نقلیهٔ فعلی خارج شو.');return}
  const trip=createTaxiRoadTrip(citizenRoadNetwork,{x:state.x,z:state.z},{x:destination.x,z:destination.z});
  if(!trip.ok){say(trip.reason==='road-network-unavailable'?'شبکهٔ خیابان‌های اهواز هنوز آماده نشده است.':trip.reason==='no-road-route'?'برای این مقصد مسیر خیابانی پیدا نشد.':'مسیر تاکسی خارج از محدودهٔ سرویس است.');return}
+ const roadNodes=(citizenRoadNetwork.nodes||[]).filter(n=>Number.isFinite(Number(n.x))&&Number.isFinite(Number(n.z)));
+ const fleetSize=Math.min(6,roadNodes.length);
+ const fleet=Array.from({length:fleetSize},(_,i)=>{const n=roadNodes[Math.floor(i*(roadNodes.length-1)/Math.max(1,fleetSize-1))];return{id:'ahvaz-taxi-'+i,x:Number(n.x),z:Number(n.z),available:true};});
+ const dispatch=dispatchNearestTaxi(citizenRoadNetwork,fleet,{x:state.x,z:state.z});
+ if(!dispatch.ok){say('فعلاً تاکسی آزادی در محدودهٔ خیابانی پیدا نشد.');return}
  if(state.money<trip.fare){say('موجودی کافی نیست؛ کرایهٔ تخمینی '+fmt(trip.fare)+' تومان است.');return}
  state.money-=trip.fare;const vehicle=new T.Group();vehicle.name='AHVAZ_TAXI_RIDE';
  const body=new T.Mesh(new T.BoxGeometry(3.8,1.02,1.9),mat(0xf2c230));body.position.y=.82;body.castShadow=true;vehicle.add(body);
  const cabin=new T.Mesh(new T.BoxGeometry(2.05,.95,1.55),mat(0x73909a,.32));cabin.position.set(-.18,1.72,0);cabin.castShadow=true;vehicle.add(cabin);
  const sign=new T.Mesh(new T.BoxGeometry(.8,.22,.46),mat(0xf7f3dc));sign.position.set(-.18,2.32,0);vehicle.add(sign);
  for(const wx of [-1.22,1.22])for(const wz of [-1,1]){const wheel=new T.Mesh(new T.CylinderGeometry(.4,.4,.22,12),mat(0x171b1e));wheel.rotation.x=Math.PI/2;wheel.position.set(wx,.46,wz);vehicle.add(wheel)}
- scene.add(vehicle);activeTaxiRide={trip,vehicle,destination:{x:destination.x,z:destination.z},destinationName:mappedPoiTitle(destination)};
- player.visible=false;acc=0;window.__AHVAZ_TAXI_RIDE__={status:'in-progress',destination:activeTaxiRide.destinationName,distanceMeters:trip.distanceMeters,fare:trip.fare,progress:0};
- say('تاکسی در مسیر خیابانی به سمت '+activeTaxiRide.destinationName+' حرکت کرد. کرایه: '+fmt(trip.fare)+' تومان.');update();saveGame();return;
+ scene.add(vehicle);vehicle.position.set(dispatch.taxi.x,0,dispatch.taxi.z);
+ activeTaxiRide={trip:dispatch.pickupTrip,destinationTrip:trip,stage:'pickup',pickupDistanceMeters:dispatch.pickupDistanceMeters,vehicle,destination:{x:destination.x,z:destination.z},destinationName:mappedPoiTitle(destination)};
+ player.visible=false;acc=0;window.__AHVAZ_TAXI_RIDE__={status:'taxi-en-route',stage:'pickup',taxiId:dispatch.taxi.id,pickupDistanceMeters:dispatch.pickupDistanceMeters,pickupEtaMinutes:dispatch.pickupEtaMinutes,destination:activeTaxiRide.destinationName,distanceMeters:trip.distanceMeters,fare:trip.fare,progress:0};
+ say('تاکسی از نزدیک‌ترین مسیر خیابانی اعزام شد. زمان رسیدن تخمینی: '+dispatch.pickupEtaMinutes+' دقیقه.');update();saveGame();return;
 }
 if(typeof a==='string'&&a.startsWith('payFine:')){const result=payFine(state,a.slice(8));say(result.message);update();return}
 if(typeof a==='string'&&a.startsWith('courtReview:')){const result=requestCourtReview(state,a.slice(12));say(result.message);update();return}
