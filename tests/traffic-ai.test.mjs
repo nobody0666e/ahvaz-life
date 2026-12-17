@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getAhvazTrafficSignalPhase, getAhvazSignalMovementLimit, synchronizeTrafficSignalControllers, getAhvazPedestrianCrossingApproach, getAhvazPedestrianStopLimit, getAhvazPedestrianCrossingId, isAhvazPedestrianCrossingOccupied, shouldAhvazBusWaitAtSignal } from '../src/systems/traffic-ai.js';
+import { getAhvazTrafficSignalPhase, getAhvazSignalMovementLimit, synchronizeTrafficSignalControllers, getAhvazPedestrianCrossingApproach, getAhvazPedestrianStopLimit, getAhvazPedestrianCrossingId, isAhvazPedestrianCrossingOccupied, shouldAhvazBusWaitAtSignal, getAhvazVehicleFollowingLimit } from '../src/systems/traffic-ai.js';
 test('mapped signal phases cycle green, amber, then red',()=>{const signal={phaseOffset:0};assert.equal(getAhvazTrafficSignalPhase(signal,0),'green');assert.equal(getAhvazTrafficSignalPhase(signal,15),'amber');assert.equal(getAhvazTrafficSignalPhase(signal,18),'red');assert.equal(getAhvazTrafficSignalPhase(signal,36),'green');});
 test('signal offsets are deterministic and wrap across cycles',()=>{const signal={phaseOffset:7.5};assert.equal(getAhvazTrafficSignalPhase(signal,0),'green');assert.equal(getAhvazTrafficSignalPhase(signal,8),'amber');assert.equal(getAhvazTrafficSignalPhase(signal,11),'red');assert.equal(getAhvazTrafficSignalPhase(signal,28.5),'green');});
 
@@ -64,4 +64,12 @@ test('autonomous buses wait before mapped signals on red and amber, then proceed
  assert.equal(shouldAhvazBusWaitAtSignal({...directive,distance:9}),false);
  assert.equal(shouldAhvazBusWaitAtSignal(null),false);
  assert.equal(shouldAhvazBusWaitAtSignal({distance:2,phase:'red'},0),false);
+});
+
+test('autonomous vehicles preserve a safe gap behind a same-lane leader',()=>{
+ assert.equal(getAhvazVehicleFollowingLimit(12,2,5.2),2);
+ assert.ok(Math.abs(getAhvazVehicleFollowingLimit(6.2,2,5.2)-1)<1e-12);
+ assert.equal(getAhvazVehicleFollowingLimit(4,2,5.2),0);
+ assert.equal(getAhvazVehicleFollowingLimit(Infinity,2,5.2),2);
+ assert.equal(getAhvazVehicleFollowingLimit(8,-1,5.2),0);
 });
