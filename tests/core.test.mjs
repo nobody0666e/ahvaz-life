@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 import { createSaveSystem } from '../src/core/save-system.js';
 import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, assignPropertyUnit, listPropertyUnitForSale, cancelPropertyUnitListing, createPropertyUnitOffer, resolvePropertyUnitOffer, renewPropertyLease, reletProperty, repairProperty, orderPropertyRepair, sellProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from '../src/systems/life-simulation.js';
 import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-settings.js';
@@ -165,9 +166,8 @@ test('browser entry point has valid module JavaScript and all core imports', () 
   for (const path of ['./src/core/save-system.js', './src/core/graphics-settings.js', './src/core/camera-controller.js', './src/world/urban-details.js']) {
     assert.ok(moduleSource.includes(path), `missing module import: ${path}`);
   }
-  const parseable = moduleSource.replace(/^import .*;\s*$/gm, '');
-  const AsyncFunction = Object.getPrototypeOf(async function () {}).constructor;
-  assert.doesNotThrow(() => new AsyncFunction(parseable));
+  assert.ok(vm.SourceTextModule, 'Node must expose the native ECMAScript module parser');
+  assert.doesNotThrow(() => new vm.SourceTextModule(moduleSource));
 });
 
 test('community vehicle assets use verified CC0 GLB sources', () => {
