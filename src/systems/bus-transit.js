@@ -157,7 +157,7 @@ export function createAhvazBusTransit({ THREE, scene, stops = [], roadNetwork } 
   };
 
   let passengerVehicle = null;
-  let announcedStopId = null;
+  let serviceActive = true;
   for (const vehicle of vehicles) vehicle.nextStop = nextMarker(vehicle.distance);
 
   function nearestStop(x, z) {
@@ -174,12 +174,12 @@ export function createAhvazBusTransit({ THREE, scene, stops = [], roadNetwork } 
     if (!nearest || nearest.distance > maxDistance) {
       return { nearStop: false, canBoard: false, distance: nearest?.distance ?? Infinity };
     }
-    const waitingVehicle = vehicles.find(vehicle =>
+    const waitingVehicle = serviceActive ? vehicles.find(vehicle =>
       vehicle.dwell > 0 &&
       vehicle.currentStop &&
       String(vehicle.currentStop.id) === String(nearest.stop.id) &&
       Math.hypot(vehicle.group.position.x - x, vehicle.group.position.z - z) <= 35
-    );
+    ) : null;
     return {
       nearStop: true,
       canBoard: Boolean(waitingVehicle && !passengerVehicle),
@@ -200,6 +200,7 @@ export function createAhvazBusTransit({ THREE, scene, stops = [], roadNetwork } 
     routeName: 'خط حلقه‌ای محلی اهواز · دو دستگاه اتوبوس',
     update(delta, cityHour = 12) {
       const service = getAhvazBusServiceState(cityHour);
+      serviceActive = service.active;
       const step = Math.max(0, Math.min(Number(delta) || 0, .05));
       for (const vehicle of vehicles) {
         const passengerOnVehicle = passengerVehicle === vehicle;
