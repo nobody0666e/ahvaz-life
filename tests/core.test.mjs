@@ -648,6 +648,27 @@ test('district housing listings have different prices, named tenants and persist
   assert.equal(restored.properties[1].district, 'گلستان');
 });
 
+test('property condition affects rent, resale value and tenant satisfaction', () => {
+  const state = createLifeState({ money: 500000000, hour: 0, minute: 0, cityDay: 1 });
+  const bought = purchaseProperty(state, 'apartment_kianpars');
+  const property = state.properties[0];
+  assert.equal(property.tenantSatisfaction, 100);
+  property.condition = 40;
+  assert.equal(getInvestmentSummary(state).dailyIncome, 292500);
+  advanceCityMinutes(state, 2 * 1440, () => 1);
+  assert.equal(property.tenantSatisfaction, 96);
+  const renewed = renewPropertyLease(state, property.id);
+  assert.equal(renewed.ok, false);
+  property.condition = 100;
+  property.tenantSatisfaction = 100;
+  property.lease.daysRemaining = 5;
+  assert.equal(renewPropertyLease(state, property.id).ok, true);
+  property.condition = 40;
+  const sale = sellProperty(state, property.id);
+  assert.equal(sale.ok, true);
+  assert.equal(sale.salePrice, 74000000);
+});
+
 test('investment properties wear over time and can be repaired with a transparent cost', () => {
   const state = createLifeState({ money: 500000000, hour: 0, minute: 0, cityDay: 1 });
   const bought = purchaseProperty(state, 'apartment_kianpars');
