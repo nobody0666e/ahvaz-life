@@ -946,6 +946,7 @@ function frame(){
  let dt=Math.min(timer.getDelta(),.04);elapsed+=dt;acc+=dt;
  let f=Math.max(-1,Math.min(1,(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)+touch.y));
  let s=Math.max(-1,Math.min(1,(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touch.x));
+ if(activeTaxiRide){f=0;s=0;}
  const inputLength=Math.hypot(f,s);if(inputLength>1){f/=inputLength;s/=inputLength}
  const wantsSprint=Boolean(keys.shift||touchSprint);
  const speed=state.inCar?VEHICLE_METRICS.citySpeed:(state.inMotorcycle?VEHICLE_METRICS.citySpeed*.78:(wantsSprint?HUMAN_METRICS.runningSpeed:HUMAN_METRICS.walkingSpeed));
