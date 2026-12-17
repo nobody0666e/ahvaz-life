@@ -51,7 +51,9 @@ test('clock and calendar inputs are normalized safely', () => {
 
 test('live renderer follows the saved game clock and season', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
-  assert.ok(html.includes('getAhvazSolarState({hour:state.hour,minute:state.minute,dayOfYear:((state.cityDay-1)%365)+1})'));
+  assert.ok(html.includes('const dayOfYear=((state.cityDay-1)%365)+1;'));
+  assert.ok(html.includes('getAhvazSolarState({hour:state.hour,minute:state.minute,dayOfYear})'));
+  assert.ok(html.includes('getAhvazHeatState({hour:state.hour,minute:state.minute,dayOfYear})'));
   assert.ok(html.includes('sun.position.set(climate.sunPosition.x,climate.sunPosition.y,climate.sunPosition.z)'));
   assert.ok(html.includes('hemisphere.intensity=climate.hemisphereIntensity'));
   assert.ok(html.includes('updateAhvazClimate();update()'));
