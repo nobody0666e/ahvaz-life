@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFacadeWindowTransforms, buildFacadeDoorTransforms } from '../src/world/building-facades.js';
+import { buildFacadeWindowTransforms, buildFacadeDoorTransforms, buildRoofParapetTransforms } from '../src/world/building-facades.js';
 import { buildBuildingInteriorLayout } from '../src/world/building-interiors.js';
 
 const house = { id: 'h1', height: 6.4, points: [[0,0],[12,0],[12,9],[0,9]] };
@@ -72,4 +72,33 @@ test('procedural interior layouts create connected rooms and usable furniture an
 test('interior generation rejects malformed and impractically large footprints', () => {
   assert.equal(buildBuildingInteriorLayout({ points: [[0,0],[1,0],[1,1]] }), null);
   assert.equal(buildBuildingInteriorLayout({ points: [[0,0],[80,0],[80,60],[0,60]] }), null);
+});
+
+
+test('flat-roof parapets follow mapped footprint edges and sampled ground height', () => {
+  const parapets = buildRoofParapetTransforms([{ ...house, tags: { 'roof:shape': 'flat' } }], {
+    heightAt: () => 1.75
+  });
+  assert.equal(parapets.length, 4);
+  assert.ok(parapets.every(item => Math.abs(item.y - (house.height + 1.75 + 0.31)) < 1e-9));
+  assert.ok(parapets.every(item => item.length >= 9 && item.height > 0 && item.thickness > 0));
+  assert.ok(parapets.every(item => Number.isFinite(item.yaw)));
+});
+
+test('parapets skip explicitly pitched roofs and malformed footprints', () => {
+  assert.deepEqual(buildRoofParapetTransforms([{ ...house, tags: { 'roof:shape': 'gabled' } }]), []);
+  assert.deepEqual(buildRoofParapetTransforms([{ height: 6, points: [[0,0],[1,0],[1,1]] }]), []);
+});
+
+test('parapet generation is deterministic and bounded per building and chunk', () => {
+  const buildings = Array.from({ length: 10 }, (_, index) => ({
+    ...house,
+    id: 'roof-' + index,
+    points: house.points.map(([x,z]) => [x + index * 20,z])
+  }));
+  const first = buildRoofParapetTransforms(buildings, { maxTotal: 7, maxPerBuilding: 2 });
+  const second = buildRoofParapetTransforms(buildings, { maxTotal: 7, maxPerBuilding: 2 });
+  assert.deepEqual(first, second);
+  assert.equal(first.length, 7);
+  assert.ok(first.every(item => item.length > 0));
 });
