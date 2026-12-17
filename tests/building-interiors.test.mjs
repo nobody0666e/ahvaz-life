@@ -57,3 +57,28 @@ test('game passes the selected facade door into the generated interior layout', 
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(html.includes('buildBuildingInteriorLayout(building,{entrance:nearest})'));
 });
+
+test('commercial shop footprints receive retail furniture instead of residential furniture', () => {
+  const shop = { ...footprint, tags: { building: 'retail', shop: 'convenience' } };
+  const layout = buildBuildingInteriorLayout(shop);
+  assert.equal(layout.usage, 'shop');
+  assert.equal(layout.commercialCategory, 'convenience');
+  assert.ok(layout.furniture.some(item => item.type === 'service-counter'));
+  assert.ok(layout.furniture.some(item => item.type === 'display-shelf'));
+  assert.ok(!layout.furniture.some(item => item.type === 'sofa'));
+});
+
+test('cafes receive a service counter and dining tables', () => {
+  const cafe = { ...footprint, tags: { amenity: 'cafe', building: 'commercial' } };
+  const layout = buildBuildingInteriorLayout(cafe);
+  assert.equal(layout.usage, 'cafe');
+  assert.ok(layout.furniture.some(item => item.type === 'service-counter'));
+  assert.ok(layout.furniture.some(item => item.type === 'dining-table'));
+});
+
+test('residential buildings keep residential furniture generation', () => {
+  const home = { ...footprint, tags: { building: 'apartments' } };
+  const layout = buildBuildingInteriorLayout(home);
+  assert.equal(layout.usage, 'residential');
+  assert.ok(layout.furniture.some(item => item.type === 'sofa'));
+});
