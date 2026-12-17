@@ -63,6 +63,20 @@ export function getAhvazVehicleLightState(turnSignal, braking, elapsedSeconds = 
   };
 }
 
+
+export function applyAhvazVehicleLightState(car, lightState = car?.lightState) {
+  if (!car || !lightState || !car.lightMeshes) return false;
+  const meshes = car.lightMeshes;
+  const setIntensity = (mesh, intensity) => {
+    if (mesh?.material) mesh.material.emissiveIntensity = intensity;
+  };
+  setIntensity(meshes.leftIndicator, lightState.turnSignal === 'left' && lightState.turnSignalOn ? 2.4 : 0.04);
+  setIntensity(meshes.rightIndicator, lightState.turnSignal === 'right' && lightState.turnSignalOn ? 2.4 : 0.04);
+  setIntensity(meshes.leftBrake, lightState.brakeLights ? 2.1 : 0.035);
+  setIntensity(meshes.rightBrake, lightState.brakeLights ? 2.1 : 0.035);
+  return true;
+}
+
 export function shouldAhvazBusWaitAtSignal(directive, stopDistance = 8.5) {
  if(!directive||!Number.isFinite(directive.distance))return false;
  const limit=Number.isFinite(stopDistance)?Math.max(0,stopDistance):8.5;
@@ -339,6 +353,8 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
         const braking=vehicle.maxSpeed<baseSpeed*.94 ||
           (vehicle.velocity.length()<.18 && vehicle.maxSpeed<baseSpeed*.99);
         car.lightState=getAhvazVehicleLightState(car.turnSignal,braking,elapsedSeconds);
+        applyAhvazVehicleLightState(car,car.lightState);
+        if (car.lights) {car.lights.position.set(car.x,0,car.z);car.lights.rotation.y=car.angle;}
         car.x=vehicle.position.x;
         car.z=vehicle.position.z;
         car.angle=vehicle.velocity.lengthSq()>0.04?Math.atan2(vehicle.velocity.x,vehicle.velocity.z):car.angle;
