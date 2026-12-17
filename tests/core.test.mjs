@@ -692,9 +692,19 @@ test('building repair technician can be hired for owned properties', () => {
   assert.equal(result.technician.name, 'حمید رضایی');
   assert.equal(result.repairCost, 700000);
   assert.equal(state.money, before - 700000);
+  assert.equal(state.properties[0].condition, 80);
+  assert.equal(state.properties[0].tenantSatisfaction, 70);
+  assert.equal(result.job.status, 'travelling');
+  assert.equal(result.job.arrivalAt - result.job.startedAt, 45);
+  assert.equal(result.job.finishAt - result.job.startedAt, 120);
+  assert.equal(orderPropertyRepair(state, propertyId).ok, false);
+  advanceCityMinutes(state, 45, () => 1);
+  assert.equal(state.repairJobs[0].status, 'working');
+  assert.equal(state.properties[0].condition, 80);
+  advanceCityMinutes(state, 75, () => 1);
+  assert.equal(state.repairJobs.length, 0);
   assert.equal(state.properties[0].condition, 100);
   assert.equal(state.properties[0].tenantSatisfaction, 85);
-  assert.equal(orderPropertyRepair(state, propertyId).ok, false);
   assert.equal(state.repairHistory.length, 1);
   assert.deepEqual(state.repairHistory[0], {
     propertyId, propertyTitle: 'آپارتمان مسکونی کیانپارس', day: 1,
@@ -963,4 +973,23 @@ test('landlord Mahmoud is a named walking citizen and seeks mapped real-estate o
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(html.includes('const profile=CITY_NPCS[i]||null'));
   assert.ok(html.includes('if(citizen?.profileId)openNpcChat(citizen.profileId)'));
+});
+
+
+test('repair dispatch status and completion persist across game-time ticks', () => {
+  const state = createLifeState({ money: 500000000, hour: 8, minute: 0, cityDay: 3 });
+  const bought = purchaseProperty(state, 'apartment_golestan');
+  state.properties[0].condition = 60;
+  const order = orderPropertyRepair(state, bought.property.id);
+  assert.equal(order.ok, true);
+  const saved = createLifeState(JSON.parse(JSON.stringify(state)));
+  assert.equal(saved.repairJobs.length, 1);
+  assert.equal(saved.repairJobs[0].status, 'travelling');
+  advanceCityMinutes(saved, 60, () => 1);
+  assert.equal(saved.repairJobs[0].status, 'working');
+  assert.equal(saved.properties[0].condition, 60);
+  advanceCityMinutes(saved, 60, () => 1);
+  assert.equal(saved.repairJobs.length, 0);
+  assert.equal(saved.properties[0].condition, 100);
+  assert.equal(saved.repairHistory.at(-1).technicianId, 'building-repair-hamid');
 });
