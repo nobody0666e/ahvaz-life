@@ -1214,3 +1214,10 @@ test('mortgage final installment closes the loan and charges from bank before ca
   }
   assert.equal(state.mortgageLoan, null);
 });
+
+
+test('legacy or partial mortgage saves receive a finite next installment date', () => {
+  const state = createLifeState({ cityDay: 5, mortgageLoan: { propertyId: 'apartment_golestan', principal: 1000000, remainingPrincipal: 800000, monthlyPayment: 90000, remainingPayments: 10 } });
+  assert.equal(state.mortgageLoan.nextDueDay, 35);
+  assert.equal(Number.isFinite(state.mortgageLoan.nextDueDay), true);
+});
