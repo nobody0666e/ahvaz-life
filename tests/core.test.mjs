@@ -952,3 +952,14 @@ test('browser exposes a cancellable taxi request with pickup refund handling',()
  assert.ok(html.includes('function cancelActiveTaxiRide()'));
  assert.ok(html.includes("status:'cancelled',refund:result.refund"));
 });
+
+test('taxi stays at the curb while the dispatched car approaches',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const start=html.indexOf("if(ride.stage==='pickup'){");
+ const end=html.indexOf("\n player.position.set(step.position.x,y,step.position.z);",start);
+ assert.ok(start>=0&&end>start);
+ const pickup=html.slice(start,end);
+ assert.ok(pickup.includes('if(step.done){'));
+ assert.ok(pickup.indexOf('if(step.done){')<pickup.indexOf('player.position.set'));
+ assert.ok(pickup.includes('pickupProgress:step.progress'));
+});
