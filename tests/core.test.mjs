@@ -281,6 +281,14 @@ test('player shade and heat relief use mapped tree transforms and the live sun d
   assert.ok(world.includes('mappedTrees,mappedTreeRecords'));
 });
 
+test('mapped Ahvaz shopfronts render striped awnings and supporting posts', () => {
+  const world=readFileSync(new URL('../src/world/ahvaz-osm-world.js',import.meta.url),'utf8');
+  assert.ok(world.includes('AHVAZ_OSM_SHOP_AWNING_STRIPE_'));
+  assert.ok(world.includes('AHVAZ_OSM_SHOP_AWNING_SUPPORTS_'));
+  assert.ok(world.includes('stripeCount=6'));
+  assert.ok(world.includes('supports.castShadow=true'));
+});
+
 test('mapped OSM street trees are requested and rendered as shadow-casting vegetation', () => {
   const query=buildOverpassQuery({south:31.32,west:48.68,north:31.34,east:48.70});
   const world=readFileSync(new URL('../src/world/ahvaz-osm-world.js',import.meta.url),'utf8');
