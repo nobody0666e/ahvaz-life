@@ -46,11 +46,46 @@ export function buildBuildingInteriorLayout(building, options = {}) {
     );
   }
 
+  const tags = building?.tags || {};
+  const shop = String(tags.shop || '').trim().toLowerCase();
+  const amenity = String(tags.amenity || '').trim().toLowerCase();
+  const buildingKind = String(tags.building || '').trim().toLowerCase();
+  const commercialKinds = new Set(['commercial', 'retail', 'supermarket']);
+  const usage = shop ? 'shop'
+    : ['restaurant', 'fast_food'].includes(amenity) ? 'restaurant'
+    : amenity === 'cafe' ? 'cafe'
+    : amenity === 'pharmacy' || shop === 'chemist' ? 'pharmacy'
+    : amenity === 'bank' ? 'bank'
+    : commercialKinds.has(buildingKind) ? 'shop'
+    : 'residential';
   const furniture = [];
   for (const room of rooms) {
     if (room.type === 'living') furniture.push({ type: 'sofa', x: room.x - room.width * 0.18, z: room.z, rotation: 0 });
     if (room.type === 'bedroom') furniture.push({ type: 'bed', x: room.x, z: room.z, rotation: 0 });
     if (room.type === 'kitchen') furniture.push({ type: 'counter', x: room.x, z: room.z, rotation: 0 });
+  }
+
+  if (usage !== 'residential') {
+    furniture.length = 0;
+    const main = rooms[0] || { x: centerX, z: centerZ, width: usableWidth, depth: usableDepth };
+    if (usage === 'restaurant' || usage === 'cafe') {
+      furniture.push({ type: 'service-counter', x: centerX, z: minZ + depth * 0.22, rotation: 0 });
+      const tableCount = Math.max(1, Math.min(4, Math.floor((width * depth) / 32)));
+      for (let index = 0; index < tableCount; index++) {
+        const column = index % 2, row = Math.floor(index / 2);
+        furniture.push({ type: 'dining-table', x: centerX + (column ? 1 : -1) * Math.min(2.2, width * 0.22), z: centerZ + (row ? 1 : -1) * Math.min(1.8, depth * 0.2), rotation: 0 });
+      }
+    } else if (usage === 'bank') {
+      furniture.push({ type: 'service-counter', x: centerX, z: minZ + depth * 0.22, rotation: 0 });
+      furniture.push({ type: 'waiting-seat', x: centerX - Math.min(1.8, width * 0.2), z: centerZ, rotation: 0 });
+      furniture.push({ type: 'waiting-seat', x: centerX + Math.min(1.8, width * 0.2), z: centerZ, rotation: 0 });
+    } else {
+      furniture.push({ type: 'service-counter', x: centerX, z: minZ + depth * 0.22, rotation: 0 });
+      const shelfCount = Math.max(1, Math.min(4, Math.floor(width / 3.5)));
+      for (let index = 0; index < shelfCount; index++) {
+        furniture.push({ type: 'display-shelf', x: minX + width * (index + 1) / (shelfCount + 1), z: centerZ + depth * 0.12, rotation: 0 });
+      }
+    }
   }
 
   const requestedEntrance = options.entrance && Number.isFinite(Number(options.entrance.x)) && Number.isFinite(Number(options.entrance.z))
@@ -76,6 +111,8 @@ export function buildBuildingInteriorLayout(building, options = {}) {
     floor: { y: 0, thickness: 0.18 },
     walls: { height: wallHeight, thickness: wallThickness },
     entrance,
+    usage,
+    commercialCategory: shop || amenity || buildingKind || null,
     rooms,
     furniture,
     estimated: true
@@ -154,6 +191,16 @@ export function createBuildingInteriorScene(THREE, layout, options = {}) {
       addBox('INTERIOR_BED_MATTRESS', wallMaterial, item.x, 0.42, item.z, 1.72, 0.14, 1.9);
     } else if (item.type === 'counter') {
       addBox('INTERIOR_KITCHEN_COUNTER', furnitureMaterial, item.x, 0.48, item.z, 1.8, 0.92, 0.62);
+    } else if (item.type === 'service-counter') {
+      addBox('INTERIOR_SERVICE_COUNTER', trimMaterial, item.x, 0.52, item.z, Math.min(2.8, width * 0.58), 1.04, 0.72);
+    } else if (item.type === 'display-shelf') {
+      addBox('INTERIOR_DISPLAY_SHELF', furnitureMaterial, item.x, 0.92, item.z, 0.72, 1.84, 2.2);
+      addBox('INTERIOR_DISPLAY_SHELF_TOP', trimMaterial, item.x, 1.82, item.z, 0.82, 0.08, 2.3);
+    } else if (item.type === 'dining-table') {
+      addBox('INTERIOR_DINING_TABLE', trimMaterial, item.x, 0.72, item.z, 1.15, 0.12, 0.9);
+      addBox('INTERIOR_DINING_TABLE_LEG', furnitureMaterial, item.x, 0.36, item.z, 0.12, 0.66, 0.12);
+    } else if (item.type === 'waiting-seat') {
+      addBox('INTERIOR_WAITING_SEAT', furnitureMaterial, item.x, 0.34, item.z, 0.82, 0.62, 0.72);
     }
   }
   group.userData = { buildingId: layout.buildingId, estimated: true, roomCount: layout.rooms.length };
