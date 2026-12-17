@@ -104,9 +104,19 @@ function createBusStopShelterAssets(THREE) {
     ctx.fillStyle='#f0c77e';ctx.font='bold 38px Tahoma,Arial';ctx.fillText('خطوط ۱  •  ۲  •  ۳',256,174);
   }
   const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+  const terminalCanvas=document.createElement('canvas');terminalCanvas.width=512;terminalCanvas.height=256;
+  const terminalContext=terminalCanvas.getContext('2d');
+  if(terminalContext){
+    terminalContext.fillStyle='#102b43';terminalContext.fillRect(0,0,512,256);
+    terminalContext.strokeStyle='#e2b65f';terminalContext.lineWidth=12;terminalContext.strokeRect(8,8,496,240);
+    terminalContext.direction='rtl';terminalContext.textAlign='center';terminalContext.textBaseline='middle';
+    terminalContext.fillStyle='#fff';terminalContext.font='bold 54px Tahoma,Arial';terminalContext.fillText('پایانه اتوبوس',256,100);
+    terminalContext.fillStyle='#f0c77e';terminalContext.font='bold 30px Tahoma,Arial';terminalContext.fillText('سکوهای سوار و پیاده شدن',256,174);
+  }
+  const terminalSignTexture=new THREE.CanvasTexture(terminalCanvas);terminalSignTexture.colorSpace=THREE.SRGBColorSpace;
   const makeMaterial=(color,extra={})=>new THREE.MeshStandardMaterial({color,roughness:.72,...extra});
   return {
-    geometry,texture,
+    geometry,texture,terminalSignTexture,
     roof:makeMaterial(0x24465c),
     post:makeMaterial(0x647783,{metalness:.48,roughness:.5}),
     bench:makeMaterial(0x9b7044),
@@ -115,9 +125,8 @@ function createBusStopShelterAssets(THREE) {
     terminalWall:makeMaterial(0xe4dfd1,{roughness:.88}),
     terminalGlass:makeMaterial(0x78a9b9,{metalness:.12,roughness:.22,transparent:true,opacity:.72}),
     terminalBench:makeMaterial(0x8c6844),
-    terminalSignTexture:(()=>{const c=document.createElement('canvas');c.width=512;c.height=256;const g=c.getContext('2d');if(g){g.fillStyle='#102b43';g.fillRect(0,0,512,256);g.strokeStyle='#e2b65f';g.lineWidth=12;g.strokeRect(8,8,496,240);g.direction='rtl';g.textAlign='center';g.textBaseline='middle';g.fillStyle='#fff';g.font='bold 54px Tahoma,Arial';g.fillText('پایانه اتوبوس',256,100);g.fillStyle='#f0c77e';g.font='bold 30px Tahoma,Arial';g.fillText('سکوهای سوار و پیاده شدن',256,174);}const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;})(),
-    terminalSign:makeMaterial(0xffffff,{roughness:.62}),
-    dispose(){geometry.dispose();texture.dispose();this.terminalSignTexture.dispose();this.roof.dispose();this.post.dispose();this.bench.dispose();this.sign.dispose();this.terminalRoof.dispose();this.terminalWall.dispose();this.terminalGlass.dispose();this.terminalBench.dispose();this.terminalSign.dispose();}
+    terminalSign:makeMaterial(0xffffff,{map:terminalSignTexture,roughness:.62}),
+    dispose(){geometry.dispose();texture.dispose();terminalSignTexture.dispose();this.roof.dispose();this.post.dispose();this.bench.dispose();this.sign.dispose();this.terminalRoof.dispose();this.terminalWall.dispose();this.terminalGlass.dispose();this.terminalBench.dispose();this.terminalSign.dispose();}
   };
 }
 function createBusStopShelterGroup(THREE,key,stops,roadSegments,heightAt,assets) {
