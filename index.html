@@ -342,7 +342,7 @@ import { createGemmaNpcClient } from "./src/systems/gemma-npc.js";
 import { loadCommunityEnvironmentAssets } from "./src/world/community-environment-assets.js";
 import { createTrafficSimulation } from "./src/systems/traffic-ai.js";
 import { createTaxiRoadTrip, advanceTaxiRoadTrip } from "./src/systems/taxi-service.js";
-import { dispatchNearestTaxi } from "./src/systems/taxi-dispatch.js";
+import { dispatchNearestTaxi, cancelTaxiDispatch } from "./src/systems/taxi-dispatch.js";
 import { getLawSummary, reportOffense, payFine, requestCourtReview, resolveCourtCase } from "./src/systems/law-system.js";
 import { DEFAULT_CHARACTER_PROFILE, normalizeCharacterProfile, deriveCharacterFromPrompt, validateCharacterReferenceImage } from "./src/systems/character-studio.js";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js";
@@ -388,6 +388,17 @@ function updateTaxiRide(seconds){
  }
  window.__AHVAZ_TAXI_RIDE__={status:step.done?'arriving':ride.stage==='pickup'?'taxi-en-route':'in-progress',stage:ride.stage,destination:ride.destinationName,distanceMeters:ride.trip.distanceMeters,fare:ride.trip.fare,progress:step.progress};
  if(step.done){activeTaxiRide=null;scene.remove(ride.vehicle);player.position.set(ride.destination.x,y,ride.destination.z);state.x=ride.destination.x;state.z=ride.destination.z;player.visible=state.cameraMode!=='first';advanceCityMinutes(state,ride.trip.durationMinutes,()=>1);acc=0;if(ahvazRoadStream)ahvazRoadStream.update(state.x,state.z);if(ahvazBuildingStream){ahvazBuildingStream.update(state.x,state.z);cityBuildingFootprints=ahvazBuildingStream.footprints;}window.__AHVAZ_TAXI_RIDE__={status:'completed',destination:ride.destinationName,distanceMeters:ride.trip.distanceMeters,fare:ride.trip.fare,progress:1};say('به '+ride.destinationName+' رسیدی. کرایه: '+fmt(ride.trip.fare)+' تومان · مسیر خیابانی: '+fmt(ride.trip.distanceMeters)+' متر.');update();saveGame();}
+}
+function cancelActiveTaxiRide(){
+ const ride=activeTaxiRide;if(!ride)return false;
+ const result=cancelTaxiDispatch({stage:ride.stage,fare:ride.stage==='pickup'?(ride.destinationTrip?.fare||0):ride.trip?.fare||0});
+ if(!result.ok)return false;
+ scene.remove(ride.vehicle);activeTaxiRide=null;state.money+=result.refund;
+ const y=ahvazHeightGrid?sampleTerrainHeight(ahvazHeightGrid,state.x,state.z):0;
+ player.position.set(state.x,y===null?0:y,state.z);player.visible=state.cameraMode!=='first';acc=0;
+ window.__AHVAZ_TAXI_RIDE__={status:'cancelled',refund:result.refund};
+ say(result.refund>0?'درخواست تاکسی لغو شد؛ کرایه به کیف پول برگشت.':'سفر تاکسی لغو شد؛ کرایه پس از سوار شدن قابل بازگشت نیست.');
+ update();saveGame();return true;
 }
 function renderNpcChat(){
  const log=$('#npcChatLog');log.replaceChildren();
@@ -467,6 +478,7 @@ async function openCityMap(){
  }catch(error){say('نقشه تعاملی بارگذاری نشد؛ اتصال اینترنت را بررسی کن.');console.error('AHVAZ map view:',error);}
 }
 function action(a){
+if(a==='taxiCancel'){cancelActiveTaxiRide();return}
 if(typeof a==='string'&&a.startsWith('taxiTo:')){
  const destination=cityPois.find(p=>String(p.id)===a.slice(7));
  if(!destination){say('مقصد دیگر روی نقشه در دسترس نیست؛ فهرست مقصدها را دوباره باز کن.');return}
@@ -487,7 +499,7 @@ if(typeof a==='string'&&a.startsWith('taxiTo:')){
  scene.add(vehicle);vehicle.position.set(dispatch.taxi.x,0,dispatch.taxi.z);
  activeTaxiRide={trip:dispatch.pickupTrip,destinationTrip:trip,stage:'pickup',pickupDistanceMeters:dispatch.pickupDistanceMeters,vehicle,destination:{x:destination.x,z:destination.z},destinationName:mappedPoiTitle(destination)};
  player.visible=false;acc=0;window.__AHVAZ_TAXI_RIDE__={status:'taxi-en-route',stage:'pickup',taxiId:dispatch.taxi.id,pickupDistanceMeters:dispatch.pickupDistanceMeters,pickupEtaMinutes:dispatch.pickupEtaMinutes,destination:activeTaxiRide.destinationName,distanceMeters:trip.distanceMeters,fare:trip.fare,progress:0};
- say('تاکسی از نزدیک‌ترین مسیر خیابانی اعزام شد. زمان رسیدن تخمینی: '+dispatch.pickupEtaMinutes+' دقیقه.');update();saveGame();return;
+ say('تاکسی از نزدیک‌ترین مسیر خیابانی اعزام شد. زمان رسیدن تخمینی: '+dispatch.pickupEtaMinutes+' دقیقه.');popup('درخواست تاکسی ثبت شد','خودرو در راه است. زمان رسیدن تخمینی: '+dispatch.pickupEtaMinutes+' دقیقه.',[{label:'لغو درخواست',action:'taxiCancel'}]);update();saveGame();return;
 }
 if(typeof a==='string'&&a.startsWith('payFine:')){const result=payFine(state,a.slice(8));say(result.message);update();return}
 if(typeof a==='string'&&a.startsWith('courtReview:')){const result=requestCourtReview(state,a.slice(12));say(result.message);update();return}
