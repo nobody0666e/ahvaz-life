@@ -30,3 +30,15 @@ export function dispatchNearestTaxi(network, taxis, pickup) {
   if (!candidates.length) return { ok: false, reason: 'no-reachable-taxi' };
   return { ok: true, ...candidates[0] };
 }
+
+/**
+ * Cancel an active ride. A pickup cancellation is fully refundable;
+ * once the passenger is aboard, the fare is retained.
+ */
+export function cancelTaxiDispatch(ride) {
+  if (!ride || ride.status === 'completed' || ride.status === 'cancelled') {
+    return { ok: false, reason: 'no-active-ride', refund: 0 };
+  }
+  const refund = ride.stage === 'pickup' ? Math.max(0, Number(ride.fare) || 0) : 0;
+  return { ok: true, status: 'cancelled', refund };
+}
