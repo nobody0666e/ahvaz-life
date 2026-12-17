@@ -6,9 +6,9 @@ test('signal offsets are deterministic and wrap across cycles',()=>{const signal
 
 test('player vehicle cannot cross a red or amber stop line',()=>{
  assert.equal(getAhvazSignalMovementLimit(8,2,'red'),2);
- assert.equal(getAhvazSignalMovementLimit(4,2,'red'),0.6);
+ assert.ok(Math.abs(getAhvazSignalMovementLimit(4,2,'red')-0.6)<1e-12);
  assert.equal(getAhvazSignalMovementLimit(2,2,'red'),0);
- assert.equal(getAhvazSignalMovementLimit(4,2,'amber'),0.6);
+ assert.ok(Math.abs(getAhvazSignalMovementLimit(4,2,'amber')-0.6)<1e-12);
 });
 test('player vehicle proceeds on green',()=>{
  assert.equal(getAhvazSignalMovementLimit(2,2,'green'),2);
