@@ -66,7 +66,7 @@ export function buildBuildingInteriorLayout(building, options = {}) {
   const entrance = {
     x: Math.max(minX + 0.8, Math.min(maxX - 0.8, requestedEntrance.x)),
     z: Math.max(minZ + 0.8, Math.min(maxZ - 0.8, requestedEntrance.z)),
-    width: Math.min(1.15, Math.max(0.85, Number(options.entranceWidth) || 1.05)),
+    width: Math.min(1.15, Math.max(0.85, Number(options.entrance?.width ?? options.entranceWidth) || 1.05)),
     side: entranceSide
   };
 
