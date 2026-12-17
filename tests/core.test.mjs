@@ -33,11 +33,15 @@ test('NPC social simulation saves distinct daily routines and processes nearby c
   });
   const driver = makeCitizen('driver', 'راننده تاکسی', 0);
   const student = makeCitizen('student', 'دانشجو', 1);
-  const social = createNpcSocialSimulation([driver, student]);
+  const repairman = makeCitizen('repairman', 'تعمیرکار ساختمان', 2);
+  const social = createNpcSocialSimulation([driver, student, repairman]);
   assert.equal(driver.social.routine.workStart, 6);
   assert.equal(student.social.routine.workStart, 8);
   assert.equal(getNpcActivity(7, driver.role, driver.social.routine), 'work');
   assert.equal(getNpcActivity(7, student.role, student.social.routine), 'morning');
+  assert.equal(repairman.social.routine.workStart, 7);
+  assert.equal(getNpcActivity(8, repairman.role, repairman.social.routine), 'work');
+  assert.equal(getNpcActivity(21, repairman.role, repairman.social.routine), 'home');
   social.update({ day: 1, hour: 8, minute: 0 });
   const firstCount = social.interactions;
   social.update({ day: 1, hour: 8, minute: 0 });
