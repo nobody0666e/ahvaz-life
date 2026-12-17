@@ -19,7 +19,7 @@ export async function createTrafficSimulation(cars, roadNetwork) {
   const agents = (cars || []).map((car,index) => {
     const vehicle = new YUKA.Vehicle();
     vehicle.position.set(car.x,0,car.z);
-    vehicle.maxSpeed = 3.2 + (index % 4) * 0.65;
+    vehicle.maxSpeed = car?.isBus ? 4.1 : 3.2 + (index % 4) * 0.65;
     vehicle.maxForce = 8;
     vehicle.mass = 1;
     vehicle.updateNeighborhood = true;
