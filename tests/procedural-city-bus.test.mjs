@@ -15,6 +15,7 @@ class Mesh {
   constructor(geometry, material) {
     this.geometry = geometry;
     this.material = material;
+    this.userData = {};
     this.position = { set(x,y,z) { Object.assign(this,{x,y,z}); } };
     this.rotation = { x: 0, y: 0, z: 0 };
     this.castShadow = false;
