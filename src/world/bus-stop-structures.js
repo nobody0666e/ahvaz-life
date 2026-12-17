@@ -88,3 +88,22 @@ export function findAhvazBusRoadRoute(roadNetwork, fromStop, toStop) {
   route.reverse();
   return { nodes: route, distance: startDistance + distances.get(goalId) + goalDistance };
 }
+
+
+// Merge live Overpass and offline chunk records without inventing stop locations.
+export function collectAhvazBusStopRecords(...sources) {
+  const records = new Map();
+  for (const source of sources) {
+    for (const stop of Array.isArray(source) ? source : []) {
+      if (!Number.isFinite(stop?.x) || !Number.isFinite(stop?.z)) continue;
+      const tags = stop.tags || {};
+      const isMappedStop = tags.highway === 'bus_stop'
+        || tags.amenity === 'bus_station'
+        || ['platform', 'stop_position', 'station'].includes(String(tags.public_transport || ''));
+      if (!isMappedStop) continue;
+      const id = String(stop.id ?? `mapped:${Math.round(stop.x * 10)}:${Math.round(stop.z * 10)}`);
+      if (!records.has(id)) records.set(id, { ...stop, id, tags: { ...tags } });
+    }
+  }
+  return [...records.values()];
+}
