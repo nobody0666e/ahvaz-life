@@ -20,6 +20,7 @@ test('a mapped footway crossing a mapped residential road creates a zebra crossi
   assert.equal(crossings[0].stripeCount, 7);
   assert.ok(crossings[0].span > 7);
   assert.equal(crossings[0].inferred, true);
+  assert.equal(crossings[0].stopLineOffset, 2.8);
 });
 
 test('a footway ending at the mapped road edge can still infer a crossing', () => {

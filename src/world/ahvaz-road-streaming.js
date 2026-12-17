@@ -47,6 +47,12 @@ function makePedestrianCrossings(THREE,transforms,key,heightAt){
   const vertices=[],uvs=[],indices=[];
   for(const crossing of transforms){
     const ux=Math.cos(crossing.yaw),uz=Math.sin(crossing.yaw),nx=-uz,nz=ux;
+    // Stop bars sit on both approaches, before the zebra stripes.
+    const stopOffset=crossing.stopLineOffset||2.8;
+    for(const direction of [-1,1]){
+      const sx=crossing.x+ux*stopOffset*direction,sz=crossing.z+uz*stopOffset*direction;
+      pushRoadQuad(vertices,uvs,indices,{x:sx+nx*crossing.span/2,z:sz+nz*crossing.span/2},{x:sx-nx*crossing.span/2,z:sz-nz*crossing.span/2},.09,.068,heightAt);
+    }
     const count=crossing.stripeCount||7,pitch=crossing.stripePitch||.72,thickness=crossing.stripeThickness||.36;
     for(let i=0;i<count;i++){
       const along=(i-(count-1)/2)*pitch,cx=crossing.x+ux*along,cz=crossing.z+uz*along;

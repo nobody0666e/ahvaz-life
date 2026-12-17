@@ -144,6 +144,7 @@ export function buildAhvazCrosswalkTransforms(segments = [], ways = [], options 
         stripeCount: 7,
         stripePitch: 0.72,
         stripeThickness: 0.36,
+        stopLineOffset: 2.8,
         inferred: true
       });
       if (result.length >= maxTotal) return result;
