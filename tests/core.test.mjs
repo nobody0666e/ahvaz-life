@@ -1145,13 +1145,13 @@ test('live world creates a persistent taxi fleet from OSM roads and streams visi
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const world = readFileSync(new URL('../src/world/taxi-fleet-world.js', import.meta.url), 'utf8');
   assert.ok(html.includes('createAhvazTaxiFleetWorld({THREE:T,scene,roadNodes:citizenRoadNetwork.nodes,count:12})'));
-  assert.ok(html.includes('taxiFleetWorld.update({x:player.position.x,z:player.position.z},dt)'));
+  assert.ok(html.includes('taxiFleetWorld.update({x:player.position.x,z:player.position.z},dt,'));
   assert.ok(html.includes('window.__AHVAZ_TAXI_FLEET__'));
   assert.ok(world.includes('AHVAZ_IDLE_TAXI_'));
   assert.ok(world.includes('visibleRadius = 240'));
   assert.ok(world.includes('chooseTaxiPatrolEdge'));
   assert.ok(world.includes('state.speed * remaining'));
-  assert.ok(html.includes('taxiFleetWorld.update({x:player.position.x,z:player.position.z},dt)'));
+  assert.ok(html.includes('taxiFleetWorld.update({x:player.position.x,z:player.position.z},dt,'));
   assert.ok(world.includes('setAvailability'));
 });
 
@@ -1193,7 +1193,7 @@ test('Snapp app is connected to mapped-road taxi dispatch and trip completion in
   assert.ok(html.includes("a.startsWith('taxiTo:')"));
   assert.ok(html.includes('dispatchNearestTaxi(citizenRoadNetwork,fleet'));
   assert.ok(html.includes('function updateTaxiRide(seconds)'));
-  assert.ok(html.includes('advanceTaxiRoadTrip(ride.trip,seconds)'));
+  assert.ok(html.includes('advanceTaxiRoadTrip(ride.trip,seconds,{getSignalDirective:'));
   assert.ok(html.includes('if(activeTaxiRide)updateTaxiRide(dt)'));
   assert.ok(html.includes("target==='snapp'?'taxi':target"));
   assert.ok(html.includes('taxiFleetWorld.setAvailability(dispatch.taxi.id,false)'));
