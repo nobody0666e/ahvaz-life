@@ -56,6 +56,10 @@ test('citizen bus boarding and disembarking are connected to the active bus trip
   assert.ok(ai.includes('function setTransitBusPosition'));
   assert.ok(ai.includes('function disembarkAtBusStop'));
   assert.ok(ai.includes('get onboardPassengers()'));
+  assert.ok(ai.includes('function placePassengerInCabin(agent)'));
+  assert.ok(ai.includes('agent.busSeatIndex = freeSeats[index]'));
+  assert.ok(ai.includes('citizen.p.visible = true'));
+  assert.ok(html.includes('transparent:true,opacity:.18,depthWrite:false'));
   assert.ok(html.includes('citizenAI?.boardAtBusStop(origin)'));
   assert.ok(html.includes('citizenAI?.boardAtBusStop(sample.stop)'));
   assert.ok(html.includes('citizenAI?.disembarkAtBusStop(completed.to)'));
