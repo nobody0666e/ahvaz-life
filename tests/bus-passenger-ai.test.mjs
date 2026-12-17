@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { DEFAULT_BUS_PASSENGER_CAPACITY, getBusPassengerCapacity, planPassengerBoarding, planPassengerAlighting } from '../src/systems/bus-passenger-ai.js';
+import { DEFAULT_BUS_PASSENGER_CAPACITY, getBusPassengerCapacity, getAvailableBusBoardingCapacity, planPassengerBoarding, planPassengerAlighting } from '../src/systems/bus-passenger-ai.js';
 
 const citizen = (id, x, z, visible = true) => ({
   id, onBus: false, p: { visible, position: { x, z } }
@@ -107,4 +107,14 @@ test('passenger transition interpolation eases between queue and bus door', asyn
   const middle = interpolatePassengerPosition({ x: 0, z: 0 }, { x: 10, z: 4 }, 0.5);
   assert.deepEqual(middle, { x: 5, y: 0, z: 2 });
   assert.equal(interpolatePassengerPosition({ x: NaN, z: 0 }, { x: 1, z: 1 }, 0.5), null);
+});
+
+
+test('available boarding capacity reserves seats for passengers already in transition', () => {
+  assert.equal(getAvailableBusBoardingCapacity(30, 12, 3), 15);
+  assert.equal(getAvailableBusBoardingCapacity(30, 30, 0), 0);
+  assert.equal(getAvailableBusBoardingCapacity(30, 29, 4), 0);
+  assert.equal(getAvailableBusBoardingCapacity(12, 5, 2), 5);
+  assert.equal(getAvailableBusBoardingCapacity(-1, 0, 0), DEFAULT_BUS_PASSENGER_CAPACITY);
+  assert.equal(getAvailableBusBoardingCapacity(10000, 0, 0), 100);
 });
