@@ -153,3 +153,20 @@ test('mapped bus terminals receive distinct larger terminal structures instead o
   assert.ok(road.includes('سکوهای سوار و پیاده شدن'));
   assert.ok(road.includes('terminalCount:terminals.length'));
 });
+
+
+test('autonomous buses render independent Persian line and destination displays', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('function createAutonomousBusRouteSign(visual,lineIndex)'));
+  assert.ok(html.includes("ctx.fillText('خط '+lineLabel"));
+  assert.ok(html.includes("ctx.fillText('مقصد: '+name"));
+  assert.ok(html.includes('routeSign:createAutonomousBusRouteSign(visual,lineIndex)'));
+  assert.ok(html.includes('updateAutonomousBusRouteSign(bus)'));
+});
+
+test('mapped bus stops and terminals include visible boarding bay markers', () => {
+  const road = readFileSync(new URL('../src/world/ahvaz-road-streaming.js', import.meta.url), 'utf8');
+  assert.ok(road.includes('AHVAZ_BUS_STOP_BOARDING_BAYS'));
+  assert.ok(road.includes('AHVAZ_TERMINAL_BOARDING_BAYS'));
+  assert.ok(road.includes('boarding:makeMaterial'));
+});

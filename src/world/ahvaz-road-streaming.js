@@ -126,7 +126,8 @@ function createBusStopShelterAssets(THREE) {
     terminalGlass:makeMaterial(0x78a9b9,{metalness:.12,roughness:.22,transparent:true,opacity:.72}),
     terminalBench:makeMaterial(0x8c6844),
     terminalSign:makeMaterial(0xffffff,{map:terminalSignTexture,roughness:.62}),
-    dispose(){geometry.dispose();texture.dispose();terminalSignTexture.dispose();this.roof.dispose();this.post.dispose();this.bench.dispose();this.sign.dispose();this.terminalRoof.dispose();this.terminalWall.dispose();this.terminalGlass.dispose();this.terminalBench.dispose();this.terminalSign.dispose();}
+    boarding:makeMaterial(0xd4a34c,{roughness:.86}),
+    dispose(){geometry.dispose();texture.dispose();terminalSignTexture.dispose();this.roof.dispose();this.post.dispose();this.bench.dispose();this.sign.dispose();this.terminalRoof.dispose();this.terminalWall.dispose();this.terminalGlass.dispose();this.terminalBench.dispose();this.terminalSign.dispose();this.boarding.dispose();}
   };
 }
 function createBusStopShelterGroup(THREE,key,stops,roadSegments,heightAt,assets) {
@@ -160,6 +161,7 @@ function createBusStopShelterGroup(THREE,key,stops,roadSegments,heightAt,assets)
       {offset:[1.48,1.15,.76],scale:[.12,2.3,.12]}
     ]);
     addInstances(shelters,'AHVAZ_BUS_STOP_BENCHES',assets.bench,transforms,[{offset:[0,.52,.34],scale:[2.15,.12,.48]}]);
+    addInstances(shelters,'AHVAZ_BUS_STOP_BOARDING_BAYS',assets.boarding,transforms,[{offset:[0,.105,1.28],scale:[3.05,.07,.42]}]);
     addInstances(shelters,'AHVAZ_BUS_STOP_ROUTE_SIGNS',assets.sign,transforms,[{offset:[0,1.88,-.91],scale:[.92,.58,.08]}]);
     shelters.userData={count:transforms.length,stopIds:transforms.map(stop=>stop.id)};
     group.add(shelters);
@@ -177,6 +179,7 @@ function createBusStopShelterGroup(THREE,key,stops,roadSegments,heightAt,assets)
     ]);
     addInstances(terminalGroup,'AHVAZ_TERMINAL_TICKET_OFFICES',assets.terminalWall,terminals,[{offset:[-2.65,1.45,-.65],scale:[2.6,2.9,2.35]}]);
     addInstances(terminalGroup,'AHVAZ_TERMINAL_TICKET_WINDOWS',assets.terminalGlass,terminals,[{offset:[-2.65,1.8,.56],scale:[1.65,.78,.045]}]);
+    addInstances(terminalGroup,'AHVAZ_TERMINAL_BOARDING_BAYS',assets.boarding,terminals,[{offset:[0,.105,3.35],scale:[7.4,.07,.58]}]);
     addInstances(terminalGroup,'AHVAZ_TERMINAL_BENCHES',assets.terminalBench,terminals,[
       {offset:[1.2,.55,.95],scale:[2.4,.14,.5]},
       {offset:[3.1,.55,-.85],scale:[1.7,.14,.5]}

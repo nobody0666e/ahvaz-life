@@ -712,6 +712,37 @@ for(const wx of [-1.22,1.22])for(const wz of [-2.35,2.35]){
 }
 busVisual.visible=false;scene.add(busVisual);
 
+// Per-vehicle Persian route displays: each autonomous bus owns one small canvas texture.
+function createAutonomousBusRouteSign(visual,lineIndex){
+ const canvas=document.createElement('canvas');canvas.width=768;canvas.height=192;
+ const ctx=canvas.getContext('2d');
+ const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
+ const material=new T.MeshBasicMaterial({map:texture,side:T.DoubleSide});
+ const geometry=new T.PlaneGeometry(1.72,.43);
+ const placements=[
+  {x:1.245,y:2.86,z:.12,ry:Math.PI/2},
+  {x:-1.245,y:2.86,z:.12,ry:-Math.PI/2},
+  {x:0,y:2.82,z:3.685,ry:0}
+ ];
+ for(const p of placements){const mesh=new T.Mesh(geometry,material);mesh.position.set(p.x,p.y,p.z);mesh.rotation.y=p.ry;mesh.name='AHVAZ_BUS_ROUTE_DISPLAY';visual.add(mesh);}
+ const digits=['۱','۲','۳','۴','۵','۶','۷','۸','۹'];
+ const lineLabel=digits[lineIndex]||String(lineIndex+1);
+ function update(destination){
+  const tags=destination?.tags||{};
+  const name=String(tags['name:fa']||tags.name||tags['name:en']||'مقصد بعدی').trim().slice(0, thirty=30);
+  if(!ctx)return;
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle='#092b3c';ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.strokeStyle='#e7bd65';ctx.lineWidth=12;ctx.strokeRect(7,7,canvas.width-14,canvas.height-14);
+  ctx.direction='rtl';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillStyle='#f0c77e';ctx.font='bold 43px Tahoma,Arial';ctx.fillText('خط '+lineLabel,canvas.width/2,58);
+  ctx.fillStyle='#fff';ctx.font='bold 48px Tahoma,Arial';ctx.fillText('مقصد: '+name,canvas.width/2,132,canvas.width-55);
+  texture.needsUpdate=true;
+ }
+ update(null);
+ return {update,texture,material,geometry};
+}
+function updateAutonomousBusRouteSign(bus){bus.routeSign?.update(bus.to);}
 // Three staggered autonomous lines reuse one low-poly bus model and follow OSM routes.
 const autonomousCityBuses=[];
 const autonomousBusLineColors=[0xf0c94b,0x3f9f91,0xd8754d];
@@ -727,7 +758,7 @@ function dispatchAutonomousCityBus(bus){
   if(!route||!Array.isArray(route.nodes)||route.nodes.length<2)continue;
   const trip=createAhvazBusTrip(route,{from,to,speed:10.5,stops:mappedBusStopRecords,dwellSeconds:7,maxIntermediateStops:8});
   if(!trip)continue;
-  bus.trip=trip;bus.from=from;bus.to=to;bus.visual.visible=true;
+  bus.trip=trip;bus.from=from;bus.to=to;bus.visual.visible=true;updateAutonomousBusRouteSign(bus);
   const busId='city-'+bus.lineIndex;
   const first=sampleAhvazBusTrip(trip);
   if(first){bus.visual.position.set(first.x,0,first.z);bus.visual.rotation.y=first.yaw;citizenAI?.setTransitBusPosition(first,busId);}
@@ -745,7 +776,8 @@ function ensureAutonomousCityBuses(){
   const body=visual.children[0];
   if(body?.material){body.material=body.material.clone();body.material.color.setHex(autonomousBusLineColors[lineIndex]);}
   scene.add(visual);
-  autonomousCityBuses.push({lineIndex,visual,trip:null,from:null,to:null,launchDelaySeconds:lineIndex*35,retrySeconds:0});
+  const bus={lineIndex,visual,trip:null,from:null,to:null,routeSign:createAutonomousBusRouteSign(visual,lineIndex),launchDelaySeconds:lineIndex*35,retrySeconds:0};
+  autonomousCityBuses.push(bus);
  }
 }
 function updateAutonomousCityBuses(dt){
@@ -780,7 +812,7 @@ function updateAutonomousCityBuses(dt){
    if(reverse&&Array.isArray(reverse.nodes)&&reverse.nodes.length>1){
     const trip=createAhvazBusTrip(reverse,{from:previousTo,to:previousFrom,speed:10.5,stops:mappedBusStopRecords,dwellSeconds:7,maxIntermediateStops:8});
     if(trip){
-     bus.trip=trip;bus.from=previousTo;bus.to=previousFrom;
+     bus.trip=trip;bus.from=previousTo;bus.to=previousFrom;updateAutonomousBusRouteSign(bus);
      const first=sampleAhvazBusTrip(trip);
      if(first)citizenAI?.setTransitBusPosition(first,busId);
      const boarded=citizenAI?.boardAtBusStop(previousTo,{capacity:8,radius:18,busId})||0;
