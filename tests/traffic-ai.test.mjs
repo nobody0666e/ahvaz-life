@@ -40,3 +40,26 @@ test('invalid POI collections produce no bus route stops', () => {
   assert.deepEqual(getAhvazBusRouteStops(null), []);
   assert.deepEqual(getAhvazBusRouteStops([null, {}, { x: 0, z: 0, tags: {} }]), []);
 });
+
+
+test('bus stop queue orientation follows the nearest mapped road segment', async () => {
+  const { getBusStopRoadYaw, getAhvazBusRouteStops } = await import('../src/systems/traffic-ai.js');
+  const roadNetwork = {
+    nodes: [
+      { id: 'a', x: 0, z: 0, edges: [{ id: 'b' }] },
+      { id: 'b', x: 10, z: 0, edges: [{ id: 'a' }] }
+    ]
+  };
+  const stop = { x: 5, z: 2 };
+  assert.ok(Math.abs(getBusStopRoadYaw(stop, roadNetwork)) < 1e-8);
+  const mapped = getAhvazBusRouteStops([
+    { id: 'platform', x: 5, z: 2, tags: { public_transport: 'platform' } }
+  ], roadNetwork);
+  assert.equal(mapped.length, 1);
+  assert.ok(Math.abs(mapped[0].yaw) < 1e-8);
+});
+
+test('road yaw safely handles stops without adjacent mapped road edges', async () => {
+  const { getBusStopRoadYaw } = await import('../src/systems/traffic-ai.js');
+  assert.equal(getBusStopRoadYaw({ x: 1, z: 2 }, { nodes: [{ id: 'isolated', x: 0, z: 0, edges: [] }] }), null);
+});
