@@ -3,7 +3,7 @@ const LEGACY_KEYS = ['ahvaz-life-save-v4', 'ahvaz-life-save-v3', 'ahvaz-life-sav
 export const DEFAULT_STATE = Object.freeze({
   saveVersion: 5, x: -2550, z: -2600, money: 500000, energy: 100,
   hour: 8, minute: 0, home: false, inCar: false, inMotorcycle: false, food: 2,
-  bankBalance: 0, homeUtilityDebt: 0, rentalHome: Object.freeze({ active: false, daysRemaining: 0, dailyRent: 180000, rentDebt: 0, deposit: 360000 }),
+  bankBalance: 0, homeUtilityDebt: 0, rentalHome: Object.freeze({ active: false, status: 'none', daysRemaining: 0, dailyRent: 180000, rentDebt: 0, deposit: 360000, depositHeld: false, prepaidDays: 0, contractStartDay: 0, renewals: 0, landlordId: 'landlord-mahmoud', landlordName: 'محمود مرادی' }),
   inventory: Object.freeze({ food: 2, water: 2, console: false, laptop: false, pc: false }),
   phone: Object.freeze({ number: '0912-000-0000', carrier: 'ایرانسل (شماره نمایشی)', credit: 20000, dataGb: 5, dataExpiryDay: 30 }),
   job: Object.freeze({ title: 'فروشنده فروشگاه', level: 1, xp: 0 }),
