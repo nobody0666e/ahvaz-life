@@ -14,6 +14,41 @@ function loadYuka() {
   return yukaPromise;
 }
 
+export function syncBusPassengerVisuals(bus) {
+  if (!bus?.userData) return;
+  const passengers = Array.isArray(bus.userData.passengers) ? bus.userData.passengers : [];
+  const onboard = passengers
+    .map(passenger => passenger?.citizen)
+    .filter(citizen => citizen?.onBus === true);
+  const visuals = Array.isArray(bus.userData.passengerVisuals) ? bus.userData.passengerVisuals : [];
+  const assigned = new Set();
+
+  // Preserve each rider's visual slot while they remain onboard. This keeps
+  // identities stable when another passenger boards or leaves the vehicle.
+  for (const visual of visuals) {
+    const citizen = onboard.find(candidate => candidate === visual.userData?.citizen);
+    if (citizen) {
+      visual.visible = true;
+      assigned.add(citizen);
+    } else {
+      visual.visible = false;
+      visual.userData.citizen = null;
+      visual.userData.citizenId = null;
+    }
+  }
+
+  for (const citizen of onboard) {
+    if (assigned.has(citizen)) continue;
+    const visual = visuals.find(candidate => !candidate.visible && !candidate.userData?.citizen);
+    if (!visual) break;
+    visual.userData.citizen = citizen;
+    visual.userData.citizenId = citizen.id ?? citizen.citizenId ?? null;
+    visual.visible = true;
+    assigned.add(citizen);
+  }
+  bus.userData.visiblePassengerCount = onboard.length;
+}
+
 export function getBusStopRoadYaw(stop, roadNetwork, nodeIndex = null) {
   if (!Number.isFinite(stop?.x) || !Number.isFinite(stop?.z)) return null;
   const nodes = Array.isArray(roadNetwork?.nodes) ? roadNetwork.nodes : [];
@@ -191,41 +226,6 @@ export async function createTrafficSimulation(cars, roadNetwork) {
       } else active.push(transition);
     }
     agent.passengerTransitions = active;
-  }
-
-  function syncBusPassengerVisuals(bus) {
-    if (!bus?.userData) return;
-    const passengers = Array.isArray(bus.userData.passengers) ? bus.userData.passengers : [];
-    const onboard = passengers
-      .map(passenger => passenger?.citizen)
-      .filter(citizen => citizen?.onBus === true);
-    const visuals = Array.isArray(bus.userData.passengerVisuals) ? bus.userData.passengerVisuals : [];
-    const assigned = new Set();
-
-    // Preserve each rider's visual slot while they remain onboard. This keeps
-    // identities stable when another passenger boards or leaves the vehicle.
-    for (const visual of visuals) {
-      const citizen = onboard.find(candidate => candidate === visual.userData?.citizen);
-      if (citizen) {
-        visual.visible = true;
-        assigned.add(citizen);
-      } else {
-        visual.visible = false;
-        visual.userData.citizen = null;
-        visual.userData.citizenId = null;
-      }
-    }
-
-    for (const citizen of onboard) {
-      if (assigned.has(citizen)) continue;
-      const visual = visuals.find(candidate => !candidate.visible && !candidate.userData?.citizen);
-      if (!visual) break;
-      visual.userData.citizen = citizen;
-      visual.userData.citizenId = citizen.id ?? citizen.citizenId ?? null;
-      visual.visible = true;
-      assigned.add(citizen);
-    }
-    bus.userData.visiblePassengerCount = onboard.length;
   }
 
   function exchangeBusPassengers(agent) {
