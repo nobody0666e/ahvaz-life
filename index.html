@@ -343,7 +343,7 @@ import { loadGeneratedAhvazStreet } from "./src/world/generated-ahvaz-street.js"
 import { createCitizenAI } from "./src/systems/citizen-ai.js";
 import { createGemmaNpcClient } from "./src/systems/gemma-npc.js";
 import { loadCommunityEnvironmentAssets } from "./src/world/community-environment-assets.js";
-import { createTrafficSimulation, shouldAhvazBusWaitAtSignal } from "./src/systems/traffic-ai.js";
+import { createTrafficSimulation, shouldAhvazBusWaitAtSignal, applyAhvazVehicleLightState } from "./src/systems/traffic-ai.js";
 import { getLawSummary, reportOffense, payFine, requestCourtReview, resolveCourtCase } from "./src/systems/law-system.js";
 import { DEFAULT_CHARACTER_PROFILE, normalizeCharacterProfile, deriveCharacterFromPrompt, validateCharacterReferenceImage } from "./src/systems/character-studio.js";
 
@@ -637,7 +637,9 @@ function updateAhvazClimate(){
  const climate=getAhvazSolarState({hour:state.hour,minute:state.minute,dayOfYear});
  const heat=getAhvazHeatState({hour:state.hour,minute:state.minute,dayOfYear});
  currentSolarState=climate;
- if(trafficAI)trafficAI.setHeadlightsEnabled(climate.solarAltitudeDeg < -3);
+ const headlightsOn=climate.solarAltitudeDeg < -3;
+ if(trafficAI)trafficAI.setHeadlightsEnabled(headlightsOn);
+ for(const car of cars){car.lightState=car.lightState||{turnSignal:null,turnSignalOn:false,brakeLights:false};car.lightState.headlights=headlightsOn;applyAhvazVehicleLightState(car,car.lightState);}
  sun.position.set(climate.sunPosition.x,climate.sunPosition.y,climate.sunPosition.z);
  sun.intensity=climate.sunIntensity;sun.color.setHex(climate.sunColor);
  hemisphere.intensity=climate.hemisphereIntensity;hemisphere.color.setHex(climate.hemisphereSkyColor);hemisphere.groundColor.setHex(climate.groundColor);
@@ -1206,6 +1208,7 @@ function frame(){
   state.vehicle.fuel=Math.max(0,state.vehicle.fuel-dt*.06);
   if(state.vehicle.fuel<=0){state.inCar=false;say('سوخت خودرو تمام شد؛ برای ادامه سوخت‌گیری کن.')}
   const car=cars[activeCar];car.g.position.set(player.position.x,0,player.position.z);car.g.rotation.y=player.rotation.y;
+  if(car.lights){car.lights.position.set(player.position.x,car.g.position.y,player.position.z);car.lights.rotation.y=player.rotation.y;}
   if(car.visual){car.visual.position.set(player.position.x,0,player.position.z);car.visual.rotation.y=player.rotation.y}
  }
  if(state.inMotorcycle){
@@ -1228,7 +1231,7 @@ function frame(){
  }
  if((pedestrianPromptClock+=dt)>.22){pedestrianPromptClock=0;refreshPedestrianCrossingButton();}
  if(trafficAI){trafficAI.setPedestrianPresence(npcs.map(n=>({x:n.p.position.x,z:n.p.position.z})));trafficAI.update(dt);}environmentAssets.update(elapsed);
-  if(ahvazHeightGrid){for(const citizen of npcs){const y=sampleTerrainHeight(ahvazHeightGrid,citizen.p.position.x,citizen.p.position.z);if(y!==null)citizen.p.position.y=y;}for(const car of cars){const y=sampleTerrainHeight(ahvazHeightGrid,car.g.position.x,car.g.position.z);if(y!==null)car.g.position.y=y;}if(state.inMotorcycle){const y=sampleTerrainHeight(ahvazHeightGrid,motorcycle.position.x,motorcycle.position.z);if(y!==null)motorcycle.position.y=y;}}
+  if(ahvazHeightGrid){for(const citizen of npcs){const y=sampleTerrainHeight(ahvazHeightGrid,citizen.p.position.x,citizen.p.position.z);if(y!==null)citizen.p.position.y=y;}for(const car of cars){const y=sampleTerrainHeight(ahvazHeightGrid,car.g.position.x,car.g.position.z);if(y!==null)car.g.position.y=y;if(car.lights){car.lights.position.set(car.g.position.x,car.g.position.y,car.g.position.z);car.lights.rotation.y=car.g.rotation.y;}}if(state.inMotorcycle){const y=sampleTerrainHeight(ahvazHeightGrid,motorcycle.position.x,motorcycle.position.z);if(y!==null)motorcycle.position.y=y;}}
  cameraController.setMode(state.cameraMode);cameraController.update(yaw);if(state.inCar||activeBusTrip||busAtStop)player.visible=false;
  if(acc>1){acc=0;const cityEvent=advanceCityMinutes(state,2);if(!state.repairJobs?.some(job=>job.technicianId==='building-repair-hamid'))citizenAI?.releaseWorkDispatch?.('building-repair-hamid');if(cityEvent)say('رویداد شهری: '+cityEvent.title);updateAhvazClimate();update()}
  if((autosave+=dt)>30){autosave=0;saveGame()}
