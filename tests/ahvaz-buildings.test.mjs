@@ -5,7 +5,8 @@ import {
   getAhvazBuildingChunk,
   getAhvazBuildingHeight,
   getAhvazBuildingChunkKey,
-  projectAhvazBuildingCoordinate
+  projectAhvazBuildingCoordinate,
+  findNearestAhvazBuilding
 } from '../src/world/ahvaz-building-data.js';
 
 test('building dataset covers the same fixed 20km Ahvaz world',()=>{
@@ -37,4 +38,18 @@ test('building levels and fallback categories are explicitly marked as estimates
   assert.deepEqual(getAhvazBuildingHeight({'building:levels':'4'}),{meters:12.6,estimated:true});
   assert.deepEqual(getAhvazBuildingHeight({building:'house'}),{meters:3.4,estimated:true});
   assert.deepEqual(getAhvazBuildingHeight({building:'apartments'}),{meters:6.3,estimated:true});
+});
+
+test('nearest mapped building lookup filters use and respects the distance limit',()=>{
+  const chunks={'0:0':{buildings:[
+    {id:'way-home',points:[[10,10],[20,10],[20,20],[10,20],[10,10]],tags:{building:'apartments',name:'ساختمان مسکونی'}},
+    {id:'way-shop',points:[[80,80],[90,80],[90,90],[80,90],[80,80]],tags:{building:'retail',shop:'hardware'}}
+  ]}};
+  const home=findNearestAhvazBuilding(chunks,{x:14,z:14},{use:'residential',maxDistance:30});
+  assert.equal(home.id,'way-home');
+  assert.equal(home.label,'ساختمان مسکونی');
+  assert.equal(findNearestAhvazBuilding(chunks,{x:14,z:14},{use:'commercial',maxDistance:30}),null);
+  const shop=findNearestAhvazBuilding(chunks,{x:84,z:84},{use:'commercial',maxDistance:30});
+  assert.equal(shop.id,'way-shop');
+  assert.equal(findNearestAhvazBuilding(chunks,{x:500,z:500},{maxDistance:20}),null);
 });
