@@ -233,3 +233,36 @@ test('save migration initializes and sanitizes transit wallet balance', async ()
   system.save(state);
   assert.equal(JSON.parse(values.get('ahvaz-life-save-v5')).transitWalletBalance, 7500);
 });
+
+
+test('citizen transit card IDs persist and trip receipts record split fare payments', async () => {
+  const { ensureTransitCardId, recordTransitTrip } = await import('../src/systems/transit-wallet.js');
+  const state = { transitWalletBalance: 1200, money: 900, transitTripHistory: [] };
+  const id = ensureTransitCardId(state, () => 'ABC12345');
+  assert.equal(id, 'AHV-ABC12345');
+  assert.equal(ensureTransitCardId(state, () => 'SHOULDNOTCHANGE'), id);
+  const saved = recordTransitTrip(state, {
+    from: { tags: { name: 'میدان' } },
+    to: { tags: { 'name:fa': 'پایانه' } },
+    payment: { ok: true, fare: 5000, fromWallet: 1200, fromCash: 3800 },
+    timestamp: 123456
+  });
+  assert.equal(saved.ok, true);
+  assert.equal(saved.receipt.id, 'AL-000001');
+  assert.equal(saved.receipt.from, 'میدان');
+  assert.equal(saved.receipt.to, 'پایانه');
+  assert.equal(saved.receipt.fromWallet + saved.receipt.fromCash, saved.receipt.fare);
+  assert.equal(state.transitTripHistory.length, 1);
+  assert.equal(recordTransitTrip(state, { payment: { ok: false } }).ok, false);
+});
+
+test('transit receipt history is bounded to the latest twenty trips', async () => {
+  const { recordTransitTrip } = await import('../src/systems/transit-wallet.js');
+  const state = { transitTripHistory: [] };
+  for (let i = 0; i < 25; i++) {
+    recordTransitTrip(state, { from: 'A', to: 'B', payment: { ok: true, fare: 10 }, timestamp: i + 1 });
+  }
+  assert.equal(state.transitTripHistory.length, 20);
+  assert.equal(state.transitTripHistory[0].id, 'AL-000006');
+  assert.equal(state.transitTripHistory.at(-1).id, 'AL-000025');
+});
