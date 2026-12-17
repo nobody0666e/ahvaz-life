@@ -43,6 +43,14 @@ test('park furniture can be placed away from roads while building footprints sta
   assert.deepEqual(transforms.map(item => item.id), ['1']);
 });
 
+test('furniture without a direction tag aligns with its nearest mapped road', () => {
+  const transforms = buildAhvazUrbanFurnitureTransforms(
+    [mapped(1, 3, 15, 'bench')],
+    [{ a: { x: 0, z: 0 }, b: { x: 0, z: 100 } }]
+  );
+  assert.ok(Math.abs(transforms[0].yaw + Math.PI / 2) < 1e-10);
+});
+
 test('OSM direction tags override road orientation', () => {
   const transforms = buildAhvazUrbanFurnitureTransforms(
     [mapped(1, 12, 3, 'bench', { direction: 'south' })],
