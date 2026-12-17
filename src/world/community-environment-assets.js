@@ -112,7 +112,7 @@ export function createProceduralEnvironmentFallbacks(THREE, groupId) {
       person.add(cylinder(0.075, 0.09, 0.72, dark, 0.12, 0.36, 0, 6));
       models.push(person);
     }
-  } else {
+  } else if (groupId === 'street-props') {
     const bench = new THREE.Group();
     bench.add(box(1.7, 0.13, 0.48, wood, 0, 0.52, 0));
     bench.add(box(1.7, 0.55, 0.12, wood, 0, 0.91, -0.18));
