@@ -281,6 +281,16 @@ test('player shade and heat relief use mapped tree transforms and the live sun d
   assert.ok(world.includes('mappedTrees,mappedTreeRecords'));
 });
 
+test('mapped Ahvaz street lights render instanced poles, arms and lamp heads', () => {
+  const world=readFileSync(new URL('../src/world/ahvaz-osm-world.js',import.meta.url),'utf8');
+  assert.ok(world.includes("import { buildAhvazStreetLightTransforms } from './street-furniture.js'"));
+  assert.ok(world.includes('buildAhvazStreetLightTransforms(segments'));
+  assert.ok(world.includes('AHVAZ_OSM_STREET_LIGHT_POLES'));
+  assert.ok(world.includes('AHVAZ_OSM_STREET_LIGHT_ARMS'));
+  assert.ok(world.includes('AHVAZ_OSM_STREET_LIGHT_HEADS'));
+  assert.ok(world.includes('streetLights,trafficSignals'));
+});
+
 test('mapped Ahvaz shopfronts render striped awnings and supporting posts', () => {
   const world=readFileSync(new URL('../src/world/ahvaz-osm-world.js',import.meta.url),'utf8');
   assert.ok(world.includes('AHVAZ_OSM_SHOP_AWNING_STRIPE_'));
