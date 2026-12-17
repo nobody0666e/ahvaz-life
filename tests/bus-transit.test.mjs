@@ -131,3 +131,13 @@ test('door animation ignores invalid time steps and clamps the open amount', () 
   const closed = advanceAhvazBusDoorState({ openAmount: -4 }, false, Infinity);
   assert.equal(closed.openAmount, 0);
 });
+
+
+test('autonomous bus visuals contain animated passenger-side sliding door panels', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('AHVAZ_BUS_SLIDING_DOORS'));
+  assert.ok(html.includes('AHVAZ_BUS_DOOR_FRONT'));
+  assert.ok(html.includes('AHVAZ_BUS_DOOR_REAR'));
+  assert.ok(html.includes('setBusDoorAmount(bus.visual,bus.doorState.openAmount)'));
+  assert.ok(html.includes('!!sample?.stopped&&!waitingAtSignal'));
+});
