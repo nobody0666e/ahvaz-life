@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createAhvazBusTrip, advanceAhvazBusTrip, sampleAhvazBusTrip } from '../src/systems/bus-transit.js';
+import { createAhvazBusTrip, advanceAhvazBusTrip, sampleAhvazBusTrip, getAhvazBusPassengerPosition } from '../src/systems/bus-transit.js';
 
 const route = { nodes: [{ id: 'a', x: 0, z: 0 }, { id: 'b', x: 100, z: 0 }, { id: 'c', x: 200, z: 0 }] };
 const from = { x: 0, z: 0 }, to = { x: 300, z: 0 };
@@ -73,4 +73,32 @@ test('citizen bus boarding and disembarking are connected to the active bus trip
   assert.ok(html.includes('citizenAI?.boardAtBusStop(origin)'));
   assert.ok(html.includes('citizenAI?.boardAtBusStop(sample.stop)'));
   assert.ok(html.includes('citizenAI?.disembarkAtBusStop(completed.to)'));
+});
+
+test('bus cabin passenger slots remain unique and rotate with bus heading', () => {
+  const northbound = Array.from({ length: 8 }, (_, index) => getAhvazBusPassengerPosition({ x: 10, z: 20, yaw: 0 }, index));
+  assert.equal(new Set(northbound.map(point => point.x.toFixed(3) + ':' + point.z.toFixed(3))).size, 8);
+  assert.equal(northbound[0].x, 9.45);
+  assert.equal(northbound[0].z, 22.15);
+  const eastbound = getAhvazBusPassengerPosition({ x: 10, z: 20, yaw: Math.PI / 2 }, 0);
+  assert.ok(Math.abs(eastbound.x - 12.15) < 1e-9);
+  assert.ok(Math.abs(eastbound.z - 20.55) < 1e-9);
+});
+
+test('bus passenger slots reject invalid and out-of-capacity indices', () => {
+  assert.equal(getAhvazBusPassengerPosition(null, 0), null);
+  assert.equal(getAhvazBusPassengerPosition({ x: 0, z: 0 }, -1), null);
+  assert.equal(getAhvazBusPassengerPosition({ x: 0, z: 0 }, 8), null);
+});
+
+test('bus model includes visible passenger seats and overhead handrails', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes("busCabin.name='AHVAZ_BUS_CABIN'"));
+  assert.ok(html.includes("seat.name='BUS_PASSENGER_SEAT'"));
+  assert.ok(html.includes('addBusRail([-.38,2.43,-2.65]'));
+  assert.ok(html.includes('transparent:true,opacity:.18,depthWrite:false'));
+  const ai = readFileSync(new URL('../src/systems/citizen-ai.js', import.meta.url), 'utf8');
+  assert.ok(ai.includes('function placePassengerInCabin(agent)'));
+  assert.ok(ai.includes('agent.busSeatIndex = freeSeats[index]'));
+  assert.ok(ai.includes('citizen.p.visible = true'));
 });
