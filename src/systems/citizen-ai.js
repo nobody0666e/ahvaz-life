@@ -280,6 +280,7 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     for (const agent of agents) {
       if (agent.slot === slot) continue;
       agent.slot = slot;
+      if (agent.dispatched) continue;
       const activity = getNpcActivity(clock.hour, agent.citizen.role, agent.citizen.social?.routine);
       if (!routeAgent(agent, activity)) {
         agent.vehicle.steering.clear();
@@ -313,7 +314,17 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
       if (routeAgent(agent, 'work', destination)) { routed = true; break; }
     }
     if (!routed) return { ok: false, message: 'برای مقصدهای تعمیرگاهی مسیر پیاده‌روی پیوسته پیدا نشد.' };
+    agent.dispatched = true;
     return { ok: true, destination: agent.destination, message: 'مسیر مستقیم به نزدیک‌ترین مقصد تعمیرگاهی نقشه تنظیم شد.' };
+  }
+
+  function releaseWorkDispatch(citizenId) {
+    const agent = agents.find(item => item.citizen.id === citizenId);
+    if (!agent || !agent.dispatched) return false;
+    agent.dispatched = false;
+    agent.slot = -1;
+    applySchedule();
+    return true;
   }
 
   function setPedestrianCrossings(records) {
@@ -390,6 +401,7 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     snapshot() { return social.snapshot(); },
     setRoadNetwork,
     dispatchToWork,
+    releaseWorkDispatch,
     setPedestrianCrossings,
     setClock,
     boardAtBusStop,
