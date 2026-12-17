@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildFacadeWindowTransforms, buildFacadeDoorTransforms } from '../src/world/building-facades.js';
-import { buildBuildingInteriorLayout, getInteriorEntranceWallSegments } from '../src/world/building-interiors.js';
+import { buildBuildingInteriorLayout, getInteriorEntranceWallSegments, createBuildingInteriorScene } from '../src/world/building-interiors.js';
 
 const house = { id: 'h1', height: 6.4, points: [[0,0],[12,0],[12,9],[0,9]] };
 
@@ -120,4 +120,38 @@ test('interior doorway position is clamped inside narrow building bounds', () =>
   const layout = buildBuildingInteriorLayout(narrow, { entrance: { x: 1000, z: 0 } });
   assert.ok(layout.entrance.x <= layout.bounds.maxX - layout.entrance.width / 2);
   assert.ok(layout.entrance.x >= layout.bounds.minX + layout.entrance.width / 2);
+});
+
+
+test('generated interior scenes include a warm ceiling fixture and point light', () => {
+  class Group {
+    constructor() { this.children = []; this.position = { set() {} }; this.userData = {}; }
+    add(child) { this.children.push(child); }
+  }
+  class Mesh {
+    constructor(geometry, material) {
+      this.geometry = geometry; this.material = material;
+      this.position = { set() {} };
+    }
+  }
+  class PointLight {
+    constructor(color, intensity, distance, decay) {
+      Object.assign(this, { color, intensity, distance, decay });
+      this.position = { set: (x, y, z) => Object.assign(this.position, { x, y, z }) };
+    }
+  }
+  const THREE = {
+    Group,
+    Mesh,
+    PointLight,
+    BoxGeometry: class { constructor(...dimensions) { this.dimensions = dimensions; } },
+    MeshStandardMaterial: class { constructor(options) { this.options = options; } }
+  };
+  const layout = buildBuildingInteriorLayout(house);
+  const scene = createBuildingInteriorScene(THREE, layout);
+  assert.ok(scene.children.some(child => child.name === 'INTERIOR_CEILING_LAMP'));
+  const light = scene.children.find(child => child.name === 'INTERIOR_WARM_POINT_LIGHT');
+  assert.ok(light);
+  assert.equal(light.intensity, 3.2);
+  assert.equal(light.position.y, layout.walls.height - 0.28);
 });
