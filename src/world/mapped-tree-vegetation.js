@@ -29,7 +29,7 @@ export function buildAhvazMappedTreeTransforms(trees,buildingFootprints=[],optio
     if(blocked(point,buildingFootprints,clearance))continue;
     const tags=tree.tags||{};
     const species=String(tags.species||'').toLowerCase();
-    const palm=String(tags.leaf_type||'').toLowerCase()==='palm'||/palm|date/.test(species);
+    const palm=String(tags.leaf_type||'').toLowerCase()==='palm'||/palm|date|dactylifera/.test(species);
     const height=finiteHeight(tags.height)??(palm?5.8:5.2);
     const baseY=heightAt?heightAt(point):0;
     if(!Number.isFinite(baseY))continue;
