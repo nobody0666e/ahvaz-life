@@ -281,6 +281,13 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
         if (vehicle.active === false) {
           vehicle.position.set(citizen.p.position.x, 0, citizen.p.position.z);
           vehicle.velocity.set(0, 0, 0);
+          vehicle.steering.clear();
+          vehicle.steering.add(new YUKA.WanderBehavior(0.8, 2.5, 1.4));
+          const separation = new YUKA.SeparationBehavior();
+          separation.weight = 0.8;
+          vehicle.steering.add(separation);
+          agent.destination = null;
+          agent.reached = false;
           vehicle.active = true;
         }
         const distance = agent.destination
