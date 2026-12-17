@@ -60,3 +60,24 @@ test('boarding clamps invalid limits and keeps stable order for equal distances'
 test('configured bus capacity is capped to avoid unbounded passenger state', () => {
   assert.equal(getBusPassengerCapacity({ userData: { passengerCapacity: 10000 } }), 100);
 });
+
+
+test('bus stop queue positions are deterministic and remain close to the stop', async () => {
+  const { getBusStopQueuePosition } = await import('../src/systems/bus-passenger-ai.js');
+  const stop = { id: 'stop-a', x: 10, z: 20 };
+  const first = getBusStopQueuePosition(stop, 0);
+  const second = getBusStopQueuePosition(stop, 1);
+  assert.deepEqual(first, getBusStopQueuePosition(stop, 0));
+  assert.notDeepEqual(first, second);
+  assert.ok(Math.hypot(first.x - stop.x, first.z - stop.z) <= 7);
+  assert.equal(getBusStopQueuePosition({ x: NaN, z: 0 }, 0), null);
+});
+
+test('queue slots support rotated stops and expand into a second row', async () => {
+  const { getBusStopQueuePosition } = await import('../src/systems/bus-passenger-ai.js');
+  const stop = { x: 0, z: 0, yaw: Math.PI / 2 };
+  const first = getBusStopQueuePosition(stop, 0);
+  const fourth = getBusStopQueuePosition(stop, 3);
+  assert.ok(Number.isFinite(first.x) && Number.isFinite(first.z));
+  assert.ok(Math.hypot(fourth.x - first.x, fourth.z - first.z) > 0.5);
+});
