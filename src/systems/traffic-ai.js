@@ -54,7 +54,7 @@ export function getAhvazRouteTurnIntent(route, minimumAngle = 28) {
 
 
 export function getAhvazVehicleLightState(turnSignal, braking, elapsedSeconds = 0, headlightsEnabled = false) {
-  const validSignal = turnSignal === 'left' || turnSignal === 'right' ? turnSignal : null;
+  const validSignal = turnSignal === 'left' || turnSignal === 'right' || turnSignal === 'hazard' ? turnSignal : null;
   const time = Number.isFinite(elapsedSeconds) ? Math.max(0, elapsedSeconds) : 0;
   return {
     turnSignal: validSignal,
@@ -71,8 +71,9 @@ export function applyAhvazVehicleLightState(car, lightState = car?.lightState) {
   const setIntensity = (mesh, intensity) => {
     if (mesh?.material) mesh.material.emissiveIntensity = intensity;
   };
-  setIntensity(meshes.leftIndicator, lightState.turnSignal === 'left' && lightState.turnSignalOn ? 2.4 : 0.04);
-  setIntensity(meshes.rightIndicator, lightState.turnSignal === 'right' && lightState.turnSignalOn ? 2.4 : 0.04);
+  const indicatorsOn = Boolean(lightState.turnSignalOn);
+  setIntensity(meshes.leftIndicator, (lightState.turnSignal === 'left' || lightState.turnSignal === 'hazard') && indicatorsOn ? 2.4 : 0.04);
+  setIntensity(meshes.rightIndicator, (lightState.turnSignal === 'right' || lightState.turnSignal === 'hazard') && indicatorsOn ? 2.4 : 0.04);
   setIntensity(meshes.leftBrake, lightState.brakeLights ? 2.1 : 0.035);
   setIntensity(meshes.rightBrake, lightState.brakeLights ? 2.1 : 0.035);
   setIntensity(meshes.leftHeadlight, lightState.headlights ? 2.8 : 0.025);
