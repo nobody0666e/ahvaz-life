@@ -66,6 +66,19 @@ test('save system migrates v2 saves and clamps invalid player values', () => {
   assert.equal(state.saveVersion, 5);
 });
 
+test('save system relocates near-origin v5 saves while preserving player progress', () => {
+  const storage = fakeStorage({
+    'ahvaz-life-save-v5': JSON.stringify({ saveVersion: 5, x: 0, z: 0, money: 875000, energy: 62, inventory: { food: 7 } })
+  });
+  const state = createSaveSystem(storage).load();
+  assert.equal(state.x, -2550);
+  assert.equal(state.z, -2600);
+  assert.equal(state.money, 875000);
+  assert.equal(state.energy, 62);
+  assert.equal(state.inventory.food, 7);
+  assert.equal(state.saveVersion, 5);
+});
+
 test('save system preserves established positions outside the old empty map origin', () => {
   const storage = fakeStorage({
     'ahvaz-life-save-v4': JSON.stringify({ saveVersion: 4, x: 820, z: -640, money: 2500 })
@@ -80,10 +93,11 @@ test('save system preserves established positions outside the old empty map orig
 test('save system writes a versioned snapshot and reloads it', () => {
   const storage = fakeStorage();
   const save = createSaveSystem(storage);
-  const result = save.save({ x: 8, money: 1250 });
+  const result = save.save({ x: 820, z: -640, money: 1250 });
   assert.equal(result.ok, true);
   const restored = save.load();
-  assert.equal(restored.x, 8);
+  assert.equal(restored.x, 820);
+  assert.equal(restored.z, -640);
   assert.equal(restored.money, 1250);
   assert.equal(restored.saveVersion, 5);
 });
