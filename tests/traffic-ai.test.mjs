@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getAhvazTrafficSignalPhase, getAhvazSignalMovementLimit, synchronizeTrafficSignalControllers, getAhvazPedestrianCrossingApproach, getAhvazPedestrianStopLimit, getAhvazPedestrianCrossingId, isAhvazPedestrianCrossingOccupied, shouldAhvazBusWaitAtSignal, getAhvazVehicleFollowingLimit, getAhvazVehicleFollowingSpeed, createAhvazTrafficRandom, getAhvazRouteTurnIntent } from '../src/systems/traffic-ai.js';
+import { getAhvazTrafficSignalPhase, getAhvazSignalMovementLimit, synchronizeTrafficSignalControllers, getAhvazPedestrianCrossingApproach, getAhvazPedestrianStopLimit, getAhvazPedestrianCrossingId, isAhvazPedestrianCrossingOccupied, shouldAhvazBusWaitAtSignal, getAhvazVehicleFollowingLimit, getAhvazVehicleFollowingSpeed, createAhvazTrafficRandom, getAhvazRouteTurnIntent, getAhvazVehicleLightState } from '../src/systems/traffic-ai.js';
 test('mapped signal phases cycle green, amber, then red',()=>{const signal={phaseOffset:0};assert.equal(getAhvazTrafficSignalPhase(signal,0),'green');assert.equal(getAhvazTrafficSignalPhase(signal,15),'amber');assert.equal(getAhvazTrafficSignalPhase(signal,18),'red');assert.equal(getAhvazTrafficSignalPhase(signal,36),'green');});
 test('signal offsets are deterministic and wrap across cycles',()=>{const signal={phaseOffset:7.5};assert.equal(getAhvazTrafficSignalPhase(signal,0),'green');assert.equal(getAhvazTrafficSignalPhase(signal,8),'amber');assert.equal(getAhvazTrafficSignalPhase(signal,11),'red');assert.equal(getAhvazTrafficSignalPhase(signal,28.5),'green');});
 
@@ -104,4 +104,12 @@ test('route turn intent ignores straight paths and degenerate segments',()=>{
  assert.equal(getAhvazRouteTurnIntent([{x:0,z:0},{x:0,z:0},{x:0,z:10}]),null);
  assert.equal(getAhvazRouteTurnIntent(null),null);
  assert.equal(getAhvazRouteTurnIntent([{x:0,z:0},{x:0,z:10}]),null);
+});
+
+test('vehicle light state blinks only the selected turn indicator and keeps brake lights independent',()=>{
+ assert.deepEqual(getAhvazVehicleLightState('left',true,0),{turnSignal:'left',turnSignalOn:true,brakeLights:true});
+ assert.deepEqual(getAhvazVehicleLightState('right',false,.5),{turnSignal:'right',turnSignalOn:false,brakeLights:false});
+ assert.deepEqual(getAhvazVehicleLightState(null,true,.9),{turnSignal:null,turnSignalOn:false,brakeLights:true});
+ assert.deepEqual(getAhvazVehicleLightState('hazard',false,1),{turnSignal:null,turnSignalOn:false,brakeLights:false});
+ assert.equal(getAhvazVehicleLightState('left',false,1.35).turnSignalOn,true);
 });
