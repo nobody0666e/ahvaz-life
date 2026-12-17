@@ -852,10 +852,17 @@ function updateAutonomousCityBuses(dt){
   if(sample){
    bus.visual.position.set(sample.x,0,sample.z);bus.visual.rotation.y=sample.yaw;
    citizenAI?.setTransitBusPosition(sample,busId);
-   if(sample.stopped&&sample.stop?.id!==bus.trip.announcedStopId){
-    bus.trip.announcedStopId=sample.stop.id;
+   if(sample.stopped&&sample.stop){
+    if(bus.trip.activeQueueStop&&String(bus.trip.activeQueueStop.id)!==String(sample.stop.id))citizenAI?.releaseBusStopQueue(bus.trip.activeQueueStop,{busId});
+    bus.trip.activeQueueStop=sample.stop;
+    citizenAI?.queueAtBusStop(sample.stop,{radius:18,busId});
     const boarded=citizenAI?.boardAtBusStop(sample.stop,{capacity:bus.capacity,radius:18,busId})||0;
-    bus.trip.lastStopBoarded=boarded;
+    bus.trip.lastStopBoarded=(bus.trip.lastStopBoarded||0)+boarded;
+    if(sample.stop?.id!==bus.trip.announcedStopId){
+     bus.trip.announcedStopId=sample.stop.id;bus.trip.lastStopBoarded=boarded;
+    }
+   }else if(bus.trip.activeQueueStop){
+    citizenAI?.releaseBusStopQueue(bus.trip.activeQueueStop,{busId});bus.trip.activeQueueStop=null;
    }
   }
   if(done){
@@ -1187,7 +1194,24 @@ function frame(){
  updateAutonomousCityBuses(dt);
  if(activeBusTrip){
   const done=advanceAhvazBusTrip(activeBusTrip,dt),sample=sampleAhvazBusTrip(activeBusTrip);
-  if(sample){player.position.set(sample.x,player.position.y,sample.z);player.rotation.y=sample.yaw;busVisual.position.set(sample.x,player.position.y,sample.z);busVisual.rotation.y=sample.yaw;citizenAI?.setTransitBusPosition(sample);if(sample.stopped&&sample.stop?.id!==activeBusTrip.announcedStopId){activeBusTrip.announcedStopId=sample.stop.id;const boarded=citizenAI?.boardAtBusStop(sample.stop)||0;say('اتوبوس در ایستگاه «'+sample.stop.name+'» توقف کرد؛ '+boarded+' مسافر سوار شدند.');}}
+  if(sample){
+   player.position.set(sample.x,player.position.y,sample.z);player.rotation.y=sample.yaw;
+   busVisual.position.set(sample.x,player.position.y,sample.z);busVisual.rotation.y=sample.yaw;
+   citizenAI?.setTransitBusPosition(sample);
+   if(sample.stopped&&sample.stop){
+    if(activeBusTrip.activeQueueStop&&String(activeBusTrip.activeQueueStop.id)!==String(sample.stop.id))citizenAI?.releaseBusStopQueue(activeBusTrip.activeQueueStop);
+    activeBusTrip.activeQueueStop=sample.stop;
+    citizenAI?.queueAtBusStop(sample.stop,{radius:18});
+    const boarded=citizenAI?.boardAtBusStop(sample.stop)||0;
+    activeBusTrip.lastStopBoarded=(activeBusTrip.lastStopBoarded||0)+boarded;
+    if(sample.stop?.id!==activeBusTrip.announcedStopId){
+     activeBusTrip.announcedStopId=sample.stop.id;activeBusTrip.lastStopBoarded=boarded;
+     say('اتوبوس در ایستگاه «'+sample.stop.name+'» توقف کرد؛ مسافران در حال سوارشدن هستند.');
+    }
+   }else if(activeBusTrip.activeQueueStop){
+    citizenAI?.releaseBusStopQueue(activeBusTrip.activeQueueStop);activeBusTrip.activeQueueStop=null;
+   }
+  }
   if(done){const completed=activeBusTrip;activeBusTrip=null;const dropped=citizenAI?.disembarkAtBusStop(completed.to)||0;busAtStop=completed;busVisual.visible=true;player.visible=false;advanceCityMinutes(state,completed.durationSeconds/60);if(completed.returning){popup('پایان سفر برگشت','به ایستگاه مبدأ برگشتی. برای ادامهٔ گشت‌وگذار از اتوبوس پیاده شو.',[{label:'پیاده شدن',action:'leaveBus'}]);say('به ایستگاه مبدأ رسیدی.')}else{popup('به مقصد رسیدی','در ایستگاه مقصد هستی. می‌توانی پیاده شوی یا با پرداخت کرایهٔ جداگانه به ایستگاه مبدأ برگردی.',[{label:'پیاده شدن',action:'leaveBus'},{label:'سفر برگشت · ۵٬۰۰۰ تومان',action:'returnBus'}]);say('به ایستگاه مقصد رسیدی؛ '+dropped+' مسافر پیاده شدند.')}update();saveGame();}
  }
  dx=player.position.x-oldX;dz=player.position.z-oldZ;
