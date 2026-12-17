@@ -31,6 +31,13 @@ export function dispatchNearestTaxi(network, taxis, pickup) {
   return { ok: true, ...candidates[0] };
 }
 
+/** Refund the full fare before pickup; retain half once the passenger is aboard. */
+export function taxiCancellationRefund(ride) {
+  const fare = Number(ride?.stage === 'pickup' ? ride?.destinationTrip?.fare : ride?.trip?.fare);
+  if (!Number.isFinite(fare) || fare <= 0) return 0;
+  return ride.stage === 'pickup' ? Math.round(fare) : Math.floor(fare / 2);
+}
+
 /**
  * Cancel an active ride. A pickup cancellation is fully refundable;
  * once the passenger is aboard, the fare is retained.
