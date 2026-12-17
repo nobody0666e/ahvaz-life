@@ -363,7 +363,7 @@ const gemmaNpcClient=createGemmaNpcClient({onStatus:info=>{
 window.__AHVAZ_GEMMA_NPC__={status:'idle',model:'onnx-community/gemma-3-1b-it-ONNX'};
 
 const saveSystem=createSaveSystem();
-let state=createLifeState(saveSystem.load());simulateOfflineProgress(state);let osmMapStatus='در انتظار دریافت داده‌های نقشه';let mappedTreeRecords=[];let mappedFurnitureRecords=[];let mappedBusStopRecords=[];let mappedRoadNetwork=null;let shadeRefresh=0;
+let state=createLifeState(saveSystem.load());simulateOfflineProgress(state);let osmMapStatus='در انتظار دریافت داده‌های نقشه';let mappedTreeRecords=[];let mappedFurnitureRecords=[];let liveBusStopRecords=[];let mappedBusStopRecords=[];let mappedRoadNetwork=null;let shadeRefresh=0;
 const qualityNames=GRAPHICS_QUALITY_LEVELS;
 const say=t=>$('#notice').textContent=t;
 function update(){ $('#money').textContent=fmt(state.money);$('#energy').textContent=fmt(state.energy)+'٪';$('#time').textContent=String(state.hour).padStart(2,'0')+':'+String(state.minute).padStart(2,'0');$('#day').textContent=fmt(state.cityDay);$('#coords').textContent=Math.round(state.x)+', '+Math.round(state.z);$('#district').textContent=Math.abs(state.x)>65?'حاشیه کارون':Math.abs(state.z)>65?'محله مسکونی':'کیانپارس'}
@@ -829,7 +829,7 @@ window.__AHVAZ_PLACE_NETWORK__={status:'loading'};
 createAhvazPlaceStreaming({url:'./data/ahvaz-places.json',chunkRadiusMeters:1400}).then(stream=>{
   ahvazPlaceStream=stream;
   offlineCityPois=stream.update(player.position.x,player.position.z,1400);
-  refreshCityPois();
+  refreshCityPois();refreshMappedBusStops();
   window.__AHVAZ_PLACE_NETWORK__={status:'ready',...stream.stats,centerChunk:stream.centerChunk,nearbyPois:offlineCityPois.length};
 }).catch(error=>{
   window.__AHVAZ_PLACE_NETWORK__={status:'unavailable',error:error?.message||'place-data-unavailable'};
