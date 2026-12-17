@@ -197,6 +197,15 @@ export function poiMatches(poi, activity, role) {
   if (activity === 'leisure') return ['park','cafe','cinema','sports_centre','library'].includes(amenity) || ['books','clothes','mall'].includes(shop);
   if (activity === 'work') {
     if (role.includes('املاک') || role.includes('صاحب‌خانه')) return shop === 'estate_agent' || office === 'estate_agent' || amenity === 'estate_agent';
+    if (role.includes('تعمیرکار ساختمان')) {
+      const craft = String(tags.craft || '');
+      const service = String(tags.service || '');
+      return ['hardware','building_materials','paint'].includes(shop) ||
+        ['carpenter','plumber','electrician','handyman','roofer','painter','builder'].includes(craft) ||
+        ['workshop','construction','building_maintenance'].includes(amenity) ||
+        ['construction','building_maintenance'].includes(service) ||
+        ['construction','building_maintenance'].includes(office);
+    }
     if (role.includes('دانشجو')) return ['university','college','school'].includes(amenity);
     if (role.includes('راننده')) return ['taxi','bus_station','fuel'].includes(amenity);
     if (role.includes('فروشنده') || role.includes('مغازه‌دار') || role.includes('کافه')) return !!shop || ['marketplace','retail','cafe','restaurant'].includes(amenity);
