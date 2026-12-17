@@ -622,3 +622,20 @@ test('law and court system is accessible from the live game menu', () => {
   assert.ok(html.includes('reportOffense(state'));
   assert.ok(html.includes('requestCourtReview(state,a.slice(12))'));
 });
+
+
+test('Ahvaz traffic flow changes with the in-game rush-hour cycle', async () => {
+  const { getAhvazTrafficProfile } = await import('../src/systems/traffic-ai.js');
+  const morning = getAhvazTrafficProfile(8);
+  const evening = getAhvazTrafficProfile(18);
+  const midday = getAhvazTrafficProfile(12);
+  const lateNight = getAhvazTrafficProfile(2);
+  assert.equal(morning.period, 'morning-rush');
+  assert.equal(evening.period, 'evening-rush');
+  assert.ok(morning.speedMultiplier < midday.speedMultiplier);
+  assert.ok(evening.speedMultiplier < midday.speedMultiplier);
+  assert.ok(lateNight.speedMultiplier > midday.speedMultiplier);
+  assert.ok(morning.congestion > lateNight.congestion);
+  assert.equal(getAhvazTrafficProfile(24).period, 'overnight');
+  assert.equal(getAhvazTrafficProfile(-6).period, 'evening-rush');
+});
