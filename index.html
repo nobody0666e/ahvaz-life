@@ -300,7 +300,7 @@ html,body,#game{width:100%;height:100%;height:100dvh}
   </div>
  </div>
 </div>
-<div hidden id="phoneActionProxies"><button data-act="bank"></button><button data-act="social"></button><button data-act="devices"></button><button data-act="market"></button><button data-act="phone"></button><button data-act="work"></button><button data-act="house"></button><button data-act="map"></button><button data-act="people"></button><button data-act="vehicle"></button><button data-act="city"></button><button data-act="investment"></button><button data-act="law"></button><button data-act="character"></button><button data-act="interact"></button></div>
+<div hidden id="phoneActionProxies"><button data-act="bank"></button><button data-act="social"></button><button data-act="devices"></button><button data-act="market"></button><button data-act="phone"></button><button data-act="work"></button><button data-act="house"></button><button data-act="map"></button><button data-act="people"></button><button data-act="vehicle"></button><button data-act="city"></button><button data-act="investment"></button><button data-act="law"></button><button data-act="character"></button><button data-act="interact"></button><button data-act="taxi"></button></div>
 
 <div class="joystick" id="joystick" aria-label="جوی‌استیک حرکت"><div class="stick" id="stick"></div><div class="joyhint">حرکت</div></div><button class="sprint" id="sprintButton" type="button" aria-label="دویدن">⇧ دویدن</button><button class="crossing-request" id="crossingRequestButton" type="button" aria-label="درخواست عبور عابر">🚶 درخواست عبور</button>
 <div class="glass help">حرکت: جوی‌استیک در موبایل · WASD در کامپیوتر · چرخش دوربین: کشیدن صفحه</div><div class="tools"><button data-act="fullscreen">⛶ تمام‌صفحه</button><button data-act="camera">🎥 سوم‌شخص</button><button data-act="quality">کیفیت: <span id="qualityLabel" class="quality">High</span></button><button data-act="save">💾 ذخیره بازی</button></div>
@@ -312,6 +312,7 @@ html,body,#game{width:100%;height:100%;height:100dvh}
 <script type="module">
 import * as THREE from "three";
 import { createSaveSystem } from "./src/core/save-system.js";
+import { estimateTaxiTrip } from "./src/systems/taxi-service.js";
 import { createLifeState, simulateOfflineProgress, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, getCityEventText, getInvestmentSummary, purchaseProperty, investInBusiness, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from "./src/systems/life-simulation.js";
 import { getAhvazSolarState } from "./src/systems/ahvaz-climate.js";
 import { getAhvazHeatState } from "./src/systems/ahvaz-heat.js";
@@ -448,6 +449,22 @@ async function openCityMap(){
  }catch(error){say('نقشه تعاملی بارگذاری نشد؛ اتصال اینترنت را بررسی کن.');console.error('AHVAZ map view:',error);}
 }
 function action(a){
+if(typeof a==='string'&&a.startsWith('taxiTo:')){
+ const destination=cityPois.find(poi=>String(poi.id)===a.slice(7));
+ if(!destination){say('مقصد دیگر روی نقشه در دسترس نیست؛ فهرست مقصدها را دوباره باز کن.');return}
+ if(state.inCar||state.inMotorcycle){say('برای درخواست تاکسی ابتدا از وسیلهٔ نقلیهٔ شخصی پیاده شو.');return}
+ const estimate=estimateTaxiTrip({x:state.x,z:state.z},{x:destination.x,z:destination.z});
+ if(!estimate.ok){say('مسیر تاکسی برای این مقصد معتبر نیست.');return}
+ if(state.money<estimate.fare){say('موجودی کافی نیست؛ کرایهٔ تخمینی '+fmt(estimate.fare)+' تومان است.');return}
+ state.money-=estimate.fare;state.x=destination.x;state.z=destination.z;
+ player.position.x=destination.x;player.position.z=destination.z;
+ if(ahvazHeightGrid){const ground=sampleTerrainHeight(ahvazHeightGrid,state.x,state.z);if(ground!==null)player.position.y=ground}
+ advanceCityMinutes(state,estimate.durationMinutes,()=>1);
+ if(ahvazRoadStream)ahvazRoadStream.update(state.x,state.z);
+ if(ahvazBuildingStream){ahvazBuildingStream.update(state.x,state.z);cityBuildingFootprints=ahvazBuildingStream.footprints}
+ say('سفر تاکسی به '+mappedPoiTitle(destination)+' انجام شد. کرایه: '+fmt(estimate.fare)+' تومان · زمان سفر: '+estimate.durationMinutes+' دقیقه.');
+ update();saveGame();return;
+}
 if(typeof a==='string'&&a.startsWith('payFine:')){const result=payFine(state,a.slice(8));say(result.message);update();return}
 if(typeof a==='string'&&a.startsWith('courtReview:')){const result=requestCourtReview(state,a.slice(12));say(result.message);update();return}
 if(typeof a==='string'&&a.startsWith('courtDismiss:')){const result=resolveCourtCase(state,a.slice(13),'dismissed');say(result.message);update();return}
@@ -502,6 +519,7 @@ if(a==='house'){
  }
 }
 if(a==='phone')popup('گوشی همراه','شماره نمایشی: '+state.phone.number+'\\nاپراتور: '+state.phone.carrier+'\\nاعتبار: '+fmt(state.phone.credit)+' تومان\\nاینترنت باقی‌مانده: '+fmt(state.phone.dataGb)+' گیگابایت\\nبسته جدید ۱۰ گیگابایتی: ۵۰٬۰۰۰ تومان.',[{label:'خرید بسته اینترنت',action:'buyData'},{label:'بازکردن شبکه اجتماعی',action:'social'}]);
+if(a==='taxi'){if(state.inCar||state.inMotorcycle){popup('اسنپ اهواز','برای درخواست تاکسی ابتدا از وسیلهٔ شخصی پیاده شو.');return}const destinations=cityPois.filter(poi=>poi&&Number.isFinite(Number(poi.x))&&Number.isFinite(Number(poi.z))).map(poi=>({poi,distance:Math.hypot(poi.x-state.x,poi.z-state.z)})).filter(item=>item.distance>35).sort((a,b)=>a.distance-b.distance).slice(0,7);const actions=destinations.map(({poi})=>{const estimate=estimateTaxiTrip({x:state.x,z:state.z},{x:poi.x,z:poi.z});return estimate.ok?{label:mappedPoiTitle(poi)+' · '+fmt(estimate.fare)+' تومان · '+estimate.durationMinutes+' دقیقه',action:'taxiTo:'+poi.id}:null}).filter(Boolean);popup('اسنپ اهواز','مبدأ: موقعیت فعلی بازیکن\nمقصدها از مکان‌های ثبت‌شدهٔ نقشهٔ اهواز انتخاب می‌شوند. کرایه و زمان، تخمینی و بر اساس فاصلهٔ مستقیم هستند.',actions);return}
 if(a==='map'){openCityMap();return}
 if(a==='people')popup('شهروندان اهواز',CITY_NPCS.map(n=>n.name+' · '+n.role+' · رابطه: '+(state.relationships[n.id]||0)+'/100').join('\\n'),CITY_NPCS.map(n=>({label:'گفت‌وگو با '+n.name,action:'meetNpc:'+n.id})));
 if(a==='vehicle'){const actions=[];if(!state.vehicle.owned)actions.push({label:'خرید خودروی شهری · ۱۸٬۰۰۰٬۰۰۰ تومان',action:'buyVehicle'});else{actions.push({label:state.inCar?'پیاده شدن از خودرو':'سوار شدن به خودرو',action:'toggleVehicle'},{label:'سوخت‌گیری خودرو · ۶۰٬۰۰۰ تومان',action:'refuelVehicle'})}if(!state.vehicle.motorcycleOwned)actions.push({label:'خرید موتورسیکلت شهری · ۴٬۵۰۰٬۰۰۰ تومان',action:'buyMotorcycle'});else{actions.push({label:state.inMotorcycle?'پیاده شدن از موتورسیکلت':'سوار شدن به موتورسیکلت',action:'toggleMotorcycle'},{label:'سوخت‌گیری موتورسیکلت · ۲۵٬۰۰۰ تومان',action:'refuelMotorcycle'})}popup('نمایشگاه و پارکینگ شخصی','خودرو: '+(state.vehicle.owned?'در اختیار داری':'هنوز خریداری نشده')+'\\nموتورسیکلت: '+(state.vehicle.motorcycleOwned?'در اختیار داری':'هنوز خریداری نشده')+'\\nسوخت خودرو: '+fmt(state.vehicle.fuel)+'٪\\nسوخت موتورسیکلت: '+fmt(state.vehicle.motorcycleFuel)+'٪',actions)}
@@ -1117,10 +1135,9 @@ function frame(){
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay.classList.contains('show'))shut();});
  document.querySelectorAll('[data-phone-action]').forEach(app=>app.addEventListener('click',()=>{
    const target=app.dataset.phoneAction;shut();
-   if(target==='google'||target==='snapp'||target==='digikala'||target==='divar'||target==='chatgpt'||target==='settings'){
+   if(target==='google'||target==='digikala'||target==='divar'||target==='chatgpt'||target==='settings'){
      const descriptions={
       google:'جست‌وجوی وب و خدمات شهری در نسخه‌های بعدی به این برنامه متصل می‌شود.',
-      snapp:'درخواست تاکسی اینترنتی و انتخاب مقصد در حال توسعه است.',
       digikala:'فروشگاه اینترنتی و سفارش کالا در حال توسعه است.',
       divar:'آگهی‌های خرید، فروش و اجاره در حال توسعه است.',
       chatgpt:'دستیار هوشمند بازی در حال اتصال است.',
@@ -1133,7 +1150,8 @@ function frame(){
      document.getElementById('modalActions').innerHTML='';
      modal.classList.add('show');return;
    }
-   const proxy=document.querySelector('#phoneActionProxies [data-act="'+target+'"]')||document.querySelector('[data-act="'+target+'"]');
+   const routedTarget=target==='snapp'?'taxi':target;
+   const proxy=document.querySelector('#phoneActionProxies [data-act="'+routedTarget+'"]')||document.querySelector('[data-act="'+routedTarget+'"]');
    if(proxy)proxy.click();
  }));
  window.addEventListener('keydown',e=>{if(e.key==='Escape'&&overlay.classList.contains('show'))shut();});
