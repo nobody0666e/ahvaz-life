@@ -49,3 +49,46 @@ export function cancelTaxiDispatch(ride) {
   const refund = taxiCancellationRefund(ride);
   return { ok: true, status: 'cancelled', refund };
 }
+
+
+/**
+ * Build a deterministic city-wide taxi fleet from evenly distributed road nodes.
+ * Sampling avoids clustering the fleet at the first nodes returned by OSM.
+ */
+export function createTaxiFleet(roadNodes, count = 12) {
+  if (!Array.isArray(roadNodes) || roadNodes.length === 0) return [];
+  const nodes = roadNodes.filter(node =>
+    node && Number.isFinite(Number(node.x)) && Number.isFinite(Number(node.z))
+  );
+  if (!nodes.length) return [];
+  const size = Math.max(1, Math.min(nodes.length, Math.floor(Number(count) || 1)));
+  const fleet = [];
+  const used = new Set();
+  for (let i = 0; i < size; i += 1) {
+    const index = Math.round(i * (nodes.length - 1) / Math.max(1, size - 1));
+    if (used.has(index)) continue;
+    used.add(index);
+    fleet.push({
+      id: 'ahvaz-taxi-' + String(i + 1).padStart(2, '0'),
+      x: Number(nodes[index].x),
+      z: Number(nodes[index].z),
+      available: true,
+      status: 'available'
+    });
+  }
+  return fleet;
+}
+
+/** Mark a taxi busy while dispatched, or return it to the available fleet. */
+export function setTaxiAvailability(taxis, taxiId, available, position = null) {
+  if (!Array.isArray(taxis)) return false;
+  const taxi = taxis.find(item => item && item.id === taxiId);
+  if (!taxi) return false;
+  taxi.available = Boolean(available);
+  taxi.status = taxi.available ? 'available' : 'busy';
+  if (position && Number.isFinite(Number(position.x)) && Number.isFinite(Number(position.z))) {
+    taxi.x = Number(position.x);
+    taxi.z = Number(position.z);
+  }
+  return true;
+}
