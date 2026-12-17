@@ -96,3 +96,57 @@ export function buildFacadeDoorTransforms(buildings, options = {}) {
   }
   return result;
 }
+
+
+// Flat-roof parapets are common in Ahvaz's low-rise and apartment streets.
+// They follow the real OSM footprint; explicitly mapped pitched roofs are left alone.
+export function buildRoofParapetTransforms(buildings, options = {}) {
+  const maxTotal = Number.isInteger(options.maxTotal) ? Math.max(0, options.maxTotal) : 2400;
+  const maxPerBuilding = Number.isInteger(options.maxPerBuilding) ? Math.max(0, options.maxPerBuilding) : 40;
+  const parapetHeight = Number.isFinite(options.parapetHeight) ? Math.max(0.2, options.parapetHeight) : 0.62;
+  const thickness = Number.isFinite(options.thickness) ? Math.max(0.08, options.thickness) : 0.16;
+  const result = [];
+
+  for (const building of Array.isArray(buildings) ? buildings : []) {
+    if (result.length >= maxTotal) break;
+    const height = Number(building?.height);
+    if (!Number.isFinite(height) || height < 3) continue;
+    const tags = building?.tags || {};
+    const roofShape = String(tags['roof:shape'] || tags.roof_shape || '').trim().toLowerCase();
+    if (roofShape && !['flat', 'terrace'].includes(roofShape)) continue;
+
+    const points = (building?.points || []).map(point => Array.isArray(point)
+      ? { x: Number(point[0]), z: Number(point[1]) }
+      : { x: Number(point?.x), z: Number(point?.z) })
+      .filter(point => Number.isFinite(point.x) && Number.isFinite(point.z));
+    if (points.length < 4) continue;
+
+    const center = points.reduce((sum, point) => ({
+      x: sum.x + point.x / points.length,
+      z: sum.z + point.z / points.length
+    }), { x: 0, z: 0 });
+    const sampledGround = typeof options.heightAt === 'function'
+      ? Number(options.heightAt(center.x, center.z))
+      : 0;
+    const ground = Number.isFinite(sampledGround) ? sampledGround : 0;
+    let placed = 0;
+
+    for (let edge = 0; edge < points.length && placed < maxPerBuilding && result.length < maxTotal; edge++) {
+      const a = points[edge], b = points[(edge + 1) % points.length];
+      const dx = b.x - a.x, dz = b.z - a.z;
+      const length = Math.hypot(dx, dz);
+      if (length < 2) continue;
+      result.push({
+        x: (a.x + b.x) / 2,
+        y: ground + height + parapetHeight / 2,
+        z: (a.z + b.z) / 2,
+        yaw: Math.atan2(-dz, dx),
+        length,
+        height: parapetHeight,
+        thickness
+      });
+      placed++;
+    }
+  }
+  return result;
+}
