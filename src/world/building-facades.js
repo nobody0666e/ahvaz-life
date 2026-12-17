@@ -150,3 +150,73 @@ export function buildRoofParapetTransforms(buildings, options = {}) {
   }
   return result;
 }
+
+
+// Residential balconies are visual estimates; OSM footprints rarely record
+// their exact positions. Their placement stays aligned to mapped facade edges.
+export function buildFacadeBalconyTransforms(buildings, options = {}) {
+  const maxTotal = Number.isInteger(options.maxTotal) ? Math.max(0, options.maxTotal) : 900;
+  const maxPerBuilding = Number.isInteger(options.maxPerBuilding) ? Math.max(0, options.maxPerBuilding) : 8;
+  const result = [];
+  for (const building of Array.isArray(buildings) ? buildings : []) {
+    if (result.length >= maxTotal) break;
+    const tags = building?.tags || {};
+    const kind = String(tags.building || '').toLowerCase();
+    if (!['apartments', 'residential', 'house', 'dormitory', 'terrace'].includes(kind)) continue;
+    const height = Number(building?.height);
+    if (!Number.isFinite(height) || height < 6) continue;
+    const points = (building?.points || []).map(point => Array.isArray(point)
+      ? { x: Number(point[0]), z: Number(point[1]) }
+      : { x: Number(point?.x), z: Number(point?.z) })
+      .filter(point => Number.isFinite(point.x) && Number.isFinite(point.z));
+    if (points.length < 4) continue;
+    const center = points.reduce((sum, point) => ({
+      x: sum.x + point.x / points.length,
+      z: sum.z + point.z / points.length
+    }), { x: 0, z: 0 });
+    let placed = 0;
+    const floors = Math.min(5, Math.max(1, Math.floor((height - 3.2) / 3.2)));
+    for (let edge = 0; edge < points.length && placed < maxPerBuilding && result.length < maxTotal; edge++) {
+      const a = points[edge], b = points[(edge + 1) % points.length];
+      const dx = b.x - a.x, dz = b.z - a.z, length = Math.hypot(dx, dz);
+      if (length < 6) continue;
+      const midX = (a.x + b.x) / 2, midZ = (a.z + b.z) / 2;
+      let nx = midX - center.x, nz = midZ - center.z;
+      const normalLength = Math.hypot(nx, nz) || 1;
+      nx /= normalLength; nz /= normalLength;
+      const yaw = Math.atan2(nx, nz);
+      for (let floor = 1; floor <= floors && placed < maxPerBuilding && result.length < maxTotal; floor += 2) {
+        const y = 1.6 + floor * 3.15;
+        if (y + 0.2 >= height) continue;
+        const x = midX + nx * 0.48, z = midZ + nz * 0.48;
+        result.push({
+          x, y, z, yaw, width: Math.min(2.2, length * 0.34),
+          depth: 0.95, thickness: 0.16,
+          railX: x + nx * 0.88, railY: y + 0.48, railZ: z + nz * 0.88,
+          railHeight: 0.78, railThickness: 0.07
+        });
+        placed++;
+      }
+    }
+  }
+  return result;
+}
+
+// Outdoor AC units are inferred facade details, not surveyed equipment locations.
+export function buildFacadeACTransforms(buildings, options = {}) {
+  const maxTotal = Number.isInteger(options.maxTotal) ? Math.max(0, options.maxTotal) : 1400;
+  const windows = buildFacadeWindowTransforms(buildings, {
+    spacing: Number.isFinite(options.spacing) ? Math.max(3.8, options.spacing) : 5.2,
+    maxPerBuilding: 48,
+    maxTotal: maxTotal * 3
+  });
+  const result = [];
+  for (let index = 1; index < windows.length && result.length < maxTotal; index += 3) {
+    const window = windows[index];
+    result.push({
+      x: window.x, y: Math.max(0.42, window.y - 0.82), z: window.z,
+      yaw: window.yaw, width: 0.72, height: 0.42, depth: 0.32
+    });
+  }
+  return result;
+}
