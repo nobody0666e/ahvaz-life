@@ -148,7 +148,6 @@ export function findRoadRoute(network, fromPoint, toPoint) {
       }
     }
   }
-  }
   const goalId = String(goal.id);
   if (!previous.has(goalId)) return [];
   const route = [goal];
