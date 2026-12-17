@@ -518,7 +518,7 @@ function updateAhvazClimate(){
  const weatherIcon=document.getElementById('phoneWeatherLabel');
  const temperature=document.getElementById('phoneTemperature');
  const advice=document.getElementById('phoneWeatherAdvice');
- if(weatherIcon)weatherIcon.textContent=heat.weatherIcon+' هوای اهواز';
+ if(weatherIcon)weatherIcon.textContent=heat.weatherIcon+' '+heat.weatherLabel;
  if(temperature)temperature.textContent=heat.airTemperatureC+'°';
  if(advice)advice.textContent=heat.advice;
  return climate;

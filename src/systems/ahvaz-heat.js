@@ -17,16 +17,25 @@ export function getAhvazHeatState({ hour = 12, minute = 0, dayOfYear = 172 } = {
   const dailyAmplitudeC = 6 + 2 * Math.max(0, seasonalWave);
   const airTemperatureC = dailyMeanC + dailyAmplitudeC * Math.cos(TAU * (decimalHour - 15) / 24);
 
+  // A lightweight seasonal humidity and breeze profile adds variety to the phone forecast.
+  // These are game-world estimates, not live meteorological observations.
+  const humidityWave = 43 - 13 * seasonalWave + 7 * Math.cos(TAU * (decimalHour - 5) / 24);
+  const humidityPercent = Math.round(clamp(humidityWave, 12, 88));
+  const windSpeedKph = Math.round(clamp(8 + 3 * Math.sin(TAU * (day - 35) / 365) + 2 * Math.sin(TAU * decimalHour / 24), 2, 22));
+
   const sunExposure = clamp(Math.sin(Math.PI * (decimalHour - 6) / 14), 0, 1);
   const radiantLoadC = 4.5 * sunExposure;
+  const humidityLoadC = Math.max(0, humidityPercent - 50) * 0.035;
   const shadeReliefC = 3.5;
-  const feelsLikeC = airTemperatureC + radiantLoadC;
+  const feelsLikeC = airTemperatureC + radiantLoadC + humidityLoadC;
   const shadedFeelsLikeC = Math.max(airTemperatureC - 1, feelsLikeC - shadeReliefC);
   const heatLevel = feelsLikeC >= 44 ? 'extreme' :
     feelsLikeC >= 39 ? 'high' :
     feelsLikeC >= 33 ? 'elevated' : 'comfortable';
   const weatherIcon = heatLevel === 'extreme' || heatLevel === 'high' ? '☀️' :
     heatLevel === 'elevated' ? '🌤️' : sunExposure < 0.08 ? '🌙' : '☀️';
+  const weatherCondition = humidityPercent >= 65 ? 'شرجی' : humidityPercent <= 28 ? 'گرم و خشک' : 'نیمه‌خشک';
+  const weatherLabel = 'اهواز · ' + weatherCondition + ' · رطوبت ' + humidityPercent + '٪';
   const advice = heatLevel === 'extreme' ? 'گرمای بسیار شدید · سایه و آب' :
     heatLevel === 'high' ? 'گرمای شدید · بهتر است در سایه بمانی' :
     heatLevel === 'elevated' ? 'هوای گرم · آب همراه داشته باش' :
@@ -39,6 +48,10 @@ export function getAhvazHeatState({ hour = 12, minute = 0, dayOfYear = 172 } = {
     airTemperatureC: Math.round(airTemperatureC),
     feelsLikeC: Math.round(feelsLikeC),
     shadedFeelsLikeC: Math.round(shadedFeelsLikeC),
+    humidityPercent,
+    windSpeedKph,
+    weatherCondition,
+    weatherLabel,
     sunExposure,
     shadeReliefC,
     heatLevel,

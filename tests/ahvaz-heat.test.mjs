@@ -23,6 +23,7 @@ test('shade lowers the modelled radiant heat load', () => {
   const hot = getAhvazHeatState({ hour: 14, dayOfYear: 200 });
   assert.ok(hot.shadedFeelsLikeC < hot.feelsLikeC);
   assert.equal(hot.shadeReliefC, 3.5);
+  assert.ok(hot.feelsLikeC >= hot.airTemperatureC);
 });
 
 test('calendar and clock values wrap deterministically', () => {
@@ -37,6 +38,10 @@ test('heat model returns finite values and useful advice', () => {
     assert.ok(Number.isFinite(heat.airTemperatureC));
     assert.ok(Number.isFinite(heat.feelsLikeC));
     assert.ok(heat.advice.length > 0);
+    assert.ok(heat.weatherLabel.includes('رطوبت'));
+    assert.ok(['شرجی', 'گرم و خشک', 'نیمه‌خشک'].includes(heat.weatherCondition));
+    assert.ok(heat.humidityPercent >= 12 && heat.humidityPercent <= 88);
+    assert.ok(heat.windSpeedKph >= 2 && heat.windSpeedKph <= 22);
     assert.ok(['comfortable', 'elevated', 'high', 'extreme'].includes(heat.heatLevel));
   }
 });
