@@ -110,7 +110,8 @@ test('vehicle light state blinks only the selected turn indicator and keeps brak
  assert.deepEqual(getAhvazVehicleLightState('left',true,0),{turnSignal:'left',turnSignalOn:true,brakeLights:true,headlights:false});
  assert.deepEqual(getAhvazVehicleLightState('right',false,.5,true),{turnSignal:'right',turnSignalOn:false,brakeLights:false,headlights:true});
  assert.deepEqual(getAhvazVehicleLightState(null,true,.9),{turnSignal:null,turnSignalOn:false,brakeLights:true,headlights:false});
- assert.deepEqual(getAhvazVehicleLightState('hazard',false,1),{turnSignal:null,turnSignalOn:false,brakeLights:false,headlights:false});
+ assert.deepEqual(getAhvazVehicleLightState('hazard',false,0),{turnSignal:'hazard',turnSignalOn:true,brakeLights:false,headlights:false});
+ assert.deepEqual(getAhvazVehicleLightState('hazard',false,.5),{turnSignal:'hazard',turnSignalOn:false,brakeLights:false,headlights:false});
  assert.equal(getAhvazVehicleLightState('left',false,1.3).turnSignalOn,true);
 });
 
@@ -128,6 +129,9 @@ test('vehicle light state drives only the matching 3D lamp materials',()=>{
  applyAhvazVehicleLightState(car,{turnSignal:'right',turnSignalOn:false,brakeLights:false,headlights:true});
  assert.equal(car.lightMeshes.leftIndicator.material.emissiveIntensity,.04);
  assert.equal(car.lightMeshes.rightIndicator.material.emissiveIntensity,.04);
+ applyAhvazVehicleLightState(car,{turnSignal:'hazard',turnSignalOn:true,brakeLights:false,headlights:false});
+ assert.equal(car.lightMeshes.leftIndicator.material.emissiveIntensity,2.4);
+ assert.equal(car.lightMeshes.rightIndicator.material.emissiveIntensity,2.4);
  assert.equal(car.lightMeshes.leftBrake.material.emissiveIntensity,.035);
  assert.equal(car.lightMeshes.leftHeadlight.material.emissiveIntensity,2.8);
  assert.equal(car.lightMeshes.rightHeadlight.material.emissiveIntensity,2.8);
