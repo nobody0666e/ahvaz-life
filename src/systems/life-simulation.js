@@ -109,7 +109,31 @@ export function createLifeState(input = {}, now = Date.now()) {
   state.cityDay = Math.max(1, Math.floor(Number(state.cityDay) || 1));
   state.activeEvent = state.activeEvent && typeof state.activeEvent === 'object' ? { ...state.activeEvent } : null;
   state.investedCapital = Math.max(0, Number(state.investedCapital) || 0);
-  state.properties = Array.isArray(state.properties) ? state.properties : [];
+  state.properties = (Array.isArray(state.properties) ? state.properties : []).map(item => {
+    const property = { ...item };
+    if (!property.lease || typeof property.lease !== 'object') {
+      const occupied = property.occupied !== false;
+      property.lease = {
+        status: occupied ? 'active' : 'vacant',
+        daysRemaining: occupied ? 30 : 0,
+        dailyRent: Math.max(0, Number(property.dailyRent) || 0),
+        startedDay: Math.max(1, Math.floor(Number(property.purchasedDay) || state.cityDay)),
+        renewals: 0
+      };
+    } else {
+      property.lease = {
+        status: ['active', 'vacant'].includes(property.lease.status) ? property.lease.status : (property.occupied === false ? 'vacant' : 'active'),
+        daysRemaining: Math.max(0, Math.floor(Number(property.lease.daysRemaining) || 0)),
+        dailyRent: Math.max(0, Number(property.lease.dailyRent) || Number(property.dailyRent) || 0),
+        startedDay: Math.max(1, Math.floor(Number(property.lease.startedDay) || Number(property.purchasedDay) || state.cityDay)),
+        renewals: Math.max(0, Math.floor(Number(property.lease.renewals) || 0))
+      };
+      if (property.lease.daysRemaining === 0) property.lease.status = 'vacant';
+    }
+    property.occupied = property.lease.status === 'active' && property.lease.daysRemaining > 0;
+    if (!property.occupied) { property.tenantId = null; property.tenantName = 'واحد خالی'; }
+    return property;
+  });
   state.businesses = Array.isArray(state.businesses) ? state.businesses : [];
   state.economyIncome = Math.max(0, Number(state.economyIncome) || 0);
   state.cityFine = Math.max(0, Number(state.cityFine) || 0);
@@ -157,7 +181,21 @@ export function advanceCityMinutes(state, minutes, random = Math.random) {
         lease.status = 'expired';
       }
     }
-    const propertyIncome = state.properties.reduce((sum, item) => sum + (item.occupied === false ? 0 : Math.max(0, Number(item.dailyRent) || 0)), 0);
+    let propertyIncome = 0;
+    for (const item of state.properties) {
+      const lease = item.lease;
+      if (!lease || lease.status !== 'active' || lease.daysRemaining <= 0 || item.occupied === false) continue;
+      const paidDays = Math.min(daysPassed, lease.daysRemaining);
+      propertyIncome += Math.max(0, Number(lease.dailyRent) || Number(item.dailyRent) || 0) * paidDays;
+      lease.daysRemaining -= paidDays;
+      if (lease.daysRemaining <= 0) {
+        lease.daysRemaining = 0;
+        lease.status = 'vacant';
+        item.occupied = false;
+        item.tenantId = null;
+        item.tenantName = 'واحد خالی';
+      }
+    }
     const businessIncome = state.businesses.reduce((sum, item) => sum + Math.max(0, Number(item.dailyProfit) || 0), 0);
     const income = (propertyIncome + businessIncome) * daysPassed;
     state.money += income;
@@ -388,7 +426,8 @@ export function purchaseProperty(state, propertyId) {
   const ownedProperty = {
     id: propertyId, ...property, purchasedDay: state.cityDay,
     tenantId: tenant?.id || null, tenantName: tenant?.name || 'در انتظار مستأجر',
-    occupied: Boolean(tenant)
+    occupied: Boolean(tenant),
+    lease: { status: tenant ? 'active' : 'vacant', daysRemaining: tenant ? 30 : 0, dailyRent: property.dailyRent, startedDay: state.cityDay, renewals: 0 }
   };
   state.properties.push(ownedProperty);
   state.investedCapital += property.price;
@@ -398,6 +437,31 @@ export function purchaseProperty(state, propertyId) {
       (tenant ? 'مستأجر: ' + tenant.name + '؛' : 'ملک فعلاً خالی است؛') +
       ' درآمد اجارهٔ روزانه ' + property.dailyRent.toLocaleString('fa-IR') + ' تومان.'
   };
+}
+
+export function renewPropertyLease(state, propertyId) {
+  Object.assign(state, createLifeState(state));
+  const property = state.properties.find(item => item.id === propertyId);
+  if (!property || !property.lease || property.lease.status !== 'active') return { ok: false, message: 'برای این ملک قرارداد فعالی وجود ندارد.' };
+  if (property.lease.daysRemaining > 7) return { ok: false, message: 'تمدید قرارداد فقط در ۷ روز پایانی ممکن است.' };
+  property.lease.daysRemaining += 30;
+  property.lease.renewals += 1;
+  return { ok: true, daysRemaining: property.lease.daysRemaining, message: 'قرارداد مستأجر برای ۳۰ روز دیگر تمدید شد.' };
+}
+
+export function reletProperty(state, propertyId) {
+  Object.assign(state, createLifeState(state));
+  const property = state.properties.find(item => item.id === propertyId);
+  if (!property) return { ok: false, message: 'ملک در سبد دارایی‌ها پیدا نشد.' };
+  if (property.lease?.status === 'active' && property.lease.daysRemaining > 0) return { ok: false, message: 'این واحد هنوز مستأجر دارد.' };
+  const tenantPool = CITY_NPCS.filter(person => person.id !== LANDLORD_NPC.id && !state.properties.some(item => item.tenantId === person.id));
+  const tenant = tenantPool[0];
+  if (!tenant) return { ok: false, message: 'در حال حاضر مستأجر جدیدی در دسترس نیست.' };
+  property.tenantId = tenant.id;
+  property.tenantName = tenant.name;
+  property.occupied = true;
+  property.lease = { status: 'active', daysRemaining: 30, dailyRent: Math.max(0, Number(property.dailyRent) || 0), startedDay: state.cityDay, renewals: 0 };
+  return { ok: true, tenant, message: 'قرارداد ۳۰ روزه با ' + tenant.name + ' برای ' + property.title + ' ثبت شد.' };
 }
 
 export function sellProperty(state, propertyId) {
@@ -434,7 +498,7 @@ export function investInBusiness(state, businessId) {
 
 export function getInvestmentSummary(state) {
   Object.assign(state, createLifeState(state));
-  const propertyIncome = state.properties.reduce((sum, item) => sum + (item.occupied === false ? 0 : (Number(item.dailyRent) || 0)), 0);
+  const propertyIncome = state.properties.reduce((sum, item) => sum + (item.lease?.status === 'active' && item.lease.daysRemaining > 0 && item.occupied !== false ? (Number(item.lease.dailyRent) || Number(item.dailyRent) || 0) : 0), 0);
   const businessIncome = state.businesses.reduce((sum, item) => sum + (Number(item.dailyProfit) || 0), 0);
   return {
     properties: state.properties.slice(),
