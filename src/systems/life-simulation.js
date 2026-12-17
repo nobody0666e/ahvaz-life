@@ -197,7 +197,7 @@ export function advanceCityMinutes(state, minutes, random = Math.random) {
       }
     }
     const businessIncome = state.businesses.reduce((sum, item) => sum + Math.max(0, Number(item.dailyProfit) || 0), 0);
-    const income = (propertyIncome + businessIncome) * daysPassed;
+    const income = propertyIncome + businessIncome * daysPassed;
     state.money += income;
     state.economyIncome += income;
   }
