@@ -278,7 +278,7 @@ test('player shade and heat relief use mapped tree transforms and the live sun d
   assert.ok(html.includes('mappedTreeRecords=result.mappedTreeRecords||[]'));
   assert.ok(html.includes('getAhvazTreeShadeAt({x:player.position.x,z:player.position.z},mappedTreeRecords,sun.position)'));
   assert.ok(html.includes('heat.shadedFeelsLikeC'));
-  assert.ok(world.includes('mappedTreeRecords,mappedTrees'));
+  assert.ok(world.includes('mappedTrees,mappedTreeRecords'));
 });
 
 test('mapped OSM street trees are requested and rendered as shadow-casting vegetation', () => {
