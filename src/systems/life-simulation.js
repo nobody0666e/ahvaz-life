@@ -70,6 +70,7 @@ export function createLifeState(input = {}, now = Date.now()) {
   state.energy = Number.isFinite(energy) ? Math.max(0, Math.min(100, energy)) : 100;
   state.food = Number.isFinite(food) ? Math.max(0, food) : 0;
   state.bankBalance = Math.max(0, Number(state.bankBalance) || 0);
+  state.creditScore = Math.max(300, Math.min(850, Math.floor(Number(state.creditScore) || 650)));
   const savedMortgage = state.mortgageLoan && typeof state.mortgageLoan === 'object' ? state.mortgageLoan : null;
   state.mortgageLoan = savedMortgage && Number(savedMortgage.remainingPrincipal) > 0
     ? {
@@ -81,6 +82,9 @@ export function createLifeState(input = {}, now = Date.now()) {
         remainingPayments: Math.max(1, Math.floor(Number(savedMortgage.remainingPayments) || 1)),
         nextDueDay: Math.max(1, Math.floor(Number(savedMortgage.nextDueDay) || Math.floor(Number(state.cityDay) || 1) + 30)),
         totalInterestPaid: Math.max(0, Math.floor(Number(savedMortgage.totalInterestPaid) || 0)),
+        lateFee: Math.max(0, Math.floor(Number(savedMortgage.lateFee) || 0)),
+        missedPayments: Math.max(0, Math.floor(Number(savedMortgage.missedPayments) || 0)),
+        lastPenaltyDueDay: Math.max(0, Math.floor(Number(savedMortgage.lastPenaltyDueDay) || 0)),
         status: savedMortgage.status === 'overdue' ? 'overdue' : 'active'
       }
     : null;
@@ -194,7 +198,16 @@ export function advanceCityMinutes(state, minutes, random = Math.random) {
   const end = start + amount;
   const daysPassed = Math.floor(end / 1440) - Math.floor(start / 1440);
   state.cityDay = Math.floor(end / 1440) + 1;
-  if (state.mortgageLoan && state.cityDay >= state.mortgageLoan.nextDueDay) state.mortgageLoan.status = 'overdue';
+  if (state.mortgageLoan && state.cityDay >= state.mortgageLoan.nextDueDay) {
+    const loan = state.mortgageLoan;
+    loan.status = 'overdue';
+    if (state.cityDay >= loan.nextDueDay + 7 && loan.lastPenaltyDueDay !== loan.nextDueDay) {
+      loan.lateFee += Math.max(1000, Math.round(loan.monthlyPayment * 0.05));
+      loan.missedPayments += 1;
+      loan.lastPenaltyDueDay = loan.nextDueDay;
+      state.creditScore = Math.max(300, state.creditScore - 30);
+    }
+  }
   const clock = end % 1440;
   state.hour = Math.floor(clock / 60);
   state.minute = clock % 60;
@@ -453,6 +466,7 @@ export function purchasePropertyWithMortgage(state, propertyId, downPayment = nu
   const property = PROPERTY_CATALOG[propertyId];
   if (!property || !String(propertyId).startsWith('apartment_')) return { ok: false, message: 'وام مسکن فقط برای آپارتمان‌های مسکونی محله‌ای فعال است.' };
   if (state.mortgageLoan) return { ok: false, message: 'تا زمان تسویه وام فعلی، وام مسکن جدید پرداخت نمی‌شود.' };
+  if (state.creditScore < 600) return { ok: false, message: 'امتیاز اعتباری برای دریافت وام کافی نیست؛ حداقل امتیاز لازم ۶۰۰ است.' };
   if (state.properties.some(item => item.id === propertyId)) return { ok: false, message: 'این آپارتمان را قبلاً خریده‌ای.' };
   const minimumDown = Math.ceil(property.price * 0.30);
   const paidDown = downPayment == null ? minimumDown : Math.floor(Number(downPayment));
@@ -493,24 +507,31 @@ export function payMortgageInstallment(state) {
   const loan = state.mortgageLoan;
   if (!loan) return { ok: false, message: 'وام مسکن فعالی برای پرداخت وجود ندارد.' };
   if (state.cityDay < loan.nextDueDay) return { ok: false, message: 'هنوز موعد قسط نرسیده است؛ موعد پرداخت روز ' + loan.nextDueDay.toLocaleString('fa-IR') + ' است.' };
+  const dueDay = loan.nextDueDay;
+  const wasLate = state.cityDay > dueDay;
   const interest = Math.round(loan.remainingPrincipal * loan.monthlyInterestRate);
-  const due = Math.min(loan.monthlyPayment, loan.remainingPrincipal + interest);
-  if (state.money + state.bankBalance < due) return { ok: false, message: 'موجودی نقدی و بانکی برای پرداخت کامل قسط کافی نیست؛ مبلغ قسط ' + due.toLocaleString('fa-IR') + ' تومان است.' };
+  const lateFee = loan.lateFee;
+  const scheduledDue = loan.remainingPayments <= 1 ? loan.remainingPrincipal + interest + lateFee : loan.monthlyPayment + lateFee;
+  const due = Math.min(scheduledDue, loan.remainingPrincipal + interest + lateFee);
+  if (state.money + state.bankBalance < due) return { ok: false, message: 'موجودی نقدی و بانکی برای پرداخت کامل قسط کافی نیست؛ مبلغ قسط با جریمه ' + due.toLocaleString('fa-IR') + ' تومان است.' };
   const fromBank = Math.min(state.bankBalance, due);
   state.bankBalance -= fromBank;
   state.money -= due - fromBank;
-  const principalPaid = Math.min(loan.remainingPrincipal, Math.max(0, due - interest));
+  const principalPaid = Math.min(loan.remainingPrincipal, Math.max(0, due - interest - lateFee));
   loan.remainingPrincipal = Math.max(0, loan.remainingPrincipal - principalPaid);
   loan.totalInterestPaid += interest;
+  loan.lateFee = 0;
   loan.remainingPayments = Math.max(0, loan.remainingPayments - 1);
   loan.nextDueDay += 30;
+  if (wasLate && loan.lastPenaltyDueDay !== dueDay) state.creditScore = Math.max(300, state.creditScore - 10);
+  else if (!wasLate) state.creditScore = Math.min(850, state.creditScore + 8);
   if (loan.remainingPrincipal === 0 || loan.remainingPayments === 0) {
     loan.remainingPrincipal = 0;
     state.mortgageLoan = null;
-    return { ok: true, paid: due, principalPaid, interestPaid: interest, closed: true, message: 'آخرین قسط پرداخت شد؛ وام مسکن به‌طور کامل تسویه شد.' };
+    return { ok: true, paid: due, principalPaid, interestPaid: interest, lateFeePaid: lateFee, closed: true, message: 'آخرین قسط پرداخت شد؛ وام مسکن به‌طور کامل تسویه شد. امتیاز اعتباری: ' + state.creditScore.toLocaleString('fa-IR') + '.' };
   }
   loan.status = state.cityDay >= loan.nextDueDay ? 'overdue' : 'active';
-  return { ok: true, paid: due, principalPaid, interestPaid: interest, remainingPrincipal: loan.remainingPrincipal, message: 'قسط پرداخت شد؛ ماندهٔ اصل وام ' + loan.remainingPrincipal.toLocaleString('fa-IR') + ' تومان است.' };
+  return { ok: true, paid: due, principalPaid, interestPaid: interest, lateFeePaid: lateFee, remainingPrincipal: loan.remainingPrincipal, creditScore: state.creditScore, message: 'قسط پرداخت شد؛ ماندهٔ اصل وام ' + loan.remainingPrincipal.toLocaleString('fa-IR') + ' تومان و امتیاز اعتباری ' + state.creditScore.toLocaleString('fa-IR') + ' است.' };
 }
 
 export function interactWithNpc(state, npcId, now = Date.now()) {
