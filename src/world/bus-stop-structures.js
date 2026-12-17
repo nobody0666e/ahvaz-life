@@ -2,6 +2,7 @@
 export function buildAhvazBusStopTransforms(stops,roadSegments=[],options={}) {
   const maxTotal=Number.isInteger(options.maxTotal)?Math.max(0,options.maxTotal):160;
   const maxSnapDistance=Number.isFinite(options.maxSnapDistance)?Math.max(0,options.maxSnapDistance):28;
+  const requireRoadSnap=options.requireRoadSnap===true;
   const result=[],seen=new Set();
   for(const stop of Array.isArray(stops)?stops:[]){
     if(result.length>=maxTotal)break;
@@ -18,8 +19,17 @@ export function buildAhvazBusStopTransforms(stops,roadSegments=[],options={}) {
       const x=a.x+t*dx,z=a.z+t*dz,distance=Math.hypot(stop.x-x,stop.z-z);
       if(!nearest||distance<nearest.distance)nearest={distance,yaw:Math.atan2(-dz,dx)};
     }
+    if(requireRoadSnap&&!nearest)continue;
     if(nearest&&nearest.distance>maxSnapDistance)continue;
     result.push({id:String(stop.id??result.length),x:stop.x,z:stop.z,yaw:nearest?.yaw||0});
   }
   return result;
+}
+
+
+export function getAhvazBusStopPoints(pois) {
+  return (Array.isArray(pois) ? pois : [])
+    .filter(poi => Number.isFinite(poi?.x) && Number.isFinite(poi?.z) &&
+      (poi.tags?.public_transport === 'platform' || poi.tags?.highway === 'bus_stop'))
+    .map(poi => ({ id: String(poi.id ?? ''), x: poi.x, z: poi.z }));
 }
