@@ -194,7 +194,7 @@ test('shop awnings are restricted to mapped commercial buildings', () => {
 
 test('commercial awning generation respects limits and ignores malformed shops', () => {
   const shops = Array.from({ length: 5 }, (_, i) => ({
-    ...house, id: 'shop-' + i, tags: { building: 'retail' }
+    ...house, id: 'shop-' + i, tags: { shop: 'retail' }
   }));
   assert.equal(buildShopAwningTransforms(shops, { maxTotal: 2 }).length, 2);
   assert.deepEqual(buildShopAwningTransforms([
