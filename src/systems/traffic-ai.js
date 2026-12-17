@@ -14,7 +14,29 @@ function loadYuka() {
   return yukaPromise;
 }
 
-export function getAhvazBusRouteStops(pois) {
+export function getBusStopRoadYaw(stop, roadNetwork) {
+  if (!Number.isFinite(stop?.x) || !Number.isFinite(stop?.z)) return null;
+  const nodes = Array.isArray(roadNetwork?.nodes) ? roadNetwork.nodes : [];
+  const byId = new Map(nodes.filter(node => node?.id != null).map(node => [String(node.id), node]));
+  let best = null;
+  for (const node of nodes) {
+    if (!Number.isFinite(node?.x) || !Number.isFinite(node?.z)) continue;
+    for (const edge of Array.isArray(node.edges) ? node.edges : []) {
+      const next = byId.get(String(edge?.id));
+      if (!next || !Number.isFinite(next.x) || !Number.isFinite(next.z)) continue;
+      const dx = next.x - node.x, dz = next.z - node.z;
+      const lengthSq = dx*dx + dz*dz;
+      if (lengthSq < 0.1) continue;
+      const t = Math.max(0, Math.min(1, ((stop.x-node.x)*dx + (stop.z-node.z)*dz) / lengthSq));
+      const x = node.x + dx*t, z = node.z + dz*t;
+      const distance = Math.hypot(stop.x-x, stop.z-z);
+      if (!best || distance < best.distance) best = { distance, yaw: Math.atan2(-dz, dx) };
+    }
+  }
+  return best?.yaw ?? null;
+}
+
+export function getAhvazBusRouteStops(pois, roadNetwork = null) {
   const seen = new Set();
   return (Array.isArray(pois) ? pois : [])
     .filter(poi => Number.isFinite(poi?.x) && Number.isFinite(poi?.z) &&
@@ -25,18 +47,23 @@ export function getAhvazBusRouteStops(pois) {
       seen.add(key);
       return true;
     })
-    .map(poi => ({
-      id: String(poi.id ?? Math.round(poi.x) + ':' + Math.round(poi.z)),
-      x: poi.x,
-      z: poi.z,
-      name: String(poi.tags?.name || 'ایستگاه اتوبوس')
-    }));
+    .map(poi => {
+      const stop = {
+        id: String(poi.id ?? Math.round(poi.x) + ':' + Math.round(poi.z)),
+        x: poi.x,
+        z: poi.z,
+        name: String(poi.tags?.name || 'ایستگاه اتوبوس')
+      };
+      const yaw = getBusStopRoadYaw(stop, roadNetwork);
+      if (yaw !== null) stop.yaw = yaw;
+      return stop;
+    });
 }
 
 export async function createTrafficSimulation(cars, roadNetwork) {
   const YUKA = await loadYuka();
   const manager = new YUKA.EntityManager();
-  const busStops = getAhvazBusRouteStops(roadNetwork?.pois);
+  const busStops = getAhvazBusRouteStops(roadNetwork?.pois, roadNetwork);
   let citizens = [];
   const agents = (cars || []).map((car,index) => {
     const vehicle = new YUKA.Vehicle();
