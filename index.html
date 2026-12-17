@@ -684,6 +684,7 @@ ahvazTerrainPromise.then(heightGrid=>createAhvazRoadStreaming({THREE:T,scene,mat
 }})).then(stream=>{
   ahvazRoadStream=stream;
   ahvazRoadStream.update(player.position.x,player.position.z);
+  if(ahvazPlaceStream)ahvazRoadStream.setBusStops(ahvazPlaceStream.allPois);
   proceduralRoads.forEach(mesh=>mesh.visible=false);
   hideOverlappingLocalRoads();
   window.__AHVAZ_ROAD_NETWORK__={...stream.stats,...window.__AHVAZ_ROAD_NETWORK__,status:'ready',centerChunk:stream.centerChunk};
@@ -763,6 +764,7 @@ window.__AHVAZ_PLACE_NETWORK__={status:'loading'};
 createAhvazPlaceStreaming({url:'./data/ahvaz-places.json',chunkRadiusMeters:1400}).then(stream=>{
   ahvazPlaceStream=stream;
   offlineCityPois=stream.update(player.position.x,player.position.z,1400);
+  if(ahvazRoadStream)ahvazRoadStream.setBusStops(stream.allPois);
   refreshCityPois();
   window.__AHVAZ_PLACE_NETWORK__={status:'ready',...stream.stats,centerChunk:stream.centerChunk,nearbyPois:offlineCityPois.length};
 }).catch(error=>{
