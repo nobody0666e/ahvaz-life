@@ -679,9 +679,9 @@ for(const wx of [-1.22,1.22])for(const wz of [-2.35,2.35]){
 }
 busVisual.visible=false;scene.add(busVisual);
 
-// Lightweight autonomous city-bus fleet. Each vehicle reuses the player-bus geometry
-// and follows OSM road routes between mapped public-transport stops.
+// Three staggered autonomous lines reuse one low-poly bus model and follow OSM routes.
 const autonomousCityBuses=[];
+const autonomousBusLineColors=[0xf0c94b,0x3f9f91,0xd8754d];
 function dispatchAutonomousCityBus(bus){
  if(!mappedRoadNetwork||mappedBusStopRecords.length<2)return false;
  const count=mappedBusStopRecords.length;
@@ -703,18 +703,24 @@ function dispatchAutonomousCityBus(bus){
 }
 function ensureAutonomousCityBuses(){
  if(!mappedRoadNetwork||mappedBusStopRecords.length<2)return;
- while(autonomousCityBuses.length<2){
+ while(autonomousCityBuses.length<3){
   const lineIndex=autonomousCityBuses.length;
-  const visual=busVisual.clone(true);visual.name='AHVAZ_AUTONOMOUS_BUS_'+lineIndex;visual.visible=false;scene.add(visual);
-  autonomousCityBuses.push({lineIndex,visual,trip:null,from:null,to:null});
+  const visual=busVisual.clone(true);visual.name='AHVAZ_AUTONOMOUS_BUS_'+lineIndex;visual.visible=false;
+  const body=visual.children[0];
+  if(body?.material){body.material=body.material.clone();body.material.color.setHex(autonomousBusLineColors[lineIndex]);}
+  scene.add(visual);
+  autonomousCityBuses.push({lineIndex,visual,trip:null,from:null,to:null,launchDelaySeconds:lineIndex*35,retrySeconds:0});
  }
- for(const bus of autonomousCityBuses)if(!bus.trip)dispatchAutonomousCityBus(bus);
 }
 function updateAutonomousCityBuses(dt){
  ensureAutonomousCityBuses();
  for(const bus of autonomousCityBuses){
+  const step=Math.max(0,Number(dt)||0);
+  if(bus.launchDelaySeconds>0){bus.launchDelaySeconds=Math.max(0,bus.launchDelaySeconds-step);if(bus.launchDelaySeconds>0)continue;}
+  if(bus.retrySeconds>0)bus.retrySeconds=Math.max(0,bus.retrySeconds-step);
+  if(!bus.trip&&bus.retrySeconds<=0&&!dispatchAutonomousCityBus(bus)){bus.retrySeconds=25;}
   if(!bus.trip)continue;
-  const done=advanceAhvazBusTrip(bus.trip,dt),sample=sampleAhvazBusTrip(bus.trip);
+  const done=advanceAhvazBusTrip(bus.trip,step),sample=sampleAhvazBusTrip(bus.trip);
   if(sample){bus.visual.position.set(sample.x,0,sample.z);bus.visual.rotation.y=sample.yaw;}
   if(done){
    const previousFrom=bus.from,previousTo=bus.to;
@@ -724,7 +730,7 @@ function updateAutonomousCityBuses(dt){
     const trip=createAhvazBusTrip(reverse,{from:previousTo,to:previousFrom,speed:10.5,stops:mappedBusStopRecords,dwellSeconds:7,maxIntermediateStops:8});
     if(trip){bus.trip=trip;bus.from=previousTo;bus.to=previousFrom;continue;}
    }
-   bus.visual.visible=false;
+   bus.visual.visible=false;bus.retrySeconds=25;
   }
  }
 }
