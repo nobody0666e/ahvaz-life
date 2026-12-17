@@ -138,7 +138,7 @@ function buildChunkGroup(THREE,scene,key,chunk,materials,heightGrid,busStopPoint
   add(asphaltVertices,asphaltUvs,asphaltIndices,materials.asphalt,'AHVAZ_ROAD_SURFACE');add(pathVertices,pathUvs,pathIndices,materials.sidewalk||materials.asphalt,'AHVAZ_PATH_SURFACE');add(sidewalkVertices,sidewalkUvs,sidewalkIndices,materials.sidewalk||materials.asphalt,'AHVAZ_SIDEWALK_SURFACE');add(curbVertices,curbUvs,curbIndices,materials.white||materials.sidewalk||materials.asphalt,'AHVAZ_CURB_SURFACE');add(markingVertices,markingUvs,markingIndices,materials.roadLine,'AHVAZ_ROAD_MARKINGS');
   const lights=makeStreetLights(THREE,buildAhvazStreetLightTransforms(streetSegments,{maxTotal:500}),key,heightAt);if(lights)group.add(lights);
   const [chunkX,chunkZ]=key.split(':').map(Number),chunkSize=AHVAZ_ROAD_DATA_CONFIG.chunkSizeMeters;
-  const localStops=(busStops||[]).filter(stop=>Math.floor(stop.x/chunkSize)===chunkX&&Math.floor(stop.z/chunkSize)===chunkZ);
+  const localStops=(busStopPoints||[]).filter(stop=>Math.floor(stop.x/chunkSize)===chunkX&&Math.floor(stop.z/chunkSize)===chunkZ);
   const stopTransforms=buildAhvazBusStopTransforms(localStops,busStopSegments,{maxTotal:40,maxSnapDistance:35,requireRoadSnap:true});
   const shelters=makeBusStopShelters(THREE,stopTransforms,key,heightAt);if(shelters)group.add(shelters);
   const bridges=makeBridgeStructures(THREE,bridgeSegments,key,heightAt);if(bridges)group.add(bridges);
