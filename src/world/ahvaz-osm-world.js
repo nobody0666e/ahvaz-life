@@ -416,7 +416,9 @@ function addBusStopShelters(THREE,scene,stops,roads,nodes){
   for(const way of roads){const points=wayCoordinates(way,nodes);for(let i=0;i<points.length-1;i++)segments.push({a:points[i],b:points[i+1]});}
   const points=stops.map(node=>({id:node.id,...localizeOsmCoordinate(node.lat,node.lon)}));
   const transforms=buildAhvazBusStopTransforms(points,segments,{maxTotal:160});
-  if(!transforms.length||!THREE.InstancedMesh)return 0;
+  const tagsById=new Map(stops.map(stop=>[String(stop.id),{...(stop.tags||{})}]));
+  const records=transforms.map(transform=>({...transform,tags:tagsById.get(String(transform.id))||{}}));
+  if(!transforms.length||!THREE.InstancedMesh)return {count:0,records};
   const roofMaterial=new THREE.MeshStandardMaterial({color:0x7d8588,metalness:.48,roughness:.5});
   const metalMaterial=new THREE.MeshStandardMaterial({color:0x454e52,metalness:.68,roughness:.42});
   const benchMaterial=new THREE.MeshStandardMaterial({color:0x806044,roughness:.82});
@@ -437,7 +439,7 @@ function addBusStopShelters(THREE,scene,stops,roads,nodes){
   });
   for(const mesh of [roof,posts,seats,backs]){mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=true;mesh.receiveShadow=true;}
   roof.name='AHVAZ_OSM_BUS_STOP_ROOFS';posts.name='AHVAZ_OSM_BUS_STOP_SUPPORTS';seats.name='AHVAZ_OSM_BUS_STOP_BENCHES';backs.name='AHVAZ_OSM_BUS_STOP_BACKRESTS';
-  scene.add(roof,posts,seats,backs);return transforms.length;
+  scene.add(roof,posts,seats,backs);return {count:transforms.length,records};
 }
 
 
@@ -891,10 +893,10 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
     floors.name='AHVAZ_OSM_BALCONY_FLOORS';rails.name='AHVAZ_OSM_BALCONY_RAILS';
     floors.castShadow=true;rails.castShadow=true;scene.add(floors,rails);
   }
-  let parkTrees=0,mappedTrees=0,busStops=0,mappedTreeRecords=[];
+  let parkTrees=0,mappedTrees=0,busStops=0,mappedTreeRecords=[],busStopRecords=[];
   if(render.parks!==false){parks.forEach(way=>{const points=wayCoordinates(way,nodes);if(addPolygon(THREE,scene,points,green,'AHVAZ_OSM_PARK_'+way.id,0,terrainGrid))parkCount++;});parkTrees=addParkPalmTrees(THREE,scene,parks,nodes,buildingRecords,terrainGrid);}
   if(render.trees!==false){const treeResult=addMappedStreetTrees(THREE,scene,mappedTreeNodes,buildingRecords,terrainGrid);mappedTrees=treeResult.count;mappedTreeRecords=treeResult.trees;}
-  if(render.busStops!==false)busStops=addBusStopShelters(THREE,scene,busStopNodes,roads,nodes);
+  if(render.busStops!==false){const busStopResult=addBusStopShelters(THREE,scene,busStopNodes,roads,nodes);busStops=busStopResult.count;busStopRecords=busStopResult.records;}
   const trafficSignals=render.trafficSignals===false?[]:addMappedTrafficSignals(THREE,scene,trafficSignalNodes,roads,nodes,terrainGrid);
   const streetLights=render.streetLights===false?0:addMappedStreetLights(THREE,scene,roads,nodes,terrainGrid);
   const furnitureNodes=[...nodes.values()].filter(node=>['bench','waste_basket','waste_disposal','recycling'].includes(String(node.tags?.amenity||'')));
@@ -906,7 +908,7 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
   const result={ok:roads.length>0||buildingRecords.length>0||parkCount>0||waterways.length>0||waterAreaCount>0||urbanFurniture.benches>0||urbanFurniture.wasteBaskets>0||urbanFurniture.recyclingBins>0,
     roads:roads.length,roadSegments,roadMarkings,sidewalkSegments,buildings:render.buildings===false?buildingRecords.length:buildingCount,houses:render.buildings===false?buildingRecords.filter(record=>classifyOsmBuilding(record.tags)==='house').length:houseCount,
     shops:render.buildings===false?shopByBuilding.size:shopCount,shopPois:pois.length,crossings:crosswalks,windows:windowCount,parks:parkCount,waterways:waterSegments,
-    waterAreas:waterAreaCount,bridgeDeckSegments,riverbankQuads,parkTrees,mappedTrees,mappedTreeRecords,busStops,streetLights,benches:urbanFurniture.benches,wasteBaskets:urbanFurniture.wasteBaskets,recyclingBins:urbanFurniture.recyclingBins,urbanFurnitureRecords:urbanFurniture.records||[],trafficSignals:trafficSignals.length,trafficSignalRecords:trafficSignals,snappedVehicles,nodes:nodes.size,elements:elements.length,bounds,roadNetwork,
+    waterAreas:waterAreaCount,bridgeDeckSegments,riverbankQuads,parkTrees,mappedTrees,mappedTreeRecords,busStops,busStopRecords,streetLights,benches:urbanFurniture.benches,wasteBaskets:urbanFurniture.wasteBaskets,recyclingBins:urbanFurniture.recyclingBins,urbanFurnitureRecords:urbanFurniture.records||[],trafficSignals:trafficSignals.length,trafficSignalRecords:trafficSignals,snappedVehicles,nodes:nodes.size,elements:elements.length,bounds,roadNetwork,
     buildingFootprints:buildingRecords.map(record=>({id:String(record.id),points:record.points}))};
   onProgress({status:'ready',...result});
   return result;
