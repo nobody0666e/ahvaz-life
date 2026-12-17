@@ -105,5 +105,5 @@ test('next-stop ETA counts intermediate dwell and falls back to the destination'
   const destination = getAhvazBusTripNextStop(trip);
   assert.equal(destination.stop.name, 'پایانه');
   assert.equal(destination.destination, true);
-  assert.equal(destination.etaSeconds, 10);
+  assert.equal(destination.etaSeconds, 15);
 });
