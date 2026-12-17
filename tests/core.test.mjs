@@ -916,16 +916,17 @@ test('the Snapp app drives a visible taxi along the street route before completi
 test('taxi dispatch selects the closest available cab by mapped road distance and estimates pickup ETA',()=>{
  const network={nodes:[
   {id:'a',x:0,z:0,edges:[{id:'b',cost:100}]},
-  {id:'b',x:100,z:0,edges:[{id:'a',cost:100},{id:'c',cost:100}]},
+  {id:'b',x:100,z:0,edges:[{id:'a',cost:100},{id:'c',cost:100},{id:'e',cost:10}]},
   {id:'c',x:200,z:0,edges:[{id:'b',cost:100}]},
-  {id:'d',x:100,z:100,edges:[{id:'b',cost:100}]}
+  {id:'d',x:100,z:100,edges:[{id:'b',cost:100}]},
+  {id:'e',x:90,z:0,edges:[{id:'b',cost:10}]}
  ]};
  const result=dispatchNearestTaxi(network,[
-  {id:'far',x:200,z:0},{id:'near',x:100,z:0},{id:'offline',x:0,z:0,available:false}
+  {id:'far',x:200,z:0},{id:'near',x:90,z:0},{id:'offline',x:0,z:0,available:false}
  ],{x:100,z:0});
  assert.equal(result.ok,true);
  assert.equal(result.taxi.id,'near');
- assert.equal(result.pickupDistanceMeters,0);
+ assert.equal(result.pickupDistanceMeters,10);
  assert.equal(result.pickupEtaMinutes,1);
 });
 
