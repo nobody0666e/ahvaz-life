@@ -133,14 +133,16 @@ function seededOffset(index, spread) {
 }
 
 export async function loadCommunityEnvironmentAssets({ THREE, scene, GLTFLoader, origin = { x: 0, z: 0 }, groups = ENVIRONMENT_SEARCHES.map(group => group.id), isPlacementSafe = () => true, onProgress = () => {} }) {
-  if (!THREE || !scene || typeof GLTFLoader !== 'function') return { loaded: 0, update() {} };
-  const loader = new GLTFLoader();
+  if (!THREE || !scene) return { loaded: 0, update() {} };
+  // Procedural models are native Three.js objects and must still load when GLTFLoader
+  // itself is unavailable (CDN blocked, import failure, or offline startup).
+  const loader = typeof GLTFLoader === 'function' ? new GLTFLoader() : null;
   const movingPedestrians = [];
   let loaded = 0;
 
   for (const group of ENVIRONMENT_SEARCHES.filter(item => groups.includes(item.id))) {
     let assets = [];
-    try { assets = await discover(group.query); }
+    try { if (loader) assets = await discover(group.query); }
     catch (error) {
       onProgress({ group: group.id, loaded: 0, fallback: true, error: error?.message || 'search-failed' });
     }
@@ -161,6 +163,7 @@ export async function loadCommunityEnvironmentAssets({ THREE, scene, GLTFLoader,
           const size = bounds.getSize(new THREE.Vector3());
           if (size.y > 0 && Number.isFinite(size.y)) model.scale.setScalar(group.height / size.y);
         } else {
+          if (!loader) throw new Error('GLTFLoader unavailable');
           const gltf = await loader.loadAsync(asset.url);
           model = gltf.scene;
           prepareModel(THREE, model, group.height);
