@@ -1,6 +1,6 @@
 // Road-network traffic simulation using Yuka steering and OSM street topology.
 import { findRoadRoute } from './citizen-ai.js';
-import { getBusPassengerCapacity, getWaitingPassengersAtStop, planPassengerBoarding, planPassengerAlighting } from './bus-passenger-ai.js';
+import { getBusPassengerCapacity, getWaitingPassengersAtStop, interpolatePassengerPosition, planPassengerBoarding, planPassengerAlighting } from './bus-passenger-ai.js';
 
 const YUKA_URL = 'https://esm.sh/yuka@0.7.8';
 let yukaPromise;
@@ -76,7 +76,7 @@ export async function createTrafficSimulation(cars, roadNetwork) {
     vehicle.updateNeighborhood = true;
     vehicle.neighborhoodRadius = 5.2;
     manager.add(vehicle);
-    return { car, vehicle, destination: null, snappedToRoad: false, lastStopId: null, targetStop: null, dwellRemaining: 0, passengerExchangeDone: false };
+    return { car, vehicle, destination: null, snappedToRoad: false, lastStopId: null, targetStop: null, dwellRemaining: 0, passengerExchangeDone: false, passengerTransitions: [] };
   });
 
   function plan(agent) {
@@ -140,41 +140,92 @@ export async function createTrafficSimulation(cars, roadNetwork) {
     return true;
   }
 
+  function getBusDoorWorldPosition(agent) {
+    const { car } = agent;
+    const angle = Number.isFinite(car.angle) ? car.angle : 0;
+    const side = car.g?.userData?.boardingSide === 'left' ? -1 : 1;
+    const localX = side * 1.15, localZ = 0.35;
+    return {
+      x: agent.vehicle.position.x + Math.cos(angle) * localX + Math.sin(angle) * localZ,
+      y: 0,
+      z: agent.vehicle.position.z - Math.sin(angle) * localX + Math.cos(angle) * localZ
+    };
+  }
+
+  function beginPassengerTransition(agent, citizen, from, to, kind, destinationStopId = null) {
+    if (!citizen?.p?.position || !from || !to) return false;
+    citizen.p.position.set(from.x, from.y || 0, from.z);
+    citizen.p.visible = true;
+    citizen.transitState = kind;
+    if (kind === 'alighting') citizen.onBus = true;
+    agent.passengerTransitions.push({
+      citizen, from: {x:from.x,y:from.y||0,z:from.z},
+      to: {x:to.x,y:to.y||0,z:to.z},
+      elapsed: 0, duration: 0.85, kind, destinationStopId
+    });
+    return true;
+  }
+
+  function updatePassengerTransitions(agent, delta) {
+    const active = [];
+    for (const transition of agent.passengerTransitions) {
+      transition.elapsed = Math.min(transition.duration, transition.elapsed + delta);
+      const progress = transition.elapsed / transition.duration;
+      const position = interpolatePassengerPosition(transition.from, transition.to, progress);
+      if (position) transition.citizen.p.position.set(position.x, position.y, position.z);
+      transition.citizen.locomotion?.update?.(delta, transition.citizen.velocity);
+      if (progress >= 1) {
+        const citizen = transition.citizen;
+        if (transition.kind === 'boarding') {
+          citizen.onBus = true;
+          citizen.transitState = 'onboard';
+          citizen.transitDestinationStopId = transition.destinationStopId;
+          citizen.p.visible = false;
+        } else {
+          citizen.onBus = false;
+          citizen.transitState = 'arrived';
+          citizen.transitStopId = null;
+          citizen.transitDestinationStopId = null;
+          citizen.p.visible = true;
+        }
+      } else active.push(transition);
+    }
+    agent.passengerTransitions = active;
+  }
+
   function exchangeBusPassengers(agent) {
     const bus = agent.car.g;
     if (!bus?.userData || !agent.targetStop) return;
     const stop = agent.targetStop;
     const current = Array.isArray(bus.userData.passengers) ? bus.userData.passengers : [];
     const { alighting, remaining } = planPassengerAlighting(current, stop.id);
+    const door = getBusDoorWorldPosition(agent);
     alighting.forEach((passenger, index) => {
       const citizen = passenger.citizen;
       if (!citizen?.p?.position) return;
       const offset = index - (alighting.length - 1) / 2;
-      citizen.p.position.set(stop.x + offset * 0.9, 0, stop.z + 2.4);
-      citizen.p.visible = true;
-      citizen.onBus = false;
-      citizen.transitState = 'arrived';
-      citizen.transitStopId = null;
-      citizen.transitDestinationStopId = null;
-      citizen.velocity?.set?.(0, 0, 0);
+      const destination = {x:stop.x + offset * 0.9, y:0, z:stop.z + 2.4};
+      beginPassengerTransition(agent, citizen, door, destination, 'alighting');
     });
     const capacity = getBusPassengerCapacity(bus);
     const waitingAtThisStop = getWaitingPassengersAtStop(citizens, stop.id);
-    const boarded = planPassengerBoarding(waitingAtThisStop, { x: agent.vehicle.position.x, z: agent.vehicle.position.z }, remaining, capacity, 7);
+    const reserved = remaining.length + agent.passengerTransitions.filter(item => item.kind === 'boarding').length;
+    const boarded = planPassengerBoarding(waitingAtThisStop, door, remaining, capacity - (reserved - remaining.length), 7);
     const destinations = busStops.filter(candidate => candidate.id !== stop.id);
+    const boardingRecords = [];
     boarded.forEach((citizen, index) => {
       if (!destinations.length) return;
       const destination = destinations[(busStops.indexOf(stop) + index + 1) % destinations.length];
-      citizen.onBus = true;
-      citizen.transitState = 'onboard';
+      citizen.transitState = 'boarding';
       citizen.transitDestinationStopId = destination.id;
-      citizen.p.visible = false;
-      citizen.velocity?.set?.(0, 0, 0);
-      remaining.push({ citizen, destinationStopId: destination.id });
+      const from = {x:citizen.p.position.x,y:0,z:citizen.p.position.z};
+      if (beginPassengerTransition(agent, citizen, from, door, 'boarding', destination.id)) {
+        boardingRecords.push({citizen, destinationStopId:destination.id});
+      }
     });
-    bus.userData.passengers = remaining;
-    bus.userData.passengerCount = remaining.length;
-    bus.userData.lastPassengerExchange = { stopId: stop.id, boarded: boarded.length, alighted: alighting.length };
+    bus.userData.passengers = remaining.concat(boardingRecords);
+    bus.userData.passengerCount = bus.userData.passengers.length;
+    bus.userData.lastPassengerExchange = { stopId: stop.id, boarded: boardingRecords.length, alighted: alighting.length };
   }
 
   agents.forEach(agent => {
@@ -190,12 +241,16 @@ export async function createTrafficSimulation(cars, roadNetwork) {
     get waitingPassengerCount() {
       return citizens.filter(citizen => citizen.transitState === 'waiting').length;
     },
+    get activePassengerTransitionCount() {
+      return agents.reduce((total, agent) => total + agent.passengerTransitions.length, 0);
+    },
     setCitizens(nextCitizens) { citizens = Array.isArray(nextCitizens) ? nextCitizens : []; },
     update(delta) {
       const step = Math.min(delta,0.05);
       manager.update(step);
       for (const agent of agents) {
         const {car,vehicle}=agent;
+        updatePassengerTransitions(agent, step);
         if (car.isBus && Array.isArray(car.g?.userData?.passengerDoors)) {
           const opening = car.g.userData.doorState === 'open';
           for (const door of car.g.userData.passengerDoors) {
