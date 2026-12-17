@@ -46,8 +46,19 @@ export function createProceduralCityBus(THREE, options = {}) {
       const z = -3.25 + index * 1.08;
       addBox('BUS_SIDE_WINDOW_' + side + '_' + index, 0.045, 0.83, 0.88, x, 2.57, z, glassMaterial);
     }
-    const passengerDoor = addBox('BUS_PASSENGER_DOOR_' + side, 0.055, 1.12, 0.92, side * 1.247, 1.94, 3.37, glassMaterial);
+    // Rotate the door around its forward edge, not its center.
+    // The pivot stays fixed to the body while the glass panel swings outward.
+    const passengerDoor = new THREE.Group();
+    passengerDoor.name = 'BUS_PASSENGER_DOOR_' + side;
+    passengerDoor.position.set(side * 1.247, 1.94, 3.83);
     passengerDoor.userData.openAngle = side * 0.92;
+    const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(0.055, 1.12, 0.92), glassMaterial);
+    doorPanel.name = 'BUS_PASSENGER_DOOR_PANEL_' + side;
+    doorPanel.position.set(0, 0, -0.46);
+    doorPanel.castShadow = true;
+    doorPanel.receiveShadow = true;
+    passengerDoor.add(doorPanel);
+    group.add(passengerDoor);
     passengerDoors.push(passengerDoor);
     addBox('BUS_SIDE_STRIPE_' + side, 0.035, 0.16, 8.7, side * 1.255, 1.56, -0.05, bodyMaterial);
     const mirror = addBox('BUS_MIRROR_' + side, 0.12, 0.14, 0.36, side * 1.42, 2.82, 4.0, lowerMaterial);
