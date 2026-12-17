@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFacadeWindowTransforms, buildFacadeDoorTransforms } from '../src/world/building-facades.js';
+import { buildFacadeWindowTransforms, buildFacadeDoorTransforms, buildRoofParapetTransforms } from '../src/world/building-facades.js';
 import { buildBuildingInteriorLayout, getInteriorEntranceWallSegments, createBuildingInteriorScene } from '../src/world/building-interiors.js';
 
 const house = { id: 'h1', height: 6.4, points: [[0,0],[12,0],[12,9],[0,9]] };
@@ -154,4 +154,21 @@ test('generated interior scenes include a warm ceiling fixture and point light',
   assert.ok(light);
   assert.equal(light.intensity, 3.2);
   assert.equal(light.position.y, layout.walls.height - 0.28);
+});
+
+
+test('flat-roof parapets follow footprint edges and terrain elevation', () => {
+  const transforms = buildRoofParapetTransforms([{
+    id: 'flat-roof', height: 8, points: [[0,0],[12,0],[12,9],[0,9]]
+  }], { heightAt: () => 4 });
+  assert.equal(transforms.length, 4);
+  assert.ok(transforms.every(item => item.y > 8 && item.height > 0 && item.thickness > 0));
+  assert.ok(transforms.every(item => Number.isFinite(item.yaw) && Number.isFinite(item.length)));
+});
+
+test('roof parapets skip explicitly pitched roofs and malformed footprints', () => {
+  assert.deepEqual(buildRoofParapetTransforms([
+    { height: 8, tags: { 'roof:shape': 'gabled' }, points: house.points },
+    { height: 8, points: [[0,0],[1,0],[1,1]] }
+  ]), []);
 });
