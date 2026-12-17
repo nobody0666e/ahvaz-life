@@ -271,6 +271,16 @@ test('Ahvaz OSM coordinates use the supplied map origin and meter scale', () => 
   assert.equal(AHVAZ_OSM_CONFIG.radiusMeters, 1200);
 });
 
+test('player shade and heat relief use mapped tree transforms and the live sun direction', () => {
+  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+  const world=readFileSync(new URL('../src/world/ahvaz-osm-world.js',import.meta.url),'utf8');
+  assert.ok(html.includes("import { getAhvazTreeShadeAt } from \"./src/world/tree-shade.js\";"));
+  assert.ok(html.includes('mappedTreeRecords=result.mappedTreeRecords||[]'));
+  assert.ok(html.includes('getAhvazTreeShadeAt({x:player.position.x,z:player.position.z},mappedTreeRecords,sun.position)'));
+  assert.ok(html.includes('heat.shadedFeelsLikeC'));
+  assert.ok(world.includes('mappedTreeRecords,mappedTrees'));
+});
+
 test('mapped OSM street trees are requested and rendered as shadow-casting vegetation', () => {
   const query=buildOverpassQuery({south:31.32,west:48.68,north:31.34,east:48.70});
   const world=readFileSync(new URL('../src/world/ahvaz-osm-world.js',import.meta.url),'utf8');
