@@ -49,6 +49,16 @@ test('invalid routes and distant stops are ignored safely', () => {
 });
 
 
+test('autonomous city buses use mapped stops and advance road-based trips', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('function dispatchAutonomousCityBus(bus)'));
+  assert.ok(html.includes('function ensureAutonomousCityBuses()'));
+  assert.ok(html.includes('function updateAutonomousCityBuses(dt)'));
+  assert.ok(html.includes('findAhvazBusRoadRoute(mappedRoadNetwork,from,to)'));
+  assert.ok(html.includes('updateAutonomousCityBuses(dt)'));
+  assert.ok(html.includes('AHVAZ_AUTONOMOUS_BUS_'));
+});
+
 test('citizen bus boarding and disembarking are connected to the active bus trip', () => {
   const ai = readFileSync(new URL('../src/systems/citizen-ai.js', import.meta.url), 'utf8');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
