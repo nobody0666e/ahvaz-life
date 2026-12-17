@@ -298,6 +298,15 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     applySchedule();
   }
 
+  function dispatchToWork(citizenId) {
+    const agent = agents.find(item => item.citizen.id === citizenId);
+    if (!agent) return { ok: false, message: 'شهروند موردنظر در شهر فعال نیست.' };
+    if (!activeNetwork?.nodes?.length) return { ok: false, message: 'شبکه مسیرهای شهر هنوز آماده نیست.' };
+    const routed = routeAgent(agent, 'work');
+    if (!routed) return { ok: false, message: 'مسیر پیاده‌روی تا محل کار پیدا نشد؛ مأموریت زمانی همچنان ثبت شده است.' };
+    return { ok: true, destination: agent.destination, message: 'مسیر کاری برای ' + citizenId + ' تنظیم شد.' };
+  }
+
   function setPedestrianCrossings(records) {
     const unique=new Map();
     for(const crossing of Array.isArray(records)?records:[]){if(!Number.isFinite(crossing?.x)||!Number.isFinite(crossing?.z))continue;const id=String(crossing.id??`${crossing.roadId??'road'}:${Math.round(crossing.x*10)}:${Math.round(crossing.z*10)}`);if(!unique.has(id))unique.set(id,{...crossing,id});}
@@ -371,6 +380,7 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     get socialInteractions() { return social.interactions; },
     snapshot() { return social.snapshot(); },
     setRoadNetwork,
+    dispatchToWork,
     setPedestrianCrossings,
     setClock,
     boardAtBusStop,
