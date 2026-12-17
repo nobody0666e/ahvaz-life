@@ -163,15 +163,18 @@ export function buildFacadeWindowFrameTransforms(buildings, options = {}) {
   const windows = buildFacadeWindowTransforms(buildings, options);
   const frameWidth = Number.isFinite(options.frameWidth) ? Math.max(0.035, options.frameWidth) : 0.07;
   const depth = Number.isFinite(options.depth) ? Math.max(0.035, options.depth) : 0.09;
+  const outwardOffset = Number.isFinite(options.outwardOffset) ? Math.max(0, options.outwardOffset) : 0.11;
   const result = [];
   for (const window of windows) {
     const halfW = window.width / 2 + frameWidth / 2;
     const halfH = window.height / 2 + frameWidth / 2;
+    const frontX = window.x + Math.sin(window.yaw) * outwardOffset;
+    const frontZ = window.z + Math.cos(window.yaw) * outwardOffset;
     result.push(
-      { x: window.x, y: window.y - halfH, z: window.z, yaw: window.yaw, width: window.width + frameWidth, height: frameWidth, depth },
-      { x: window.x, y: window.y + halfH, z: window.z, yaw: window.yaw, width: window.width + frameWidth, height: frameWidth, depth },
-      { x: window.x - Math.cos(window.yaw) * halfW, y: window.y, z: window.z + Math.sin(window.yaw) * halfW, yaw: window.yaw, width: frameWidth, height: window.height, depth },
-      { x: window.x + Math.cos(window.yaw) * halfW, y: window.y, z: window.z - Math.sin(window.yaw) * halfW, yaw: window.yaw, width: frameWidth, height: window.height, depth }
+      { x: frontX, y: window.y - halfH, z: frontZ, yaw: window.yaw, width: window.width + frameWidth, height: frameWidth, depth },
+      { x: frontX, y: window.y + halfH, z: frontZ, yaw: window.yaw, width: window.width + frameWidth, height: frameWidth, depth },
+      { x: frontX - Math.cos(window.yaw) * halfW, y: window.y, z: frontZ + Math.sin(window.yaw) * halfW, yaw: window.yaw, width: frameWidth, height: window.height, depth },
+      { x: frontX + Math.cos(window.yaw) * halfW, y: window.y, z: frontZ - Math.sin(window.yaw) * halfW, yaw: window.yaw, width: frameWidth, height: window.height, depth }
     );
   }
   return result;
