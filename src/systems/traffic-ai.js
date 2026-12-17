@@ -50,7 +50,10 @@ export async function createTrafficSimulation(cars, roadNetwork) {
     if (route.length < 2) return false;
     const path = new YUKA.Path();
     path.add(new YUKA.Vector3(vehicle.position.x,0,vehicle.position.z));
-    for (const node of route) path.add(new YUKA.Vector3(node.x,0,node.z));
+    for (const node of route) {
+      if (Math.hypot(node.x-vehicle.position.x,node.z-vehicle.position.z) < 0.6) continue;
+      path.add(new YUKA.Vector3(node.x,0,node.z));
+    }
     vehicle.steering.clear();
     const follow = new YUKA.FollowPathBehavior(path,2.4);
     vehicle.steering.add(follow);
