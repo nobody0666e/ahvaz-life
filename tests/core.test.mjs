@@ -749,3 +749,36 @@ test('landlord handover cannot release the deposit while the lease is active', (
   assert.equal(state.rentalHome.depositHeld, true);
   assert.equal(state.rentalHome.active, true);
 });
+
+
+test('rental state persists landlord, renewal count and deposit ownership', () => {
+  const storage = fakeStorage();
+  const save = createSaveSystem(storage);
+  const state = createLifeState({
+    money: 500000,
+    rentalHome: {
+      active: true, daysRemaining: 12, dailyRent: 180000,
+      rentDebt: 360000, deposit: 360000, depositHeld: true,
+      contractStartDay: 4, renewals: 2
+    }
+  });
+  assert.equal(save.save(state).ok, true);
+  const restored = createLifeState(save.load());
+  assert.equal(restored.rentalHome.active, true);
+  assert.equal(restored.rentalHome.daysRemaining, 12);
+  assert.equal(restored.rentalHome.rentDebt, 360000);
+  assert.equal(restored.rentalHome.depositHeld, true);
+  assert.equal(restored.rentalHome.renewals, 2);
+  assert.equal(restored.rentalHome.landlordName, 'محمود مرادی');
+});
+
+test('home app connects the landlord, renewal and deposit handover actions', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('getRentalHomeSummary'));
+  assert.ok(html.includes('LANDLORD_NPC'));
+  assert.ok(html.includes("if(a==='landlord')"));
+  assert.ok(html.includes("action:'renewRental'"));
+  assert.ok(html.includes("action:'vacateRental'"));
+  assert.ok(html.includes("action:'payHomeRent'"));
+  assert.ok(html.includes('اخطار صاحب‌خانه'));
+});
