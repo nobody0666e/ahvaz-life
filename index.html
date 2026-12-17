@@ -729,7 +729,7 @@ function createAutonomousBusRouteSign(visual,lineIndex){
  const lineLabel=digits[lineIndex]||String(lineIndex+1);
  function update(destination){
   const tags=destination?.tags||{};
-  const name=String(tags['name:fa']||tags.name||tags['name:en']||'مقصد بعدی').trim().slice(0, thirty=30);
+  const name=String(tags['name:fa']||tags.name||tags['name:en']||'مقصد بعدی').trim().slice(0,30);
   if(!ctx)return;
   ctx.clearRect(0,0,canvas.width,canvas.height);
   ctx.fillStyle='#092b3c';ctx.fillRect(0,0,canvas.width,canvas.height);
