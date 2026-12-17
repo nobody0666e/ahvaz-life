@@ -161,7 +161,35 @@ export function findRoadRoute(network, fromPoint, toPoint) {
   return route;
 }
 
-export function poiMatches(poi, activity, role) {
+export 
+export function findPedestrianCrossingRoute(network, fromPoint, toPoint, crossings = []) {
+  if (!fromPoint || !toPoint || !Number.isFinite(fromPoint.x) || !Number.isFinite(fromPoint.z) || !Number.isFinite(toPoint.x) || !Number.isFinite(toPoint.z)) return null;
+  const dx=toPoint.x-fromPoint.x,dz=toPoint.z-fromPoint.z,lengthSquared=dx*dx+dz*dz;
+  if(lengthSquared<16)return null;
+  let best=null;
+  for(const crossing of Array.isArray(crossings)?crossings:[]){
+    if(!Number.isFinite(crossing?.x)||!Number.isFinite(crossing?.z))continue;
+    const yaw=Number.isFinite(crossing.yaw)?crossing.yaw:0,nx=-Math.sin(yaw),nz=Math.cos(yaw);
+    const sx=fromPoint.x-crossing.x,sz=fromPoint.z-crossing.z,ex=toPoint.x-crossing.x,ez=toPoint.z-crossing.z;
+    const startSide=sx*nx+sz*nz,endSide=ex*nx+ez*nz;
+    if(startSide*endSide>=-2.25)continue;
+    const t=((crossing.x-fromPoint.x)*dx+(crossing.z-fromPoint.z)*dz)/lengthSquared;
+    if(t<.08||t>.92)continue;
+    const miss=Math.hypot(fromPoint.x+dx*t-crossing.x,fromPoint.z+dz*t-crossing.z);
+    if(miss>5.5)continue;
+    const offset=Math.max(1.5,Math.min(9,(Number(crossing.span)||3)*.5))+1.25,direction=Math.sign(startSide)||1;
+    const entry={x:crossing.x+nx*direction*offset,z:crossing.z+nz*direction*offset};
+    const exit={x:crossing.x-nx*direction*offset,z:crossing.z-nz*direction*offset};
+    const beforeRoute=findRoadRoute(network,fromPoint,entry),afterRoute=findRoadRoute(network,exit,toPoint);
+    if(!beforeRoute.length||!afterRoute.length)continue;
+    const routeLength=route=>route.reduce((sum,node,index)=>index?sum+Math.hypot(node.x-route[index-1].x,node.z-route[index-1].z):sum,0);
+    const score=routeLength(beforeRoute)+routeLength(afterRoute)+offset*2+miss*2;
+    if(!best||score<best.score)best={score,crossing:{...crossing},entry,center:{x:crossing.x,z:crossing.z},exit,beforeRoute,afterRoute};
+  }
+  return best;
+}
+
+function poiMatches(poi, activity, role) {
   const tags = poi.tags || {};
   const shop = String(tags.shop || '');
   const amenity = String(tags.amenity || '');
@@ -196,6 +224,7 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
   const manager = new YUKA.EntityManager();
   const social = createNpcSocialSimulation(citizens, savedState);
   let activeNetwork = roadNetwork;
+  let pedestrianCrossings = [];
   let clock = { hour: 8, minute: 0, day: 1 };
   const agents = citizens.map(citizen => {
     const vehicle = new YUKA.Vehicle();
@@ -215,12 +244,15 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     const { citizen, vehicle } = agent;
     const destination = pickDestination(citizen, activeNetwork, activity);
     if (!destination) return false;
-    const route = findRoadRoute(activeNetwork, {x:vehicle.position.x,z:vehicle.position.z}, destination);
+    const fromPoint={x:vehicle.position.x,z:vehicle.position.z};
+    const crossingRoute=findPedestrianCrossingRoute(activeNetwork,fromPoint,destination,pedestrianCrossings);
+    const route=crossingRoute?crossingRoute.beforeRoute:findRoadRoute(activeNetwork,fromPoint,destination);
     if (!route.length) return false;
     const path = new YUKA.Path();
     path.loop = false;
     path.add(new YUKA.Vector3(vehicle.position.x, 0, vehicle.position.z));
     for (const node of route) path.add(new YUKA.Vector3(node.x, 0, node.z));
+    if(crossingRoute){path.add(new YUKA.Vector3(crossingRoute.entry.x,0,crossingRoute.entry.z));path.add(new YUKA.Vector3(crossingRoute.center.x,0,crossingRoute.center.z));path.add(new YUKA.Vector3(crossingRoute.exit.x,0,crossingRoute.exit.z));for(const node of crossingRoute.afterRoute)path.add(new YUKA.Vector3(node.x,0,node.z));}
     vehicle.steering.clear();
     const follow = new YUKA.FollowPathBehavior(path, 1.25);
     follow.weight = 1.0;
@@ -229,6 +261,7 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     separation.weight = 0.8;
     vehicle.steering.add(separation);
     agent.destination = {x:destination.x,z:destination.z};
+    agent.crossingRoute = crossingRoute;
     agent.reached = false;
     agent.behavior = follow;
     return true;
@@ -257,6 +290,13 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     applySchedule();
   }
 
+  function setPedestrianCrossings(records) {
+    const unique=new Map();
+    for(const crossing of Array.isArray(records)?records:[]){if(!Number.isFinite(crossing?.x)||!Number.isFinite(crossing?.z))continue;const id=String(crossing.id??`${crossing.roadId??'road'}:${Math.round(crossing.x*10)}:${Math.round(crossing.z*10)}`);if(!unique.has(id))unique.set(id,{...crossing,id});}
+    pedestrianCrossings=[...unique.values()];agents.forEach(agent=>{agent.slot=-1;});applySchedule();return pedestrianCrossings.length;
+  }
+
+
   function setClock(nextClock = {}) {
     clock = { ...clock, ...nextClock };
     applySchedule();
@@ -271,6 +311,7 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     get socialInteractions() { return social.interactions; },
     snapshot() { return social.snapshot(); },
     setRoadNetwork,
+    setPedestrianCrossings,
     setClock,
     update(delta, nextClock) {
       if (nextClock) setClock(nextClock);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getAhvazTrafficSignalPhase, getAhvazSignalMovementLimit, synchronizeTrafficSignalControllers, getAhvazPedestrianCrossingApproach, getAhvazPedestrianStopLimit, getAhvazPedestrianCrossingId } from '../src/systems/traffic-ai.js';
+import { getAhvazTrafficSignalPhase, getAhvazSignalMovementLimit, synchronizeTrafficSignalControllers, getAhvazPedestrianCrossingApproach, getAhvazPedestrianStopLimit, getAhvazPedestrianCrossingId, isAhvazPedestrianCrossingOccupied } from '../src/systems/traffic-ai.js';
 test('mapped signal phases cycle green, amber, then red',()=>{const signal={phaseOffset:0};assert.equal(getAhvazTrafficSignalPhase(signal,0),'green');assert.equal(getAhvazTrafficSignalPhase(signal,15),'amber');assert.equal(getAhvazTrafficSignalPhase(signal,18),'red');assert.equal(getAhvazTrafficSignalPhase(signal,36),'green');});
 test('signal offsets are deterministic and wrap across cycles',()=>{const signal={phaseOffset:7.5};assert.equal(getAhvazTrafficSignalPhase(signal,0),'green');assert.equal(getAhvazTrafficSignalPhase(signal,8),'amber');assert.equal(getAhvazTrafficSignalPhase(signal,11),'red');assert.equal(getAhvazTrafficSignalPhase(signal,28.5),'green');});
 
@@ -54,3 +54,5 @@ test('mapped crossing IDs remain stable across streamed chunk reloads',()=>{
  const second={roadId:'way-12',x:10.15,z:-4.24};
  assert.equal(getAhvazPedestrianCrossingId(first),getAhvazPedestrianCrossingId(second));
 });
+
+test('vehicles yield while an NPC occupies a mapped crossing',()=>{const crossing={x:10,z:20,span:5};assert.equal(isAhvazPedestrianCrossingOccupied(crossing,[{x:10,z:20}]),true);assert.equal(isAhvazPedestrianCrossingOccupied(crossing,[{x:10,z:25}]),false);assert.equal(isAhvazPedestrianCrossingOccupied(crossing,[]),false);});

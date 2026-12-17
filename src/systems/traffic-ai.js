@@ -71,6 +71,12 @@ export function getAhvazPedestrianCrossingApproach(position,direction,crossings,
  }
  return nearest;
 }
+export function isAhvazPedestrianCrossingOccupied(crossing,pedestrians,radius=null) {
+ if(!crossing||!Number.isFinite(crossing.x)||!Number.isFinite(crossing.z))return false;
+ const limit=Number.isFinite(radius)?Math.max(0,radius):Math.max(2.8,(Number(crossing.span)||3)*.5+1.8);
+ return (Array.isArray(pedestrians)?pedestrians:[]).some(person=>Number.isFinite(person?.x)&&Number.isFinite(person?.z)&&Math.hypot(person.x-crossing.x,person.z-crossing.z)<=limit);
+}
+
 export function getAhvazPedestrianStopLimit(distance,movementLength,requested,stopOffset=4.8) {
  if(!requested)return movementLength;
  return Math.min(movementLength,Math.max(0,distance-stopOffset));
@@ -130,6 +136,7 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
 
   let elapsedSeconds=0;
   let pedestrianCrossings=[];
+  let pedestrianPresence=[];
   const pedestrianRequests=new Map();
   function nearestPedestrianCrossing(position,maxDistance=7.5){
     let nearest=null;
@@ -147,6 +154,7 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
     navigation: 'OSM road graph',
     count: agents.length,
     trafficSignals: trafficSignals.length,
+    setPedestrianPresence(records){pedestrianPresence=(Array.isArray(records)?records:[]).filter(person=>Number.isFinite(person?.x)&&Number.isFinite(person?.z));return pedestrianPresence.length;},
     setPedestrianCrossings(records){
       const unique=new Map();
       for(const crossing of Array.isArray(records)?records:[]){
@@ -190,7 +198,7 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
         const velocityLength=Math.hypot(vehicle.velocity.x,vehicle.velocity.z);
         const direction=velocityLength>.08?{x:vehicle.velocity.x/velocityLength,z:vehicle.velocity.z/velocityLength}:{x:vehicle.forward.x,z:vehicle.forward.z};
         const crossingApproach=getAhvazPedestrianCrossingApproach(vehicle.position,direction,pedestrianCrossings,28);
-        const crossingRequested=crossingApproach&&(pedestrianRequests.get(crossingApproach.crossingId)||0)>elapsedSeconds;
+        const crossingRequested=crossingApproach&&((pedestrianRequests.get(crossingApproach.crossingId)||0)>elapsedSeconds||isAhvazPedestrianCrossingOccupied(crossingApproach.crossing,pedestrianPresence));
         const approach=getSignalApproach(vehicle,trafficSignals,elapsedSeconds);
         if(crossingRequested){
           const stopOffset=4.8,stepMovement=baseSpeed*step;
