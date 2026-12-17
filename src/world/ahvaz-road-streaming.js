@@ -1,6 +1,7 @@
 import { AHVAZ_ROAD_DATA_CONFIG, classifyAhvazRoad, getAhvazRoadChunkKey } from './ahvaz-road-data.js';
 import { getAhvazRoadsideOffsets } from './roadside-geometry.js';
 import { buildAhvazStreetLightTransforms } from './street-furniture.js';
+import { buildAhvazCrosswalkTransforms } from './crosswalk-geometry.js';
 import { buildAhvazBridgeTransforms } from './bridge-structures.js';
 import { sampleTerrainHeight } from './terrain-heightfield.js';
 
@@ -40,6 +41,26 @@ function makeStreetLights(THREE,transforms,key,heightAt){
   pole.instanceMatrix.needsUpdate=true;arm.instanceMatrix.needsUpdate=true;head.instanceMatrix.needsUpdate=true;
   pole.castShadow=true;arm.castShadow=true;head.castShadow=false;
   group.add(pole,arm,head);group.userData={count:transforms.length};return group;
+}
+function makePedestrianCrossings(THREE,transforms,key,heightAt){
+  if(!transforms.length)return null;
+  const vertices=[],uvs=[],indices=[];
+  for(const crossing of transforms){
+    const ux=Math.cos(crossing.yaw),uz=Math.sin(crossing.yaw),nx=-uz,nz=ux;
+    const count=crossing.stripeCount||7,pitch=crossing.stripePitch||.72,thickness=crossing.stripeThickness||.36;
+    for(let i=0;i<count;i++){
+      const along=(i-(count-1)/2)*pitch,cx=crossing.x+ux*along,cz=crossing.z+uz*along;
+      const a={x:cx+nx*crossing.span/2,z:cz+nz*crossing.span/2};
+      const b={x:cx-nx*crossing.span/2,z:cz-nz*crossing.span/2};
+      pushRoadQuad(vertices,uvs,indices,a,b,thickness/2,.065,heightAt);
+    }
+  }
+  if(!indices.length)return null;
+  const material=new THREE.MeshStandardMaterial({color:0xf0eee5,roughness:.92});
+  material.userData.ownedByChunk=true;
+  const mesh=makeRoadMesh(THREE,vertices,uvs,indices,material,'AHVAZ_PEDESTRIAN_CROSSINGS_'+key);
+  if(mesh){mesh.castShadow=false;mesh.receiveShadow=false;}
+  return mesh;
 }
 function makeBridgeStructures(THREE,segments,key,heightAt){
   const transforms=buildAhvazBridgeTransforms(segments,{maxTotal:1600});
@@ -82,8 +103,10 @@ function buildChunkGroup(THREE,scene,key,chunk,materials,heightGrid){
   const add=(vertices,uvs,indices,material,name)=>{const mesh=makeRoadMesh(THREE,vertices,uvs,indices,material,name+'_'+key);if(mesh)group.add(mesh);};
   add(asphaltVertices,asphaltUvs,asphaltIndices,materials.asphalt,'AHVAZ_ROAD_SURFACE');add(pathVertices,pathUvs,pathIndices,materials.sidewalk||materials.asphalt,'AHVAZ_PATH_SURFACE');add(sidewalkVertices,sidewalkUvs,sidewalkIndices,materials.sidewalk||materials.asphalt,'AHVAZ_SIDEWALK_SURFACE');add(curbVertices,curbUvs,curbIndices,materials.white||materials.sidewalk||materials.asphalt,'AHVAZ_CURB_SURFACE');add(markingVertices,markingUvs,markingIndices,materials.roadLine,'AHVAZ_ROAD_MARKINGS');
   const lights=makeStreetLights(THREE,buildAhvazStreetLightTransforms(streetSegments,{maxTotal:500}),key,heightAt);if(lights)group.add(lights);
+  const crossingTransforms=buildAhvazCrosswalkTransforms(chunk.segments,chunk.ways,{maxTotal:28});
+  const crossingMesh=makePedestrianCrossings(THREE,crossingTransforms,key,heightAt);if(crossingMesh)group.add(crossingMesh);
   const bridges=makeBridgeStructures(THREE,bridgeSegments,key,heightAt);if(bridges)group.add(bridges);
-  group.userData={sidewalkQuads:sidewalkIndices.length/6,curbQuads:curbIndices.length/6,streetLights:lights?.userData.count||0,bridgeRails:bridges?.userData.bridgeRails||0,bridgePiers:bridges?.userData.bridgePiers||0};
+  group.userData={sidewalkQuads:sidewalkIndices.length/6,curbQuads:curbIndices.length/6,streetLights:lights?.userData.count||0,pedestrianCrossings:crossingTransforms.length,bridgeRails:bridges?.userData.bridgeRails||0,bridgePiers:bridges?.userData.bridgePiers||0};
   scene.add(group);return group;
 }
 function disposeGroup(group){if(!group)return;group.traverse(object=>{if(object.geometry)object.geometry.dispose();if(object.material){if(Array.isArray(object.material))object.material.forEach(material=>material.dispose());else if(object.material!==undefined&&object.material.userData?.ownedByChunk)object.material.dispose();}});group.parent?.remove(group);}
@@ -105,7 +128,7 @@ export async function createAhvazRoadStreaming({THREE,scene,materials={},heightG
       let group=cache.get(key);if(!group){group=buildChunkGroup(THREE,scene,key,chunk,materials,heightGrid);cache.set(key,group);}group.visible=true;
     }
     for(const [key,group] of cache){if(wanted.has(key))continue;group.visible=false;const coords=key.split(':').map(Number);if(Math.abs(coords[0]-chunkX)>cacheRadiusChunks||Math.abs(coords[1]-chunkZ)>cacheRadiusChunks){disposeGroup(group);cache.delete(key);}}
-    const visible=[...cache.values()];onProgress({status:'ready',centerChunk:nextCenterKey,visibleChunks:wanted.size,cachedChunks:cache.size,sidewalkQuads:visible.reduce((sum,g)=>sum+(g.userData.sidewalkQuads||0),0),curbQuads:visible.reduce((sum,g)=>sum+(g.userData.curbQuads||0),0),streetLights:visible.reduce((sum,g)=>sum+(g.userData.streetLights||0),0),bridgeRails:visible.reduce((sum,g)=>sum+(g.userData.bridgeRails||0),0),bridgePiers:visible.reduce((sum,g)=>sum+(g.userData.bridgePiers||0),0)});return true;
+    const visible=[...cache.values()];onProgress({status:'ready',centerChunk:nextCenterKey,visibleChunks:wanted.size,cachedChunks:cache.size,sidewalkQuads:visible.reduce((sum,g)=>sum+(g.userData.sidewalkQuads||0),0),curbQuads:visible.reduce((sum,g)=>sum+(g.userData.curbQuads||0),0),streetLights:visible.reduce((sum,g)=>sum+(g.userData.streetLights||0),0),pedestrianCrossings:visible.reduce((sum,g)=>sum+(g.userData.pedestrianCrossings||0),0),bridgeRails:visible.reduce((sum,g)=>sum+(g.userData.bridgeRails||0),0),bridgePiers:visible.reduce((sum,g)=>sum+(g.userData.bridgePiers||0),0)});return true;
   }
   function destroy(){for(const group of cache.values())disposeGroup(group);cache.clear();}
   onProgress({status:'loaded',...stats});return {stats,update,destroy,get centerChunk(){return centerKey;},get cachedChunkCount(){return cache.size;}};
