@@ -10,7 +10,8 @@ export const CITY_NPCS = Object.freeze([
   { id: 'npc-yas', name: 'یاس', role: 'صاحب کافه', home: 'کیانپارس' },
   { id: 'npc-kian', name: 'کیان', role: 'برنامه‌نویس', home: 'منبع آب' },
   { id: 'npc-ronak', name: 'روناک', role: 'عکاس', home: 'گلستان' },
-  { id: 'landlord-mahmoud', name: 'محمود مرادی', role: 'صاحب‌خانه و مشاور املاک', home: 'کیانپارس' }
+  { id: 'landlord-mahmoud', name: 'محمود مرادی', role: 'صاحب‌خانه و مشاور املاک', home: 'کیانپارس' },
+  { id: 'building-repair-hamid', name: 'حمید رضایی', role: 'تعمیرکار ساختمان', home: 'زیتون کارمندی' }
 ]);
 
 export const CITY_EVENTS = Object.freeze([
@@ -437,7 +438,7 @@ export function purchaseProperty(state, propertyId) {
   if (!property) return { ok: false, message: 'این ملک در فهرست املاک نیست.' };
   if (state.properties.some(item => item.id === propertyId)) return { ok: false, message: 'این ملک را قبلاً خریده‌ای.' };
   if (state.money < property.price) return { ok: false, message: 'موجودی نقدی برای خرید این ملک کافی نیست.' };
-  const tenantPool = CITY_NPCS.filter(person => person.id !== LANDLORD_NPC.id && !state.properties.some(item => item.tenantId === person.id));
+  const tenantPool = CITY_NPCS.filter(person => person.id !== LANDLORD_NPC.id && person.id !== 'building-repair-hamid' && !state.properties.some(item => item.tenantId === person.id));
   const tenant = tenantPool[0] || null;
   state.money -= property.price;
   const ownedProperty = {
@@ -496,6 +497,23 @@ export function repairProperty(state, propertyId) {
   property.condition = 100;
   property.wearDays = 0;
   return { ok: true, repairCost, property, message: property.title + ' تعمیر شد؛ کیفیت ساختمان به ۱۰۰٪ برگشت و ' + repairCost.toLocaleString('fa-IR') + ' تومان هزینه شد.' };
+}
+
+export function orderPropertyRepair(state, propertyId) {
+  Object.assign(state, createLifeState(state));
+  const property = state.properties.find(item => item.id === propertyId);
+  if (!property) return { ok: false, message: 'ملک در سبد دارایی‌ها پیدا نشد.' };
+  const condition = Math.max(0, Math.min(100, Number(property.condition ?? 100)));
+  const missing = 100 - condition;
+  if (missing <= 0) return { ok: false, message: 'این ملک سالم است و نیازی به سفارش تعمیرکار ندارد.' };
+  const serviceFee = 100000;
+  const repairCost = serviceFee + missing * 30000;
+  if (state.money < repairCost) return { ok: false, repairCost, message: 'برای اعزام حمید رضایی و تعمیر کامل ملک ' + repairCost.toLocaleString('fa-IR') + ' تومان لازم است.' };
+  state.money -= repairCost;
+  property.condition = 100;
+  property.wearDays = 0;
+  property.tenantSatisfaction = Math.min(100, Math.max(0, Number(property.tenantSatisfaction ?? 100)) + 15);
+  return { ok: true, repairCost, serviceFee, property, technician: CITY_NPCS.find(person => person.id === 'building-repair-hamid'), message: 'حمید رضایی تعمیرات ' + property.title + ' را انجام داد؛ کیفیت به ۱۰۰٪ رسید و ' + repairCost.toLocaleString('fa-IR') + ' تومان پرداخت شد.' };
 }
 
 export function sellProperty(state, propertyId) {
