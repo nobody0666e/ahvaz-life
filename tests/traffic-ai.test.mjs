@@ -133,6 +133,7 @@ test('vehicle light state drives only the matching 3D lamp materials',()=>{
  assert.equal(car.lightMeshes.leftIndicator.material.emissiveIntensity,2.4);
  assert.equal(car.lightMeshes.rightIndicator.material.emissiveIntensity,2.4);
  assert.equal(car.lightMeshes.leftBrake.material.emissiveIntensity,.035);
+ applyAhvazVehicleLightState(car,{turnSignal:'right',turnSignalOn:false,brakeLights:false,headlights:true});
  assert.equal(car.lightMeshes.leftHeadlight.material.emissiveIntensity,2.8);
  assert.equal(car.lightMeshes.rightHeadlight.material.emissiveIntensity,2.8);
  assert.deepEqual(spots.map(light=>light.intensity),[18,18]);
