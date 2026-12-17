@@ -1225,7 +1225,11 @@ function frame(){
   const car=cars[activeCar];car.g.position.set(player.position.x,0,player.position.z);car.g.rotation.y=player.rotation.y;
   if(car.lights){car.lights.position.set(player.position.x,car.g.position.y,player.position.z);car.lights.rotation.y=player.rotation.y;}
   if(car.visual){car.visual.position.set(player.position.x,0,player.position.z);car.visual.rotation.y=player.rotation.y}
-  const measuredSpeed=Math.hypot(dx,dz)/Math.max(dt,.0001);\n  if(isAhvazVehicleBraking(playerVehicleSpeed,measuredSpeed,Boolean(keys.s||keys.arrowdown)))playerBrakeHold=.55;else playerBrakeHold=Math.max(0,playerBrakeHold-dt);\n  playerVehicleSpeed=measuredSpeed;\n  if(playerTurnSignal&&playerTurnSignal!=='hazard'&&hasAhvazPlayerCompletedTurn(playerSignalStartHeading,player.rotation.y)){playerTurnSignal=null;playerSignalStartHeading=null;updateVehicleSignalControls();}\n  car.lightState=getAhvazVehicleLightState(playerTurnSignal,Boolean(keys.s||keys.arrowdown)||playerBrakeHold>0,elapsed,currentSolarState?.solarAltitudeDeg < -3);
+  const measuredSpeed=Math.hypot(dx,dz)/Math.max(dt,.0001);
+  if(isAhvazVehicleBraking(playerVehicleSpeed,measuredSpeed,Boolean(keys.s||keys.arrowdown)))playerBrakeHold=.55;else playerBrakeHold=Math.max(0,playerBrakeHold-dt);
+  playerVehicleSpeed=measuredSpeed;
+  if(playerTurnSignal&&playerTurnSignal!=='hazard'&&hasAhvazPlayerCompletedTurn(playerSignalStartHeading,player.rotation.y)){playerTurnSignal=null;playerSignalStartHeading=null;updateVehicleSignalControls();}
+  car.lightState=getAhvazVehicleLightState(playerTurnSignal,Boolean(keys.s||keys.arrowdown)||playerBrakeHold>0,elapsed,currentSolarState?.solarAltitudeDeg < -3);
   applyAhvazVehicleLightState(car,car.lightState);
   updateVehicleSignalControls();
  }else if(playerTurnSignal!==null||playerVehicleSpeed>0||playerBrakeHold>0){playerTurnSignal=null;playerSignalStartHeading=null;playerVehicleSpeed=0;playerBrakeHold=0;updateVehicleSignalControls();}
