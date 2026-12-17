@@ -190,7 +190,7 @@ export function buildShopAwningTransforms(buildings, options = {}) {
     const buildingType = String(tags.building || '').toLowerCase();
     const amenity = String(tags.amenity || '').toLowerCase();
     const isShop = Boolean(tags.shop) || ['restaurant', 'cafe', 'fast_food'].includes(amenity);
-    if (!isShop) continue;
+    if (!isShop || buildingType === 'roof') continue;
     const height = Number(building.height);
     if (!Number.isFinite(height) || height < 3.2) continue;
     const points = (building.points || []).map(point => Array.isArray(point)
