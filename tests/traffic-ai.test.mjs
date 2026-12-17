@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getAhvazTrafficSignalPhase, getAhvazSignalMovementLimit, synchronizeTrafficSignalControllers, getAhvazPedestrianCrossingApproach, getAhvazPedestrianStopLimit, getAhvazPedestrianCrossingId, isAhvazPedestrianCrossingOccupied, shouldAhvazBusWaitAtSignal, getAhvazVehicleFollowingLimit, getAhvazVehicleFollowingSpeed, createAhvazTrafficRandom, getAhvazRouteTurnIntent, getAhvazVehicleLightState, applyAhvazVehicleLightState } from '../src/systems/traffic-ai.js';
+import { getAhvazTrafficSignalPhase, getAhvazSignalMovementLimit, synchronizeTrafficSignalControllers, getAhvazPedestrianCrossingApproach, getAhvazPedestrianStopLimit, getAhvazPedestrianCrossingId, isAhvazPedestrianCrossingOccupied, shouldAhvazBusWaitAtSignal, getAhvazVehicleFollowingLimit, getAhvazVehicleFollowingSpeed, createAhvazTrafficRandom, getAhvazRouteTurnIntent, getAhvazVehicleLightState, isAhvazVehicleBraking, hasAhvazPlayerCompletedTurn, applyAhvazVehicleLightState } from '../src/systems/traffic-ai.js';
 test('mapped signal phases cycle green, amber, then red',()=>{const signal={phaseOffset:0};assert.equal(getAhvazTrafficSignalPhase(signal,0),'green');assert.equal(getAhvazTrafficSignalPhase(signal,15),'amber');assert.equal(getAhvazTrafficSignalPhase(signal,18),'red');assert.equal(getAhvazTrafficSignalPhase(signal,36),'green');});
 test('signal offsets are deterministic and wrap across cycles',()=>{const signal={phaseOffset:7.5};assert.equal(getAhvazTrafficSignalPhase(signal,0),'green');assert.equal(getAhvazTrafficSignalPhase(signal,8),'amber');assert.equal(getAhvazTrafficSignalPhase(signal,11),'red');assert.equal(getAhvazTrafficSignalPhase(signal,28.5),'green');});
 
@@ -138,4 +138,19 @@ test('vehicle light state drives only the matching 3D lamp materials',()=>{
  assert.equal(car.lightMeshes.rightHeadlight.material.emissiveIntensity,2.8);
  assert.deepEqual(spots.map(light=>light.intensity),[18,18]);
  assert.equal(applyAhvazVehicleLightState({},{}),false);
+});
+
+test('player brake lamps respond to brake input and measured speed reduction',()=>{
+ assert.equal(isAhvazVehicleBraking(8,8,false),false);
+ assert.equal(isAhvazVehicleBraking(8,7.2,false),true);
+ assert.equal(isAhvazVehicleBraking(8,7.8,false),false);
+ assert.equal(isAhvazVehicleBraking(0,0,true),true);
+ assert.equal(isAhvazVehicleBraking(NaN,0,false),false);
+});
+test('player turn signal can clear after a wrapped heading change',()=>{
+ const radians=degrees=>degrees*Math.PI/180;
+ assert.equal(hasAhvazPlayerCompletedTurn(radians(10),radians(60)),true);
+ assert.equal(hasAhvazPlayerCompletedTurn(radians(350),radians(30)),true);
+ assert.equal(hasAhvazPlayerCompletedTurn(radians(10),radians(25)),false);
+ assert.equal(hasAhvazPlayerCompletedTurn(NaN,0),false);
 });
