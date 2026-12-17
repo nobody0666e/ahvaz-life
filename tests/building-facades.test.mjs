@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFacadeWindowTransforms, buildFacadeDoorTransforms, buildRoofParapetTransforms } from '../src/world/building-facades.js';
+import { buildFacadeWindowTransforms, buildFacadeDoorTransforms, buildRoofParapetTransforms, buildFacadeBalconyTransforms, buildFacadeACTransforms } from '../src/world/building-facades.js';
 import { buildBuildingInteriorLayout } from '../src/world/building-interiors.js';
 
 const house = { id: 'h1', height: 6.4, points: [[0,0],[12,0],[12,9],[0,9]] };
@@ -101,4 +101,26 @@ test('parapet generation is deterministic and bounded per building and chunk', (
   assert.deepEqual(first, second);
   assert.equal(first.length, 7);
   assert.ok(first.every(item => item.length > 0));
+});
+
+
+test('residential balconies align to mapped footprint edges and stay bounded', () => {
+  const apartment = { ...house, tags: { building: 'apartments' } };
+  const balconies = buildFacadeBalconyTransforms([apartment]);
+  assert.ok(balconies.length > 0);
+  assert.ok(balconies.every(item => Number.isFinite(item.x) && Number.isFinite(item.z) && item.width > 0));
+  assert.ok(balconies.every(item => item.depth > 0 && item.railHeight > 0 && Number.isFinite(item.yaw)));
+  assert.deepEqual(buildFacadeBalconyTransforms([{ ...apartment, tags: { building: 'warehouse' } }]), []);
+});
+
+test('facade AC details are deterministic and respect total limits', () => {
+  const apartments = Array.from({ length: 8 }, (_, index) => ({
+    ...house, id: 'ac-' + index, tags: { building: 'apartments' },
+    points: house.points.map(([x,z]) => [x + index * 20,z])
+  }));
+  const first = buildFacadeACTransforms(apartments, { maxTotal: 9 });
+  const second = buildFacadeACTransforms(apartments, { maxTotal: 9 });
+  assert.deepEqual(first, second);
+  assert.ok(first.length <= 9);
+  assert.ok(first.every(item => item.width > 0 && item.height > 0 && item.depth > 0));
 });
