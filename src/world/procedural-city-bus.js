@@ -85,6 +85,9 @@ export function createProceduralCityBus(THREE, options = {}) {
     lengthMeters: 9.5,
     widthMeters: 2.5,
     heightMeters: 3.35,
+    passengerCapacity: 30,
+    passengerCount: 0,
+    passengers: [],
     passengerDoors,
     doorState: 'closed'
   };
