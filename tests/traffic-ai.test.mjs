@@ -27,6 +27,15 @@ test('bus route stop extraction removes duplicate IDs and supports missing IDs',
   assert.equal(stops[1].id, '8:9');
 });
 
+test('mapped stop extraction preserves distinct stop names and finite coordinates', () => {
+  const stops = getAhvazBusRouteStops([
+    { id: 'a', x: 0, z: 0, tags: { public_transport: 'platform', name: 'ایستگاه مرکزی' } },
+    { id: 'b', x: 10, z: 10, tags: { highway: 'bus_stop' } }
+  ]);
+  assert.deepEqual(stops.map(stop => stop.name), ['ایستگاه مرکزی', 'ایستگاه اتوبوس']);
+  assert.ok(stops.every(stop => Number.isFinite(stop.x) && Number.isFinite(stop.z)));
+});
+
 test('invalid POI collections produce no bus route stops', () => {
   assert.deepEqual(getAhvazBusRouteStops(null), []);
   assert.deepEqual(getAhvazBusRouteStops([null, {}, { x: 0, z: 0, tags: {} }]), []);
