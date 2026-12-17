@@ -732,7 +732,7 @@ ahvazTerrainPromise.then(heightGrid=>createAhvazBuildingStreaming({THREE:T,scene
      for(const door of doors){const distance=Math.hypot(player.position.x-door.x,player.position.z-door.z);if(distance<nearestDistance){nearest=door;nearestDistance=distance;}}
      if(!nearest||nearestDistance>2.8){say('برای ورود باید نزدیک درِ یک ساختمان باشی.');return false;}
      const building=cityBuildingFootprints.find(item=>String(item.id)===String(nearest.id));
-     const layout=buildBuildingInteriorLayout(building);
+     const layout=buildBuildingInteriorLayout(building,{entrance:nearest});
      if(!layout){say('این ساختمان برای ساخت فضای داخلی مناسب نیست.');return false;}
      const baseY=ahvazHeightGrid?(sampleTerrainHeight(ahvazHeightGrid,layout.bounds.centerX,layout.bounds.centerZ)??player.position.y):player.position.y;
      exteriorPlayerPosition={x:player.position.x,y:player.position.y,z:player.position.z};
