@@ -123,3 +123,15 @@ export function buildAhvazUrbanFurnitureTransforms(nodes, roadSegments = [], par
   }
   return result;
 }
+
+export function findNearestAhvazBench(point, furnitureRecords, maxDistance = 2.2) {
+  if (!point || !Number.isFinite(point.x) || !Number.isFinite(point.z)) return null;
+  const limit = Number.isFinite(maxDistance) ? Math.max(0, maxDistance) : 2.2;
+  let nearest = null;
+  for (const item of Array.isArray(furnitureRecords) ? furnitureRecords : []) {
+    if (item?.kind !== 'bench' || !Number.isFinite(item.x) || !Number.isFinite(item.z)) continue;
+    const distance = Math.hypot(point.x - item.x, point.z - item.z);
+    if (distance <= limit && (!nearest || distance < nearest.distance)) nearest = { ...item, distance };
+  }
+  return nearest;
+}
