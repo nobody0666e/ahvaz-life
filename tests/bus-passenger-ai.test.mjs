@@ -35,3 +35,28 @@ test('alighting separates passengers whose destination matches the current stop'
   assert.deepEqual(result.alighting, [first]);
   assert.deepEqual(result.remaining, [second]);
 });
+
+
+test('boarding never duplicates a passenger already recorded on the bus', () => {
+  const onboard = citizen('onboard', 0.2, 0);
+  const waiting = citizen('waiting', 0.4, 0);
+  const boarded = planPassengerBoarding(
+    [onboard, waiting, waiting],
+    { x: 0, z: 0 },
+    [{ citizen: onboard, destinationStopId: 'stop-b' }],
+    3,
+    7
+  );
+  assert.deepEqual(boarded, [waiting]);
+});
+
+test('boarding clamps invalid limits and keeps stable order for equal distances', () => {
+  const first = citizen('first', 1, 0);
+  const second = citizen('second', -1, 0);
+  assert.deepEqual(planPassengerBoarding([first, second], { x: 0, z: 0 }, [], 2, NaN), [first, second]);
+  assert.deepEqual(planPassengerBoarding([first, second], { x: 0, z: 0 }, [], -4, 7), []);
+});
+
+test('configured bus capacity is capped to avoid unbounded passenger state', () => {
+  assert.equal(getBusPassengerCapacity({ userData: { passengerCapacity: 10000 } }), 100);
+});
