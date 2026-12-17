@@ -523,8 +523,8 @@ if(typeof a==='string'&&a.startsWith('cancelUnitSale:')){const result=cancelProp
 if(typeof a==='string'&&a.startsWith('requestUnitOffer:')){const result=createPropertyUnitOffer(state,a.slice(17));say(result.message);update();saveGame();return}
 if(typeof a==='string'&&a.startsWith('acceptUnitOffer:')){const result=resolvePropertyUnitOffer(state,a.slice(16),'accept');say(result.message);update();saveGame();return}
 if(typeof a==='string'&&a.startsWith('rejectUnitOffer:')){const result=resolvePropertyUnitOffer(state,a.slice(16),'reject');say(result.message);update();saveGame();return}
-if(typeof a==='string'&&a.startsWith('counter5UnitOffer:')){const result=counterPropertyUnitOffer(state,a.slice(17),5);say(result.message);update();saveGame();return}
-if(typeof a==='string'&&a.startsWith('counter10UnitOffer:')){const result=counterPropertyUnitOffer(state,a.slice(18),10);say(result.message);update();saveGame();return}
+if(typeof a==='string'&&a.startsWith('counter5UnitOffer:')){const result=counterPropertyUnitOffer(state,a.slice(18),5);say(result.message);update();saveGame();return}
+if(typeof a==='string'&&a.startsWith('counter10UnitOffer:')){const result=counterPropertyUnitOffer(state,a.slice(19),10);say(result.message);update();saveGame();return}
 if(typeof a==='string'&&a.startsWith('sellProperty:')){const result=sellProperty(state,a.slice(13));say(result.message);update();return}
 if(typeof a==='string'&&a.startsWith('investBusiness:')){const result=investInBusiness(state,a.slice(15));say(result.message);update();return}
 if(typeof a==='string'&&a.startsWith('meetNpc:')){openNpcChat(a.slice(8));return}
