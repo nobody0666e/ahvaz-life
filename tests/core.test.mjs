@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createSaveSystem } from '../src/core/save-system.js';
-import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, investInBusiness, getInvestmentSummary } from '../src/systems/life-simulation.js';
+import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, investInBusiness, getInvestmentSummary, payHomeUtilities } from '../src/systems/life-simulation.js';
 import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-settings.js';
 import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
 import { WORLD_SCALE, HUMAN_METRICS, getHumanEyeHeight, getHumanCollisionRadius, getAdultHumanHeight, getNpcWalkingSpeed } from '../src/core/human-scale.js';
@@ -621,4 +621,25 @@ test('law and court system is accessible from the live game menu', () => {
   assert.ok(html.includes("if(a==='law')"));
   assert.ok(html.includes('reportOffense(state'));
   assert.ok(html.includes('requestCourtReview(state,a.slice(12))'));
+});
+
+test('owned homes accrue daily utility bills and allow full or partial payment', () => {
+  const state = createLifeState({ money: 200000, home: true, cityDay: 1, hour: 0, minute: 0 });
+  advanceCityMinutes(state, 2 * 1440, () => 1);
+  assert.equal(state.homeUtilityDebt, 70000);
+  const partial = payHomeUtilities(state, 25000);
+  assert.equal(partial.ok, true);
+  assert.equal(state.homeUtilityDebt, 45000);
+  assert.equal(state.money, 175000);
+  assert.equal(payHomeUtilities(state).ok, true);
+  assert.equal(state.homeUtilityDebt, 0);
+  assert.equal(state.money, 130000);
+});
+
+test('home utility bills cannot be paid without a home or sufficient cash', () => {
+  const homeless = createLifeState({ money: 100000 });
+  assert.equal(payHomeUtilities(homeless, 1000).ok, false);
+  const owner = createLifeState({ money: 0, home: true, homeUtilityDebt: 35000 });
+  assert.equal(payHomeUtilities(owner).ok, false);
+  assert.equal(owner.homeUtilityDebt, 35000);
 });
