@@ -419,7 +419,9 @@ function refreshTransitArrivalBoard(){
  const colors=['#f0c94b','#3f9f91','#d8754d'];
  for(const item of active){
   const row=document.createElement('div');row.className='transit-board-line';
-  const route=document.createElement('span');route.className='transit-board-route';route.style.color=colors[item.bus.lineIndex]||'#fff';route.textContent='خط '+(item.bus.lineIndex+1);
+  const route=document.createElement('span');route.className='transit-board-route';route.style.color=colors[item.bus.lineIndex]||'#fff';
+  const platformDigits=['۱','۲','۳'];
+  route.textContent='خط '+(item.bus.lineIndex+1)+(item.next.destination&&isAhvazMappedBusTerminal(item.bus.to)?' · سکوی بازی '+(platformDigits[item.bus.lineIndex]||item.bus.lineIndex+1):'');
   const stop=document.createElement('span');stop.className='transit-board-stop';stop.textContent=item.next.stop?.name||'ایستگاه بعدی';
   const eta=document.createElement('span');eta.className='transit-board-eta';
   eta.textContent=item.bus.waitingAtSignal?'توقف پشت چراغ':item.next.etaSeconds<=0?'همین حالا':Math.ceil(item.next.etaSeconds/60)+' دقیقه';
@@ -746,11 +748,11 @@ busVisual.visible=false;scene.add(busVisual);
 
 // Per-vehicle Persian route displays: each autonomous bus owns one small canvas texture.
 function createAutonomousBusRouteSign(visual,lineIndex){
- const canvas=document.createElement('canvas');canvas.width=768;canvas.height=192;
+ const canvas=document.createElement('canvas');canvas.width=768;canvas.height=256;
  const ctx=canvas.getContext('2d');
  const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
  const material=new T.MeshBasicMaterial({map:texture,side:T.DoubleSide});
- const geometry=new T.PlaneGeometry(1.72,.43);
+ const geometry=new T.PlaneGeometry(1.72,.57);
  const placements=[
   {x:1.245,y:2.86,z:.12,ry:Math.PI/2},
   {x:-1.245,y:2.86,z:.12,ry:-Math.PI/2},
@@ -768,7 +770,12 @@ function createAutonomousBusRouteSign(visual,lineIndex){
   ctx.strokeStyle='#e7bd65';ctx.lineWidth=12;ctx.strokeRect(7,7,canvas.width-14,canvas.height-14);
   ctx.direction='rtl';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.fillStyle='#f0c77e';ctx.font='bold 43px Tahoma,Arial';ctx.fillText('خط '+lineLabel,canvas.width/2,58);
-  ctx.fillStyle='#fff';ctx.font='bold 48px Tahoma,Arial';ctx.fillText('مقصد: '+name,canvas.width/2,132,canvas.width-55);
+  ctx.fillStyle='#fff';ctx.font='bold 44px Tahoma,Arial';ctx.fillText('مقصد: '+name,canvas.width/2,132,canvas.width-55);
+  if(destination&&isAhvazMappedBusTerminal(destination)){
+   const platformDigits=['۱','۲','۳'];
+   ctx.fillStyle='#f0c77e';ctx.font='bold 38px Tahoma,Arial';
+   ctx.fillText('سکوی بازی '+(platformDigits[lineIndex]||String(lineIndex+1)),canvas.width/2,211);
+  }
   texture.needsUpdate=true;
  }
  update(null);
