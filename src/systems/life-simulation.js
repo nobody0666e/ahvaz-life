@@ -384,6 +384,26 @@ export function purchaseProperty(state, propertyId) {
   return { ok: true, property, message: property.title + ' خریداری شد؛ اجاره روزانه فعال شد.' };
 }
 
+export function sellProperty(state, propertyId) {
+  Object.assign(state, createLifeState(state));
+  const index = state.properties.findIndex(item => item.id === propertyId);
+  if (index < 0) return { ok: false, message: 'این ملک در سبد دارایی‌هایت نیست.' };
+  const property = state.properties[index];
+  const catalog = PROPERTY_CATALOG[property.id];
+  const originalPrice = Math.max(0, Number(property.price) || Number(catalog?.price) || 0);
+  if (!originalPrice) return { ok: false, message: 'ارزش فروش این ملک قابل محاسبه نیست.' };
+  const salePrice = Math.floor(originalPrice * 0.9);
+  state.properties.splice(index, 1);
+  state.money += salePrice;
+  state.investedCapital = Math.max(0, state.investedCapital - originalPrice);
+  return {
+    ok: true,
+    salePrice,
+    property,
+    message: property.title + ' فروخته شد؛ پس از کسر ۱۰٪ هزینه معامله، ' + salePrice.toLocaleString('fa-IR') + ' تومان به موجودی اضافه شد.'
+  };
+}
+
 export function investInBusiness(state, businessId) {
   Object.assign(state, createLifeState(state));
   const business = BUSINESS_CATALOG[businessId];
