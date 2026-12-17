@@ -546,7 +546,8 @@ function interactWithBusStop(){
  if(!busTransit||busTransit.status!=='ready')return false;
  const info=busTransit.getBoardingInfo(state.x,state.z,22);
  if(!info.nearStop)return false;
- const description=info.busArrived?'اتوبوس در ایستگاه حاضر است. کرایهٔ این سفر '+fmt(AHVAZ_BUS_FARE)+' تومان است.':'فاصله تا ایستگاه: '+Math.round(info.distance)+' متر. '+info.message+'\nکرایهٔ سفر: '+fmt(AHVAZ_BUS_FARE)+' تومان.';
+ const eta=info.busArrived?'اتوبوس در ایستگاه حاضر است.':(info.nextBusEtaSeconds==null?'زمان رسیدن مشخص نیست.':'زمان تقریبی رسیدن اتوبوس بعدی: '+Math.ceil(info.nextBusEtaSeconds/60)+' دقیقه.');
+ const description=eta+'\nفاصله تا ایستگاه: '+Math.round(info.distance)+' متر.\n'+info.message+'\nکرایهٔ سفر: '+fmt(AHVAZ_BUS_FARE)+' تومان.';
  popup(info.stopName||'ایستگاه اتوبوس',description,info.canBoard?[{label:'سوار شدن · '+fmt(AHVAZ_BUS_FARE)+' تومان',action:'boardBus'}]:[]);
  return true;
 }
