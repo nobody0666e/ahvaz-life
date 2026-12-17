@@ -1,4 +1,28 @@
 // Time-based, road-following bus trips with mapped intermediate-stop dwell.
+
+/**
+ * Return a stable cabin position for one onboard NPC.
+ * The bus model uses +Z as its forward direction and has two passenger columns.
+ */
+export function getAhvazBusPassengerPosition(busPosition, seatIndex, { seatCount = 8, floorY = 0.62 } = {}) {
+  if (!busPosition || !Number.isFinite(busPosition.x) || !Number.isFinite(busPosition.z)) return null;
+  if (!Number.isInteger(seatIndex) || seatIndex < 0 || !Number.isInteger(seatCount) || seatCount < 1) return null;
+  const safeCount = Math.min(30, seatCount);
+  if (seatIndex >= safeCount) return null;
+  const row = Math.floor(seatIndex / 2);
+  const column = seatIndex % 2;
+  const localX = column === 0 ? -0.55 : 0.55;
+  const localZ = 2.15 - row * 1.43;
+  const yaw = Number.isFinite(busPosition.yaw) ? busPosition.yaw : 0;
+  const cos = Math.cos(yaw), sin = Math.sin(yaw);
+  return {
+    x: busPosition.x + localX * cos + localZ * sin,
+    y: Number.isFinite(floorY) ? floorY : 0.62,
+    z: busPosition.z - localX * sin + localZ * cos,
+    yaw
+  };
+}
+
 function projectStopOntoRoute(stop, points, cumulative) {
   let nearest = null;
   for (let i = 1; i < points.length; i++) {
