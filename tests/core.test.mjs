@@ -908,5 +908,5 @@ test('the Snapp app drives a visible taxi along the street route before completi
  const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  assert.ok(html.includes('createTaxiRoadTrip(citizenRoadNetwork'));assert.ok(html.includes('advanceTaxiRoadTrip(ride.trip,seconds)'));
  assert.ok(html.includes('ride.vehicle.rotation.y=step.heading'));assert.ok(html.includes("window.__AHVAZ_TAXI_RIDE__={status:'completed'"));
- assert.ok(html.includes('if(activeTaxiRide)updateTaxiRide(dt)'));assert.ok(html.includes("target==='snapp'?'taxi':target"));
+ assert.ok(html.includes('if(activeTaxiRide)updateTaxiRide(dt)'));assert.ok(html.includes('if(activeTaxiRide){f=0;s=0;}'));assert.ok(html.includes("target==='snapp'?'taxi':target"));
 });
