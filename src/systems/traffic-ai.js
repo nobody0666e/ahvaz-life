@@ -13,6 +13,12 @@ function loadYuka() {
   return yukaPromise;
 }
 
+export function shouldAhvazBusWaitAtSignal(directive, stopDistance = 8.5) {
+ if(!directive||!Number.isFinite(directive.distance))return false;
+ const limit=Number.isFinite(stopDistance)?Math.max(0,stopDistance):8.5;
+ return (directive.phase==='red'||directive.phase==='amber')&&directive.distance<=limit;
+}
+
 export function getAhvazTrafficSignalPhase(signal, elapsedSeconds, direction = null) {
  const cycle=((elapsedSeconds+(signal?.phaseOffset||0))%36+36)%36;
  const ax=signal?.axisX??1,az=signal?.axisZ??0;
