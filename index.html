@@ -270,7 +270,7 @@ html,body,#game{width:100%;height:100%;height:100dvh}
    <div class="phone-status"><span class="phone-status-network">●●● 4G　◉</span><span>100% <span class="phone-battery">▰</span></span></div>
    <button class="phone-close" id="phoneClose" type="button" aria-label="بستن گوشی">×</button>
    <div class="phone-top"><div class="phone-greeting">AHVAZ LIFE · گوشی من</div><div class="phone-clock" id="phoneClock">08:00</div><div class="phone-date">اهواز · روز زندگی شهری</div></div>
-   <div class="phone-weather"><span>☀️ هوای اهواز</span><b>۲۸°</b><span>اینترنت: فعال</span></div>
+   <div class="phone-weather"><span id="phoneWeatherLabel">☀️ هوای اهواز</span><b id="phoneTemperature">۲۸°</b><span id="phoneWeatherAdvice">هوای نسبتاً مطبوع</span></div>
    <div class="phone-app-grid">
     <button class="phone-app" data-phone-action="social"><span class="phone-app-icon">◎</span>اینستاگرام</button>
     <button class="phone-app" data-phone-action="google"><span class="phone-app-icon">🔎</span>گوگل</button>
@@ -314,6 +314,7 @@ import * as THREE from "three";
 import { createSaveSystem } from "./src/core/save-system.js";
 import { createLifeState, simulateOfflineProgress, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, getCityEventText, getInvestmentSummary, purchaseProperty, investInBusiness, CITY_NPCS } from "./src/systems/life-simulation.js";
 import { getAhvazSolarState } from "./src/systems/ahvaz-climate.js";
+import { getAhvazHeatState } from "./src/systems/ahvaz-heat.js";
 import { GRAPHICS_QUALITY_LEVELS, applyGraphicsPreset } from "./src/core/graphics-settings.js";
 import { CameraController, getCameraRelativeMovement } from "./src/core/camera-controller.js";
 import { HUMAN_METRICS, VEHICLE_METRICS, getHumanCollisionRadius, getHumanEyeHeight, getAdultHumanHeight, getNpcWalkingSpeed } from "./src/core/human-scale.js";
@@ -506,12 +507,20 @@ const renderer=new T.WebGLRenderer({antialias:true,powerPreference:'high-perform
 const hemisphere=new T.HemisphereLight(0xdcecff,0x645b48,1.9);scene.add(hemisphere);const sun=new T.DirectionalLight(0xffdfb1,2.4);sun.position.set(-65,100,55);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);sun.shadow.bias=-0.00015;sun.shadow.normalBias=0.025;sun.shadow.radius=4;sun.shadow.camera.left=-140;sun.shadow.camera.right=140;sun.shadow.camera.top=140;sun.shadow.camera.bottom=-140;scene.add(sun);window.sun=sun;
 let ahvazClimateFogBase=null;
 function updateAhvazClimate(){
- const climate=getAhvazSolarState({hour:state.hour,minute:state.minute,dayOfYear:((state.cityDay-1)%365)+1});
+ const dayOfYear=((state.cityDay-1)%365)+1;
+ const climate=getAhvazSolarState({hour:state.hour,minute:state.minute,dayOfYear});
+ const heat=getAhvazHeatState({hour:state.hour,minute:state.minute,dayOfYear});
  sun.position.set(climate.sunPosition.x,climate.sunPosition.y,climate.sunPosition.z);
  sun.intensity=climate.sunIntensity;sun.color.setHex(climate.sunColor);
  hemisphere.intensity=climate.hemisphereIntensity;hemisphere.color.setHex(climate.hemisphereSkyColor);hemisphere.groundColor.setHex(climate.groundColor);
  scene.background.setHex(climate.skyColor);
  if(scene.fog){scene.fog.color.setHex(climate.skyColor);const base=ahvazClimateFogBase||{near:scene.fog.near,far:scene.fog.far};scene.fog.near=base.near*climate.fogNearScale;scene.fog.far=base.far*climate.fogFarScale;}
+ const weatherIcon=document.getElementById('phoneWeatherLabel');
+ const temperature=document.getElementById('phoneTemperature');
+ const advice=document.getElementById('phoneWeatherAdvice');
+ if(weatherIcon)weatherIcon.textContent=heat.weatherIcon+' هوای اهواز';
+ if(temperature)temperature.textContent=heat.airTemperatureC+'°';
+ if(advice)advice.textContent=heat.advice;
  return climate;
 }
 const mat=(c,r=.85)=>new T.MeshStandardMaterial({color:c,roughness:r});
