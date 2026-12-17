@@ -341,7 +341,7 @@ import { createHumanoid, Locomotion } from "https://esm.sh/anima3d@0.70.0?extern
 import { createCitizenAI } from "./src/systems/citizen-ai.js";
 import { createGemmaNpcClient } from "./src/systems/gemma-npc.js";
 import { loadCommunityEnvironmentAssets } from "./src/world/community-environment-assets.js";
-import { createTrafficSimulation } from "./src/systems/traffic-ai.js";
+import { createTrafficSimulation, shouldAhvazBusWaitAtSignal } from "./src/systems/traffic-ai.js";
 import { getLawSummary, reportOffense, payFine, requestCourtReview, resolveCourtCase } from "./src/systems/law-system.js";
 import { DEFAULT_CHARACTER_PROFILE, normalizeCharacterProfile, deriveCharacterFromPrompt, validateCharacterReferenceImage } from "./src/systems/character-studio.js";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js";
@@ -723,7 +723,12 @@ function updateAutonomousCityBuses(dt){
   if(bus.retrySeconds>0)bus.retrySeconds=Math.max(0,bus.retrySeconds-step);
   if(!bus.trip&&bus.retrySeconds<=0&&!dispatchAutonomousCityBus(bus)){bus.retrySeconds=25;}
   if(!bus.trip)continue;
-  const done=advanceAhvazBusTrip(bus.trip,step),sample=sampleAhvazBusTrip(bus.trip);
+  const before=sampleAhvazBusTrip(bus.trip);
+  const directive=before&&trafficAI?.getPlayerSignalDirective({x:before.x,z:before.z},{x:Math.sin(before.yaw),z:Math.cos(before.yaw)});
+  const waitingAtSignal=shouldAhvazBusWaitAtSignal(directive,8.5);
+  bus.waitingAtSignal=waitingAtSignal?(directive.controllerId||directive.signalId||'junction'):null;
+  const done=waitingAtSignal?false:advanceAhvazBusTrip(bus.trip,step);
+  const sample=sampleAhvazBusTrip(bus.trip);
   const busId='city-'+bus.lineIndex;
   if(sample){
    bus.visual.position.set(sample.x,0,sample.z);bus.visual.rotation.y=sample.yaw;
