@@ -46,6 +46,6 @@ export function cancelTaxiDispatch(ride) {
   if (!ride || ride.status === 'completed' || ride.status === 'cancelled') {
     return { ok: false, reason: 'no-active-ride', refund: 0 };
   }
-  const refund = ride.stage === 'pickup' ? Math.max(0, Number(ride.fare) || 0) : 0;
+  const refund = taxiCancellationRefund(ride);
   return { ok: true, status: 'cancelled', refund };
 }
