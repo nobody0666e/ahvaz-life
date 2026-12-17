@@ -796,3 +796,23 @@ test('active rental blocks a second home purchase and malformed zero-day leases 
   assert.equal(malformed.rentalHome.active, false);
   assert.equal(malformed.rentalHome.status, 'expired');
 });
+
+test('Ahvaz bus service follows the simulated city clock and charges a fixed game fare', async () => {
+  const { getAhvazBusServiceState, AHVAZ_BUS_FARE } = await import('../src/systems/bus-transit.js');
+  assert.equal(getAhvazBusServiceState(4).active, false);
+  assert.equal(getAhvazBusServiceState(5).active, true);
+  assert.equal(getAhvazBusServiceState(22).active, true);
+  assert.equal(getAhvazBusServiceState(23).active, false);
+  assert.equal(getAhvazBusServiceState(29).hour, 5);
+  assert.equal(getAhvazBusServiceState(-1).hour, 23);
+  assert.equal(getAhvazBusServiceState('invalid').active, true);
+  assert.equal(AHVAZ_BUS_FARE, 5000);
+});
+
+test('Ahvaz bus arrival estimates handle loop wraparound and stop dwell', async () => {
+  const { getAhvazBusArrivalEstimate } = await import('../src/systems/bus-transit.js');
+  assert.equal(getAhvazBusArrivalEstimate({ vehicleDistances: [{ distance: 90 }], stopDistance: 10, totalRouteLength: 100, speed: 10 }), 2);
+  assert.equal(getAhvazBusArrivalEstimate({ vehicleDistances: [{ distance: 10, dwell: 5 }], stopDistance: 30, totalRouteLength: 100, speed: 10 }), 3);
+  assert.equal(getAhvazBusArrivalEstimate({ vehicleDistances: [], stopDistance: 30, totalRouteLength: 100 }), null);
+  assert.equal(getAhvazBusArrivalEstimate({ vehicleDistances: [{ distance: 10 }], stopDistance: 30, totalRouteLength: 0 }), null);
+});

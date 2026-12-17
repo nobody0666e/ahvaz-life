@@ -339,6 +339,7 @@ import { createCitizenAI } from "./src/systems/citizen-ai.js";
 import { createGemmaNpcClient } from "./src/systems/gemma-npc.js";
 import { loadCommunityEnvironmentAssets } from "./src/world/community-environment-assets.js";
 import { createTrafficSimulation } from "./src/systems/traffic-ai.js";
+import { createAhvazBusTransit, AHVAZ_BUS_FARE } from "./src/systems/bus-transit.js";
 import { getLawSummary, reportOffense, payFine, requestCourtReview, resolveCourtCase } from "./src/systems/law-system.js";
 import { DEFAULT_CHARACTER_PROFILE, normalizeCharacterProfile, deriveCharacterFromPrompt, validateCharacterReferenceImage } from "./src/systems/character-studio.js";
 import { GLTFLoader } from "https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/loaders/GLTFLoader.js";
@@ -361,7 +362,7 @@ const gemmaNpcClient=createGemmaNpcClient({onStatus:info=>{
 window.__AHVAZ_GEMMA_NPC__={status:'idle',model:'onnx-community/gemma-3-1b-it-ONNX'};
 
 const saveSystem=createSaveSystem();
-let state=createLifeState(saveSystem.load());simulateOfflineProgress(state);let osmMapStatus='در انتظار دریافت داده‌های نقشه';let mappedTreeRecords=[];let mappedFurnitureRecords=[];let shadeRefresh=0;
+let state=createLifeState(saveSystem.load());state.inBus=false;simulateOfflineProgress(state);let osmMapStatus='در انتظار دریافت داده‌های نقشه';let mappedTreeRecords=[];let mappedFurnitureRecords=[];let shadeRefresh=0;
 const qualityNames=GRAPHICS_QUALITY_LEVELS;
 const say=t=>$('#notice').textContent=t;
 function update(){ $('#money').textContent=fmt(state.money);$('#energy').textContent=fmt(state.energy)+'٪';$('#time').textContent=String(state.hour).padStart(2,'0')+':'+String(state.minute).padStart(2,'0');$('#day').textContent=fmt(state.cityDay);$('#coords').textContent=Math.round(state.x)+', '+Math.round(state.z);$('#district').textContent=Math.abs(state.x)>65?'حاشیه کارون':Math.abs(state.z)>65?'محله مسکونی':'کیانپارس'}
@@ -447,6 +448,17 @@ async function openCityMap(){
  }catch(error){say('نقشه تعاملی بارگذاری نشد؛ اتصال اینترنت را بررسی کن.');console.error('AHVAZ map view:',error);}
 }
 function action(a){
+if(a==='boardBus'){
+ if(state.inCar||state.inMotorcycle){say('ابتدا از وسیلهٔ نقلیهٔ شخصی پیاده شو.');return}
+ if(state.inBus){say('همین حالا داخل اتوبوس هستی.');return}
+ const info=busTransit?.getBoardingInfo(state.x,state.z);
+ if(!info?.canBoard){say(info?.message||'اتوبوسی در ایستگاه حاضر نیست.');return}
+ if(state.money<AHVAZ_BUS_FARE){say('برای پرداخت کرایهٔ ۵٬۰۰۰ تومانی پول کافی نداری.');return}
+ const result=busTransit.board(state.x,state.z);
+ if(result.ok){state.money-=result.fare;state.inBus=true;window.__AHVAZ_LAST_BUS_STOP__=result.stopName;say('سوار اتوبوس شدی. برای پیاده شدن در ایستگاه بعدی E بزن.');saveGame();}
+ else say(result.message);
+ update();return;
+}
 if(typeof a==='string'&&a.startsWith('payFine:')){const result=payFine(state,a.slice(8));say(result.message);update();return}
 if(typeof a==='string'&&a.startsWith('courtReview:')){const result=requestCourtReview(state,a.slice(12));say(result.message);update();return}
 if(typeof a==='string'&&a.startsWith('courtDismiss:')){const result=resolveCourtCase(state,a.slice(13),'dismissed');say(result.message);update();return}
@@ -457,7 +469,7 @@ if(typeof a==='string'&&a.startsWith('meetNpc:')){openNpcChat(a.slice(8));return
 if(a==='close'){$('#modal').classList.remove('show');return}
 if(a==='character'){openCharacterStudio();return}
 if(a==='closeMap'){$('#cityMapModal').classList.remove('show');$('#cityMapModal').setAttribute('aria-hidden','true');return}
-if(a==='interact'){if(state.inCar||state.inMotorcycle){say('برای تعامل با نیمکت ابتدا از وسیله نقلیه پیاده شو.');return}const nearbyBench=findNearestAhvazBench({x:state.x,z:state.z},mappedFurnitureRecords,2.2);if(nearbyBench){popup('نیمکت شهری','یک نیمکت در فاصلهٔ '+nearbyBench.distance.toFixed(1)+' متر قرار دارد. می‌توانی بنشینی و کمی انرژی بازیابی کنی.',[{label:'نشستن و استراحت · ۲۰ دقیقه',action:'sitBench'}]);return}const nearest=nearestMappedPoi();if(!nearest||nearest.distance>8){say('برای تعامل، به یک مکان عمومی یا نیمکت نزدیک‌تر شو.');return}const tags=nearest.poi.tags||{},title=mappedPoiTitle(nearest.poi);const actions=[];if(tags.amenity==='bank')actions.push({label:'بازکردن خدمات بانک',action:'bank'});if(tags.amenity==='fuel')actions.push({label:'سوخت‌گیری خودرو',action:'refuelVehicle'});if(tags.amenity==='school'||tags.amenity==='university')actions.push({label:'مطالعه و یادگیری',action:'study'});if(tags.leisure==='park')actions.push({label:'استراحت در پارک',action:'parkRest'});if(tags.shop||['restaurant','cafe','fast_food'].includes(tags.amenity)){actions.push({label:'خرید خوراکی',action:'market'});actions.push({label:'خرید آب',action:'buyMappedWater'})}if(!actions.length)actions.push({label:'خرید از فروشگاه',action:'market'});popup(title,'در فاصلهٔ '+nearest.distance.toFixed(1)+' متر از این مکان هستی.',actions)}
+if(a==='interact'){if(interactWithBusStop())return;if(state.inCar||state.inMotorcycle){say('برای تعامل با نیمکت ابتدا از وسیله نقلیه پیاده شو.');return}const nearbyBench=findNearestAhvazBench({x:state.x,z:state.z},mappedFurnitureRecords,2.2);if(nearbyBench){popup('نیمکت شهری','یک نیمکت در فاصلهٔ '+nearbyBench.distance.toFixed(1)+' متر قرار دارد. می‌توانی بنشینی و کمی انرژی بازیابی کنی.',[{label:'نشستن و استراحت · ۲۰ دقیقه',action:'sitBench'}]);return}const nearest=nearestMappedPoi();if(!nearest||nearest.distance>8){say('برای تعامل، به یک مکان عمومی یا نیمکت نزدیک‌تر شو.');return}const tags=nearest.poi.tags||{},title=mappedPoiTitle(nearest.poi);const actions=[];if(tags.amenity==='bank')actions.push({label:'بازکردن خدمات بانک',action:'bank'});if(tags.amenity==='fuel')actions.push({label:'سوخت‌گیری خودرو',action:'refuelVehicle'});if(tags.amenity==='school'||tags.amenity==='university')actions.push({label:'مطالعه و یادگیری',action:'study'});if(tags.leisure==='park')actions.push({label:'استراحت در پارک',action:'parkRest'});if(tags.shop||['restaurant','cafe','fast_food'].includes(tags.amenity)){actions.push({label:'خرید خوراکی',action:'market'});actions.push({label:'خرید آب',action:'buyMappedWater'})}if(!actions.length)actions.push({label:'خرید از فروشگاه',action:'market'});popup(title,'در فاصلهٔ '+nearest.distance.toFixed(1)+' متر از این مکان هستی.',actions)}
 if(a==='sitBench'){if(state.inCar||state.inMotorcycle){say('برای نشستن ابتدا از وسیله نقلیه پیاده شو.')}else{const bench=findNearestAhvazBench({x:state.x,z:state.z},mappedFurnitureRecords,2.2);if(!bench){say('از نیمکت فاصله گرفته‌ای؛ نزدیک‌تر شو و دوباره تعامل کن.')}else{const before=state.energy;state.energy=Math.min(100,state.energy+18);advanceCityMinutes(state,20);say('روی نیمکت نشستی و استراحت کردی؛ '+fmt(state.energy-before)+'٪ انرژی بازیابی شد.');update();saveGame()}}}
 if(a==='buyMappedWater'){const result=purchaseItem(state,'water');say(result.message)}
 if(a==='study'){if(state.energy<5)say('برای مطالعه انرژی کافی نداری.');else{state.energy-=5;state.job.xp+=1;if(state.job.xp>=5){state.job.level+=1;state.job.xp=0}advanceCityMinutes(state,60);say('یک ساعت مطالعه کردی و مهارتت افزایش یافت.')}} 
@@ -531,7 +543,9 @@ $('#npcChatLoad').addEventListener('click',loadGemmaForNpc);
 $('#npcChatSend').addEventListener('click',sendNpcMessage);
 $('#npcChatInput').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();sendNpcMessage();}});
 
-let interactWithBuilding=()=>false;const keys={},touch={x:0,y:0};addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(key==='e'&&!e.repeat&&!e.target?.matches?.('input,textarea,select')){if(!document.querySelector('#ahvazMainMenu:not([hidden])'))interactWithBuilding();}keys[key]=true;});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
+let interactWithBuilding=()=>false;
+function interactWithBusStop(){if(!busTransit||busTransit.status!=='ready')return false;const info=busTransit.getBoardingInfo(state.x,state.z,22);if(!info.nearStop)return false;const eta=info.busArrived?'اتوبوس در ایستگاه حاضر است.':(info.nextBusEtaSeconds==null?'زمان رسیدن مشخص نیست.':'زمان تقریبی رسیدن اتوبوس بعدی: '+Math.ceil(info.nextBusEtaSeconds/60)+' دقیقه.');const description=eta+'\nفاصله تا ایستگاه: '+Math.round(info.distance)+' متر.\n'+info.message+'\nکرایهٔ سفر: '+fmt(AHVAZ_BUS_FARE)+' تومان.';popup(info.stopName||'ایستگاه اتوبوس',description,info.canBoard?[{label:'سوار شدن · '+fmt(AHVAZ_BUS_FARE)+' تومان',action:'boardBus'}]:[]);return true;}
+const keys={},touch={x:0,y:0};addEventListener('keydown',e=>{const key=e.key.toLowerCase();if(key==='e'&&!e.repeat&&!e.target?.matches?.('input,textarea,select')){if(!document.querySelector('#ahvazMainMenu:not([hidden])')){if(state.inBus){const result=busTransit?.alight();if(result?.ok){state.inBus=false;player.position.set(result.x,player.position.y,result.z);state.x=result.x;state.z=result.z;say('در '+result.stopName+' پیاده شدی.');update();saveGame();}else say(result?.message||'هنوز امکان پیاده شدن نیست.');}else if(!interactWithBusStop())interactWithBuilding();}}keys[key]=true;});addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 const joy=$('#joystick'),knob=$('#stick');let joyPointer=null;function setJoy(e){const r=joy.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2,limit=r.width*.34;let dx=e.clientX-cx,dy=e.clientY-cy,len=Math.hypot(dx,dy);if(len>limit){dx=dx/len*limit;dy=dy/len*limit}touch.x=dx/limit;touch.y=-dy/limit;knob.style.transform=`translate(${dx}px,${dy}px)`}function resetJoy(){joyPointer=null;touch.x=0;touch.y=0;knob.style.transform='translate(0,0)'}joy.addEventListener('pointerdown',e=>{e.preventDefault();joyPointer=e.pointerId;joy.setPointerCapture(e.pointerId);setJoy(e)});joy.addEventListener('pointermove',e=>{if(e.pointerId===joyPointer){e.preventDefault();setJoy(e)}});joy.addEventListener('pointerup',e=>{if(e.pointerId===joyPointer)resetJoy()});joy.addEventListener('pointercancel',resetJoy);
 const sprintButton=$('#sprintButton');let touchSprint=false;
 if(sprintButton){const stopSprint=()=>{touchSprint=false;sprintButton.classList.remove('active')};sprintButton.addEventListener('pointerdown',e=>{e.preventDefault();touchSprint=true;sprintButton.classList.add('active');sprintButton.setPointerCapture(e.pointerId)});sprintButton.addEventListener('pointerup',stopSprint);sprintButton.addEventListener('pointercancel',stopSprint);sprintButton.addEventListener('lostpointercapture',stopSprint)}
@@ -687,6 +701,7 @@ let cityPois=[];
 let liveCityPois=[];
 let offlineCityPois=[];
 let trafficAI=null;
+let busTransit=null;
 let ahvazRoadStream=null;
 let ahvazBuildingStream=null;
 let ahvazPlaceStream=null;
@@ -828,7 +843,7 @@ createAhvazPlaceStreaming({url:'./data/ahvaz-places.json',chunkRadiusMeters:1400
   console.info('AHVAZ offline place dataset:',error?.message||error);
 });
 window.__AHVAZ_COLLISION_WORLD__={status:'loading',footprints:0};
-window.__AHVAZ_OSM_WORLD__={status:'loading'};loadAhvazOsmWorld({THREE:T,scene,materials:mats,cars,render:{roads:false,buildings:false},onProgress:info=>{if(info.status==='loading'){osmMapStatus='در حال دریافت داده‌های زنده OpenStreetMap';say('در حال بارگذاری نقشه واقعی اهواز...');}if(info.status==='ready')window.__AHVAZ_OSM_WORLD__={status:info.ok?'ready':'empty',...info};}}).then(result=>{window.__AHVAZ_OSM_WORLD__={status:result.ok?'ready':'empty',...result};mappedTreeRecords=result.mappedTreeRecords||[];mappedFurnitureRecords=result.urbanFurnitureRecords||[];if(result.buildingFootprints&&(!ahvazBuildingStream||!cityBuildingFootprints.length)){cityBuildingFootprints=result.buildingFootprints;window.__AHVAZ_COLLISION_WORLD__={status:'ready',source:'live-overpass',footprints:cityBuildingFootprints.length};}if(result.roadNetwork){citizenRoadNetwork=result.roadNetwork;liveCityPois=result.roadNetwork.pois||[];refreshCityPois();createTrafficSimulation(cars.slice(1),citizenRoadNetwork,result.trafficSignalRecords||[]).then(ai=>{trafficAI=ai;trafficAI.setPedestrianCrossings(ahvazRoadStream?.pedestrianCrossings||[]);window.__AHVAZ_TRAFFIC__={engine:ai.engine,navigation:ai.navigation,count:ai.count,trafficSignals:ai.trafficSignals};say('ترافیک خودکار روی خیابان‌های نقشه فعال شد.');}).catch(error=>{window.__AHVAZ_TRAFFIC__={status:'fallback',error:error?.message||'traffic-ai-unavailable'};console.warn('AHVAZ traffic AI:',error);});if(citizenAI)citizenAI.setRoadNetwork(citizenRoadNetwork);window.__AHVAZ_CITIZENS__.roadGraphNodes=citizenRoadNetwork.nodes.length;window.__AHVAZ_CITIZENS__.roadGraphEdges=citizenRoadNetwork.edgeCount;window.__AHVAZ_CITIZENS__.mappedPOIs=citizenRoadNetwork.pois.length;}if(!result.ok){osmMapStatus='داده زنده در دسترس نبود؛ محیط جایگزین فعال است';say('اتصال به داده نقشه برقرار نشد؛ محیط جایگزین حفظ شد.');return;}if(result.roads>0){proceduralRoads.forEach(mesh=>mesh.visible=false);proceduralBridges.forEach(mesh=>mesh.visible=false);proceduralStreetLights.forEach(mesh=>mesh.visible=false);}if(ahvazRoadStream)hideOverlappingLocalRoads();if((result.buildingFootprints||[]).length>0){proceduralBuildings.forEach(mesh=>mesh.visible=false);scene.traverse(node=>{if(node.name.startsWith('AHVAZ_CC0_buildings_'))node.visible=false;});}if((result.waterways>0||result.waterAreas>0)&&proceduralRiver)proceduralRiver.visible=false;osmMapStatus='نقشه دقیق OSM فعال: '+result.roads+' مسیر خیابان، '+result.buildings+' ساختمان، '+result.houses+' خانه، '+result.shops+' مغازه، '+result.parks+' فضای سبز';say(osmMapStatus+' بارگذاری شد.');}).catch(error=>{window.__AHVAZ_OSM_WORLD__={status:'failed',error:error?.message||'osm-load-failed'};osmMapStatus='داده زنده در دسترس نبود؛ محیط جایگزین فعال است';say('نقشه زنده بارگذاری نشد؛ محیط جایگزین حفظ شد.');});
+window.__AHVAZ_OSM_WORLD__={status:'loading'};loadAhvazOsmWorld({THREE:T,scene,materials:mats,cars,render:{roads:false,buildings:false},onProgress:info=>{if(info.status==='loading'){osmMapStatus='در حال دریافت داده‌های زنده OpenStreetMap';say('در حال بارگذاری نقشه واقعی اهواز...');}if(info.status==='ready')window.__AHVAZ_OSM_WORLD__={status:info.ok?'ready':'empty',...info};}}).then(result=>{window.__AHVAZ_OSM_WORLD__={status:result.ok?'ready':'empty',...result};mappedTreeRecords=result.mappedTreeRecords||[];mappedFurnitureRecords=result.urbanFurnitureRecords||[];if(result.buildingFootprints&&(!ahvazBuildingStream||!cityBuildingFootprints.length)){cityBuildingFootprints=result.buildingFootprints;window.__AHVAZ_COLLISION_WORLD__={status:'ready',source:'live-overpass',footprints:cityBuildingFootprints.length};}if(result.roadNetwork){citizenRoadNetwork=result.roadNetwork;liveCityPois=result.roadNetwork.pois||[];refreshCityPois();busTransit=createAhvazBusTransit({THREE:T,scene,stops:result.busStopRecords||[],roadNetwork:citizenRoadNetwork});window.__AHVAZ_TRANSIT__={status:busTransit.status,stops:busTransit.stopCount,buses:busTransit.busCount,route:busTransit.routeName};createTrafficSimulation(cars.slice(1),citizenRoadNetwork,result.trafficSignalRecords||[]).then(ai=>{trafficAI=ai;trafficAI.setPedestrianCrossings(ahvazRoadStream?.pedestrianCrossings||[]);window.__AHVAZ_TRAFFIC__={engine:ai.engine,navigation:ai.navigation,count:ai.count,trafficSignals:ai.trafficSignals};say('ترافیک خودکار روی خیابان‌های نقشه فعال شد.');}).catch(error=>{window.__AHVAZ_TRAFFIC__={status:'fallback',error:error?.message||'traffic-ai-unavailable'};console.warn('AHVAZ traffic AI:',error);});if(citizenAI)citizenAI.setRoadNetwork(citizenRoadNetwork);window.__AHVAZ_CITIZENS__.roadGraphNodes=citizenRoadNetwork.nodes.length;window.__AHVAZ_CITIZENS__.roadGraphEdges=citizenRoadNetwork.edgeCount;window.__AHVAZ_CITIZENS__.mappedPOIs=citizenRoadNetwork.pois.length;}if(!result.ok){osmMapStatus='داده زنده در دسترس نبود؛ محیط جایگزین فعال است';say('اتصال به داده نقشه برقرار نشد؛ محیط جایگزین حفظ شد.');return;}if(result.roads>0){proceduralRoads.forEach(mesh=>mesh.visible=false);proceduralBridges.forEach(mesh=>mesh.visible=false);proceduralStreetLights.forEach(mesh=>mesh.visible=false);}if(ahvazRoadStream)hideOverlappingLocalRoads();if((result.buildingFootprints||[]).length>0){proceduralBuildings.forEach(mesh=>mesh.visible=false);scene.traverse(node=>{if(node.name.startsWith('AHVAZ_CC0_buildings_'))node.visible=false;});}if((result.waterways>0||result.waterAreas>0)&&proceduralRiver)proceduralRiver.visible=false;osmMapStatus='نقشه دقیق OSM فعال: '+result.roads+' مسیر خیابان، '+result.buildings+' ساختمان، '+result.houses+' خانه، '+result.shops+' مغازه، '+result.parks+' فضای سبز';say(osmMapStatus+' بارگذاری شد.');}).catch(error=>{window.__AHVAZ_OSM_WORLD__={status:'failed',error:error?.message||'osm-load-failed'};osmMapStatus='داده زنده در دسترس نبود؛ محیط جایگزین فعال است';say('نقشه زنده بارگذاری نشد؛ محیط جایگزین حفظ شد.');});
 // Citizens: ANIMA procedural rigged humanoids + deterministic autonomous roaming.
 const npcRng=(seed)=>{let x=seed>>>0;return()=>{x=(x+0x6D2B79F5)>>>0;let t=x;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}};
 const npcRandom=npcRng(481029);
@@ -907,11 +922,11 @@ applyQuality();syncTools();let autosave=0;
 function frame(){
  requestAnimationFrame(frame);
  let dt=Math.min(timer.getDelta(),.04);elapsed+=dt;acc+=dt;
- let f=Math.max(-1,Math.min(1,(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)+touch.y));
- let s=Math.max(-1,Math.min(1,(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touch.x));
+ let f=state.inBus?0:Math.max(-1,Math.min(1,(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)+touch.y));
+ let s=state.inBus?0:Math.max(-1,Math.min(1,(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+touch.x));
  const inputLength=Math.hypot(f,s);if(inputLength>1){f/=inputLength;s/=inputLength}
  const wantsSprint=Boolean(keys.shift||touchSprint);
- const speed=state.inCar?VEHICLE_METRICS.citySpeed:(state.inMotorcycle?VEHICLE_METRICS.citySpeed*.78:(wantsSprint?HUMAN_METRICS.runningSpeed:HUMAN_METRICS.walkingSpeed));
+ const speed=state.inBus?0:(state.inCar?VEHICLE_METRICS.citySpeed:(state.inMotorcycle?VEHICLE_METRICS.citySpeed*.78:(wantsSprint?HUMAN_METRICS.runningSpeed:HUMAN_METRICS.walkingSpeed)));
  const movement=getCameraRelativeMovement(f,s,yaw);
  let dx=movement.x*speed*dt,dz=movement.z*speed*dt;
  const oldX=player.position.x,oldZ=player.position.z;
@@ -938,9 +953,9 @@ function frame(){
   if(nextPois!==offlineCityPois){offlineCityPois=nextPois;refreshCityPois();}
  }
  if(Math.hypot(dx,dz)>.001){player.rotation.y=Math.atan2(dx,dz);if(!state.inCar&&!state.inMotorcycle)state.energy=Math.max(0,state.energy-dt*(wantsSprint?.045:.012))}
- playerVelocity.set(state.inCar||state.inMotorcycle?0:dx/Math.max(dt,.0001),0,state.inCar||state.inMotorcycle?0:dz/Math.max(dt,.0001));
+ playerVelocity.set(state.inCar||state.inMotorcycle||state.inBus?0:dx/Math.max(dt,.0001),0,state.inCar||state.inMotorcycle||state.inBus?0:dz/Math.max(dt,.0001));
  playerLocomotion.update(dt,playerVelocity);
- player.visible=!state.inCar&&!state.inMotorcycle&&state.cameraMode!=='first';
+ player.visible=!state.inCar&&!state.inMotorcycle&&!state.inBus&&state.cameraMode!=='first';
  motorcycle.visible=state.inMotorcycle;
  if(state.inCar){
   state.vehicle.fuel=Math.max(0,state.vehicle.fuel-dt*.06);
@@ -967,7 +982,10 @@ function frame(){
   });
  }
  if((pedestrianPromptClock+=dt)>.22){pedestrianPromptClock=0;refreshPedestrianCrossingButton();}
- if(trafficAI)trafficAI.update(dt);environmentAssets.update(elapsed);
+ if(trafficAI)trafficAI.update(dt);
+ if(busTransit)busTransit.update(dt,state.hour);
+ if(state.inBus){const passengerPosition=busTransit?.getPassengerPosition();if(passengerPosition){player.position.set(passengerPosition.x,player.position.y,passengerPosition.z);player.rotation.y=passengerPosition.angle;state.x=passengerPosition.x;state.z=passengerPosition.z;}else state.inBus=false;const passengerStatus=busTransit?.getPassengerStatus();if(passengerStatus?.isAtStop&&passengerStatus.stopId!==window.__AHVAZ_LAST_BUS_STOP__){window.__AHVAZ_LAST_BUS_STOP__=passengerStatus.stopId;say('اتوبوس به '+passengerStatus.stopName+' رسید. برای پیاده شدن E بزن.');}}
+ environmentAssets.update(elapsed);
   if(ahvazHeightGrid){for(const citizen of npcs){const y=sampleTerrainHeight(ahvazHeightGrid,citizen.p.position.x,citizen.p.position.z);if(y!==null)citizen.p.position.y=y;}for(const car of cars){const y=sampleTerrainHeight(ahvazHeightGrid,car.g.position.x,car.g.position.z);if(y!==null)car.g.position.y=y;}if(state.inMotorcycle){const y=sampleTerrainHeight(ahvazHeightGrid,motorcycle.position.x,motorcycle.position.z);if(y!==null)motorcycle.position.y=y;}}
  cameraController.setMode(state.cameraMode);cameraController.update(yaw);if(state.inCar)player.visible=false;
  if(acc>1){acc=0;const cityEvent=advanceCityMinutes(state,2);if(cityEvent)say('رویداد شهری: '+cityEvent.title);updateAhvazClimate();update()}
