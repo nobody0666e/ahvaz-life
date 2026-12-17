@@ -2,6 +2,7 @@ import { buildAhvazParkPalmTransforms } from './park-vegetation.js';
 import { buildAhvazMappedTreeTransforms } from './mapped-tree-vegetation.js';
 import { buildAhvazBusStopTransforms } from './bus-stop-structures.js';
 import { buildAhvazStreetLightTransforms } from './street-furniture.js';
+import { buildAhvazUrbanFurnitureTransforms } from './urban-furniture.js';
 import { buildAhvazRiverbankGeometry } from './riverbank-geometry.js';
 import { buildMappedBridgeDeckGeometry } from './bridge-deck-geometry.js';
 import { sampleTerrainRibbonHeights, sampleTerrainHeight, conformFlatVerticesToTerrain } from './terrain-heightfield.js';
@@ -469,6 +470,93 @@ function addMappedStreetLights(THREE,scene,roads,nodes,terrainGrid=null){
   return lights.length;
 }
 
+
+function addUrbanFurniture(THREE,scene,furnitureNodes,roads,parks,nodes,buildingRecords,terrainGrid=null){
+  const roadSegments=[];
+  for(const way of roads){
+    const points=wayCoordinates(way,nodes);
+    for(let i=0;i<points.length-1;i++)roadSegments.push({a:points[i],b:points[i+1]});
+  }
+  const parkPolygons=parks.map(way=>({id:String(way.id),points:wayCoordinates(way,nodes)}));
+  const footprints=buildingRecords.map(record=>record.points);
+  const mapped=furnitureNodes.map(node=>({id:node.id,...localizeOsmCoordinate(node.lat,node.lon),tags:node.tags||{}}));
+  const transforms=buildAhvazUrbanFurnitureTransforms(mapped,roadSegments,parkPolygons,footprints,{
+    maxTotal:850,maxPerType:400,buildingClearance:1.15,maxRoadDistance:26,
+    heightAt:terrainGrid?point=>sampleTerrainHeight(terrainGrid,point.x,point.z):null
+  });
+  const benches=transforms.filter(item=>item.kind==='bench');
+  const wasteBaskets=transforms.filter(item=>item.kind==='waste-basket');
+  const recyclingBins=transforms.filter(item=>item.kind==='recycling-bin');
+  if(!transforms.length||!THREE.InstancedMesh)return {benches:0,wasteBaskets:0,recyclingBins:0};
+
+  const wood=new THREE.MeshStandardMaterial({color:0x805d40,roughness:.88});
+  const metal=new THREE.MeshStandardMaterial({color:0x41494d,metalness:.62,roughness:.48});
+  const basketMaterial=new THREE.MeshStandardMaterial({color:0x626b6c,roughness:.82});
+  const basketLidMaterial=new THREE.MeshStandardMaterial({color:0x343b3e,roughness:.72});
+  const recycleMaterial=new THREE.MeshStandardMaterial({color:0x246e9c,roughness:.78});
+  const recycleLidMaterial=new THREE.MeshStandardMaterial({color:0x164f78,roughness:.74});
+  const labelMaterial=new THREE.MeshStandardMaterial({color:0xe5e8df,roughness:.8});
+  const dummy=new THREE.Object3D();
+  const local=(item,x,z)=>({
+    x:item.x+x*Math.cos(item.yaw)+z*Math.sin(item.yaw),
+    z:item.z-x*Math.sin(item.yaw)+z*Math.cos(item.yaw)
+  });
+  const place=(mesh,index,item,x,z,y)=>{
+    const point=local(item,x,z);
+    dummy.position.set(point.x,item.baseY+y,point.z);
+    dummy.rotation.set(0,item.yaw,0);
+    dummy.scale.set(1,1,1);
+    dummy.updateMatrix();
+    mesh.setMatrixAt(index,dummy.matrix);
+  };
+  const finish=(mesh,name)=>{
+    mesh.name=name;mesh.instanceMatrix.needsUpdate=true;
+    mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
+  };
+
+  if(benches.length){
+    const seats=new THREE.InstancedMesh(new THREE.BoxGeometry(1.72,.075,.12),wood,benches.length*3);
+    const backs=new THREE.InstancedMesh(new THREE.BoxGeometry(1.72,.085,.11),wood,benches.length*3);
+    const legs=new THREE.InstancedMesh(new THREE.CylinderGeometry(.035,.045,.48,6),metal,benches.length*4);
+    benches.forEach((item,index)=>{
+      for(let slat=0;slat<3;slat++){
+        const z=(slat-1)*.135;
+        place(seats,index*3+slat,item,0,z,.49);
+        place(backs,index*3+slat,item,0,-.235,.66+slat*.145);
+      }
+      let leg=0;
+      for(const x of [-.65,.65])for(const z of [-.14,.14])place(legs,index*4+leg++,item,x,z,.24);
+    });
+    finish(seats,'AHVAZ_OSM_URBAN_BENCH_SEATS');
+    finish(backs,'AHVAZ_OSM_URBAN_BENCH_BACKRESTS');
+    finish(legs,'AHVAZ_OSM_URBAN_BENCH_LEGS');
+  }
+  if(wasteBaskets.length){
+    const bodies=new THREE.InstancedMesh(new THREE.CylinderGeometry(.23,.27,.76,9),basketMaterial,wasteBaskets.length);
+    const lids=new THREE.InstancedMesh(new THREE.CylinderGeometry(.26,.26,.06,9),basketLidMaterial,wasteBaskets.length);
+    wasteBaskets.forEach((item,index)=>{
+      place(bodies,index,item,0,0,.4);
+      place(lids,index,item,0,0,.81);
+    });
+    finish(bodies,'AHVAZ_OSM_WASTE_BASKET_BODIES');
+    finish(lids,'AHVAZ_OSM_WASTE_BASKET_LIDS');
+  }
+  if(recyclingBins.length){
+    const bodies=new THREE.InstancedMesh(new THREE.BoxGeometry(.48,.82,.42),recycleMaterial,recyclingBins.length);
+    const lids=new THREE.InstancedMesh(new THREE.BoxGeometry(.5,.07,.44),recycleLidMaterial,recyclingBins.length);
+    const labels=new THREE.InstancedMesh(new THREE.BoxGeometry(.28,.11,.018),labelMaterial,recyclingBins.length);
+    recyclingBins.forEach((item,index)=>{
+      place(bodies,index,item,0,0,.44);
+      place(lids,index,item,0,0,.885);
+      place(labels,index,item,0,.22,.57);
+    });
+    finish(bodies,'AHVAZ_OSM_RECYCLING_BIN_BODIES');
+    finish(lids,'AHVAZ_OSM_RECYCLING_BIN_LIDS');
+    finish(labels,'AHVAZ_OSM_RECYCLING_BIN_LABELS');
+  }
+  return {benches:benches.length,wasteBaskets:wasteBaskets.length,recyclingBins:recyclingBins.length};
+}
+
 function addMappedTrafficSignals(THREE,scene,signalNodes,roads,nodes,terrainGrid=null){
  const signals=[];
  for(const node of signalNodes||[]){
@@ -809,14 +897,16 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
   if(render.busStops!==false)busStops=addBusStopShelters(THREE,scene,busStopNodes,roads,nodes);
   const trafficSignals=render.trafficSignals===false?[]:addMappedTrafficSignals(THREE,scene,trafficSignalNodes,roads,nodes,terrainGrid);
   const streetLights=render.streetLights===false?0:addMappedStreetLights(THREE,scene,roads,nodes,terrainGrid);
+  const furnitureNodes=[...nodes.values()].filter(node=>['bench','waste_basket','waste_disposal','recycling'].includes(String(node.tags?.amenity||'')));
+  const urbanFurniture=render.urbanFurniture===false?{benches:0,wasteBaskets:0,recyclingBins:0}:addUrbanFurniture(THREE,scene,furnitureNodes,roads,parks,nodes,buildingRecords,terrainGrid);
   if(render.waterAreas!==false)waterways.filter(way=>way.tags?.natural==='water').forEach(way=>{
     const points=wayCoordinates(way,nodes);if(addPolygon(THREE,scene,points,water,'AHVAZ_OSM_WATER_AREA_'+way.id,0,terrainGrid))waterAreaCount++;
   });
   const snappedVehicles=snapVehiclesToRoads(cars,roads,nodes);
-  const result={ok:roads.length>0||buildingRecords.length>0||parkCount>0||waterways.length>0||waterAreaCount>0,
+  const result={ok:roads.length>0||buildingRecords.length>0||parkCount>0||waterways.length>0||waterAreaCount>0||urbanFurniture.benches>0||urbanFurniture.wasteBaskets>0||urbanFurniture.recyclingBins>0,
     roads:roads.length,roadSegments,roadMarkings,sidewalkSegments,buildings:render.buildings===false?buildingRecords.length:buildingCount,houses:render.buildings===false?buildingRecords.filter(record=>classifyOsmBuilding(record.tags)==='house').length:houseCount,
     shops:render.buildings===false?shopByBuilding.size:shopCount,shopPois:pois.length,crossings:crosswalks,windows:windowCount,parks:parkCount,waterways:waterSegments,
-    waterAreas:waterAreaCount,bridgeDeckSegments,riverbankQuads,parkTrees,mappedTrees,mappedTreeRecords,busStops,streetLights,trafficSignals:trafficSignals.length,trafficSignalRecords:trafficSignals,snappedVehicles,nodes:nodes.size,elements:elements.length,bounds,roadNetwork,
+    waterAreas:waterAreaCount,bridgeDeckSegments,riverbankQuads,parkTrees,mappedTrees,mappedTreeRecords,busStops,streetLights,benches:urbanFurniture.benches,wasteBaskets:urbanFurniture.wasteBaskets,recyclingBins:urbanFurniture.recyclingBins,trafficSignals:trafficSignals.length,trafficSignalRecords:trafficSignals,snappedVehicles,nodes:nodes.size,elements:elements.length,bounds,roadNetwork,
     buildingFootprints:buildingRecords.map(record=>({id:String(record.id),points:record.points}))};
   onProgress({status:'ready',...result});
   return result;
