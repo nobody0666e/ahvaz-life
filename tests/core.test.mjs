@@ -14,7 +14,7 @@ import { reportOffense, payFine, requestCourtReview, resolveCourtCase, getLawSum
 import { createNpcSocialSimulation, getNpcActivity } from '../src/systems/npc-social.js';
 import { findRoadRoute, poiMatches } from '../src/systems/citizen-ai.js';
 import { createTaxiRoadTrip, advanceTaxiRoadTrip } from '../src/systems/taxi-service.js';
-import { dispatchNearestTaxi, cancelTaxiDispatch } from '../src/systems/taxi-dispatch.js';
+import { dispatchNearestTaxi, cancelTaxiDispatch, createTaxiFleet, setTaxiAvailability } from '../src/systems/taxi-dispatch.js';
 
 import { GEMMA_NPC_MODEL, buildNpcMessages, buildNpcSystemPrompt } from '../src/systems/gemma-npc.js';
 import { AHVAZ_GENERATED_STREET_ASSET, normalizeGeneratedAsset } from '../src/world/generated-ahvaz-street.js';
@@ -962,4 +962,25 @@ test('taxi stays at the curb while the dispatched car approaches',()=>{
  assert.ok(pickup.includes('if(step.done){'));
  assert.ok(pickup.indexOf('if(step.done){')<pickup.indexOf('player.position.set'));
  assert.ok(pickup.includes('pickupProgress:step.progress'));
+});
+
+
+test('taxi fleet is deterministic, spread across road nodes and contains no duplicate positions', () => {
+  const nodes = Array.from({ length: 30 }, (_, i) => ({ x: i * 10, z: -i * 3 }));
+  const fleet = createTaxiFleet(nodes, 8);
+  assert.equal(fleet.length, 8);
+  assert.deepEqual(fleet, createTaxiFleet(nodes, 8));
+  assert.equal(new Set(fleet.map(taxi => taxi.x + ':' + taxi.z)).size, fleet.length);
+  assert.ok(fleet.at(-1).x > fleet[0].x);
+  assert.ok(fleet.every(taxi => taxi.available && taxi.status === 'available'));
+});
+
+test('taxi availability changes between busy and available and updates its road position', () => {
+  const fleet = createTaxiFleet([{ x: 1, z: 2 }, { x: 3, z: 4 }], 2);
+  assert.equal(setTaxiAvailability(fleet, fleet[0].id, false), true);
+  assert.equal(fleet[0].available, false);
+  assert.equal(fleet[0].status, 'busy');
+  assert.equal(setTaxiAvailability(fleet, fleet[0].id, true, { x: 9, z: 7 }), true);
+  assert.deepEqual({ x: fleet[0].x, z: fleet[0].z, available: fleet[0].available }, { x: 9, z: 7, available: true });
+  assert.equal(setTaxiAvailability(fleet, 'missing', true), false);
 });
