@@ -859,6 +859,10 @@ function frame(){
  const movement=getCameraRelativeMovement(f,s,yaw);
  let dx=movement.x*speed*dt,dz=movement.z*speed*dt;
  const oldX=player.position.x,oldZ=player.position.z;
+ if(state.inCar&&trafficAI&&Math.hypot(dx,dz)>.001&&typeof trafficAI.getPlayerSignalDirective==='function'){
+  const movementLength=Math.hypot(dx,dz),directive=trafficAI.getPlayerSignalDirective({x:oldX,z:oldZ},{x:dx,z:dz});
+  if(directive){const allowed=trafficAI.getPlayerSignalDirective?Math.min(movementLength,Math.max(0,directive.distance-3.4)):movementLength;if((directive.phase==='red'||directive.phase==='amber')&&allowed<movementLength){const ratio=allowed/movementLength;dx*=ratio;dz*=ratio;}}
+ }
  const clearance=state.inCar?VEHICLE_METRICS.collisionRadius:(state.inMotorcycle?1.05:getHumanCollisionRadius(state.characterProfile.height));
  const nextX=T.MathUtils.clamp(oldX+dx,-10000,10000),nextZ=T.MathUtils.clamp(oldZ+dz,-10000,10000);
  if(activeBuildingInterior||!isBlockedByFootprints({x:nextX,z:nextZ},cityBuildingFootprints,clearance)){player.position.x=nextX;player.position.z=nextZ;}

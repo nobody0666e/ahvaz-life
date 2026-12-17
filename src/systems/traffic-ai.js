@@ -17,6 +17,10 @@ export function getAhvazTrafficSignalPhase(signal, elapsedSeconds) {
  const cycle=((elapsedSeconds+(signal?.phaseOffset||0))%30+30)%30;
  return cycle<15?'green':cycle<18?'amber':'red';
 }
+export function getAhvazSignalMovementLimit(distance,movementLength,phase,stopOffset=3.4) {
+ if(phase!=='red'&&phase!=='amber')return movementLength;
+ return Math.min(movementLength,Math.max(0,distance-stopOffset));
+}
 function getSignalApproach(vehicle,signals,elapsedSeconds) {
  let nearest=null;const vx=vehicle.velocity.x,vz=vehicle.velocity.z,len=Math.hypot(vx,vz);
  const fx=len>.08?vx/len:vehicle.forward.x,fz=len>.08?vz/len:vehicle.forward.z;
@@ -70,6 +74,20 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
     navigation: 'OSM road graph',
     count: agents.length,
     trafficSignals: trafficSignals.length,
+    getPlayerSignalDirective(position,direction) {
+      let nearest=null;
+      const length=Math.hypot(direction.x,direction.z);
+      if(length<0.001)return null;
+      const fx=direction.x/length,fz=direction.z/length;
+      for(const signal of trafficSignals){
+        const dx=signal.x-position.x,dz=signal.z-position.z,distance=Math.hypot(dx,dz);
+        if(distance<0.5||distance>22)continue;
+        const along=(dx*fx+dz*fz)/distance,lateral=Math.abs(dx*fz-dz*fx);
+        if(along<0.58||lateral>4.5)continue;
+        if(!nearest||distance<nearest.distance)nearest={distance,phase:getAhvazTrafficSignalPhase(signal,elapsedSeconds),signalId:signal.id};
+      }
+      return nearest;
+    },
     update(delta) {
       const step=Math.min(delta,0.05);elapsedSeconds+=step;
       for(const signal of trafficSignals){const phase=getAhvazTrafficSignalPhase(signal,elapsedSeconds);if(signal.lights)signal.lights.forEach((light,index)=>{light.material.emissiveIntensity=index===(phase==='red'?0:phase==='amber'?1:2)?1.8:.08;});}
