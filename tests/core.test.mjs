@@ -653,3 +653,13 @@ test('home utility bills cannot be paid without a home or sufficient cash', () =
   assert.equal(payHomeUtilities(owner).ok, false);
   assert.equal(owner.homeUtilityDebt, 35000);
 });
+
+
+test('Ahvaz bus service follows the simulated city clock', async () => {
+  const { getAhvazBusServiceState } = await import('../src/systems/bus-transit.js');
+  assert.equal(getAhvazBusServiceState(4).active, false);
+  assert.equal(getAhvazBusServiceState(5).active, true);
+  assert.equal(getAhvazBusServiceState(22).active, true);
+  assert.equal(getAhvazBusServiceState(23).active, false);
+  assert.equal(getAhvazBusServiceState(29).hour, 5);
+});
