@@ -99,3 +99,25 @@ test('entrance opening stays within narrow building footprints', () => {
     .reduce((sum, segment) => sum + segment.width, 0);
   assert.ok(occupiedWidth < layout.bounds.width);
 });
+
+
+test('facade entrance is placed on the north footprint edge used by the interior doorway', () => {
+  const offsetBuilding = {
+    id: 'north-door',
+    height: 7,
+    points: [[0,0],[4,0],[4,12],[0,12]]
+  };
+  const door = buildFacadeDoorTransforms([offsetBuilding])[0];
+  const layout = buildBuildingInteriorLayout(offsetBuilding, { entrance: door });
+  assert.ok(door);
+  assert.ok(Math.abs(door.z) < 0.1);
+  assert.ok(Math.abs(layout.entrance.x - door.x) < 1e-9);
+  assert.equal(layout.entrance.z, layout.bounds.minZ);
+});
+
+test('interior doorway position is clamped inside narrow building bounds', () => {
+  const narrow = { id: 'narrow-door', points: [[0,0],[4.5,0],[4.5,7],[0,7]] };
+  const layout = buildBuildingInteriorLayout(narrow, { entrance: { x: 1000, z: 0 } });
+  assert.ok(layout.entrance.x <= layout.bounds.maxX - layout.entrance.width / 2);
+  assert.ok(layout.entrance.x >= layout.bounds.minX + layout.entrance.width / 2);
+});
