@@ -90,7 +90,11 @@ export function createAhvazBusTransit({ THREE, scene, stops = [], roadNetwork } 
     const route = findRoadRoute(roadNetwork, { x: from.x, z: from.z }, { x: to.x, z: to.z });
     if (route.length < 2) continue;
     const routePoints = route.map(node => ({ x: node.x, z: node.z }));
-    if (points.length) routePoints.shift();
+    if (points.length) {
+      const previous = points[points.length - 1];
+      if (Math.hypot(previous.x - routePoints[0].x, previous.z - routePoints[0].z) > 1.5) return unavailable('disconnected-road-route');
+      routePoints.shift();
+    }
     for (const point of routePoints) {
       if (points.length) routeLength += Math.hypot(point.x - points[points.length - 1].x, point.z - points[points.length - 1].z);
       points.push(point);
@@ -174,7 +178,7 @@ export function createAhvazBusTransit({ THREE, scene, stops = [], roadNetwork } 
       vehicle.dwell > 0 &&
       vehicle.currentStop &&
       String(vehicle.currentStop.id) === String(nearest.stop.id) &&
-      Math.hypot(vehicle.group.position.x - x, vehicle.group.position.z - z) <= 28
+      Math.hypot(vehicle.group.position.x - x, vehicle.group.position.z - z) <= 35
     );
     return {
       nearStop: true,
@@ -198,10 +202,14 @@ export function createAhvazBusTransit({ THREE, scene, stops = [], roadNetwork } 
       const service = getAhvazBusServiceState(cityHour);
       const step = Math.max(0, Math.min(Number(delta) || 0, .05));
       for (const vehicle of vehicles) {
-        vehicle.group.visible = service.active;
-        if (!service.active) continue;
+        const passengerOnVehicle = passengerVehicle === vehicle;
+        vehicle.group.visible = service.active || passengerOnVehicle;
+        if (!service.active && !passengerOnVehicle) continue;
+        if (!service.active && passengerOnVehicle && vehicle.dwell > 0 && Number.isFinite(vehicle.dwell)) {
+          vehicle.dwell = Infinity;
+        }
         if (vehicle.dwell > 0) {
-          vehicle.dwell = Math.max(0, vehicle.dwell - step);
+          if (Number.isFinite(vehicle.dwell)) vehicle.dwell = Math.max(0, vehicle.dwell - step);
         } else {
           const marker = vehicle.nextStop || nextMarker(vehicle.distance);
           vehicle.nextStop = marker;
@@ -210,6 +218,7 @@ export function createAhvazBusTransit({ THREE, scene, stops = [], roadNetwork } 
             vehicle.distance = marker.distance;
             vehicle.dwell = 5;
             vehicle.currentStop = marker.stop;
+            if (!service.active && passengerOnVehicle) vehicle.dwell = Infinity;
             vehicle.nextStop = nextMarker(vehicle.distance);
           } else {
             vehicle.distance = proposedDistance;
