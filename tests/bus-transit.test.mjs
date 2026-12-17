@@ -63,6 +63,17 @@ test('autonomous city buses use mapped stops and advance road-based trips', () =
   assert.ok(html.includes('retrySeconds=25'));
 });
 
+test('autonomous buses keep passenger groups isolated by vehicle id', () => {
+  const ai = readFileSync(new URL('../src/systems/citizen-ai.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(ai.includes('const transitBusPositions = new Map()'));
+  assert.ok(ai.includes('transitBusId === id'));
+  assert.ok(ai.includes('transitBusPositions.get(agent.transitBusId)'));
+  assert.ok(html.includes("const busId='city-'+bus.lineIndex"));
+  assert.ok(html.includes('boardAtBusStop(sample.stop,{capacity:8,radius:18,busId})'));
+  assert.ok(html.includes('disembarkAtBusStop(previousTo,busId)'));
+});
+
 test('citizen bus boarding and disembarking are connected to the active bus trip', () => {
   const ai = readFileSync(new URL('../src/systems/citizen-ai.js', import.meta.url), 'utf8');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
