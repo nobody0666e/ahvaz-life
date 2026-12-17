@@ -1015,7 +1015,7 @@ test('mapped investment properties receive distinct OSM unit numbers and evidenc
   const first=purchaseProperty(state,'apartment_golestan');
   const second=purchaseProperty(state,'apartment_zeytoon');
   const building={id:'way-residential-77',tags:{building:'apartments','building:levels':'4','building:flats':'8','parking:spaces':'1'}};
-  for(const property of [first.property,second.property]) property.mapLocation={osmId:building.id,x:10,z:20,label:'ساختمان مسکونی',tags:{...building.tags}};
+  for(const property of state.properties) property.mapLocation={osmId:building.id,x:10,z:20,label:'ساختمان مسکونی',tags:{...building.tags}};
   const a=assignPropertyUnit(state,first.property.id,building);
   const b=assignPropertyUnit(state,second.property.id,building);
   assert.equal(a.ok,true);
