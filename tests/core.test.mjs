@@ -14,7 +14,7 @@ import { reportOffense, payFine, requestCourtReview, resolveCourtCase, getLawSum
 import { createNpcSocialSimulation, getNpcActivity } from '../src/systems/npc-social.js';
 import { findRoadRoute, poiMatches } from '../src/systems/citizen-ai.js';
 import { createTaxiRoadTrip, advanceTaxiRoadTrip } from '../src/systems/taxi-service.js';
-import { dispatchNearestTaxi } from '../src/systems/taxi-dispatch.js';
+import { dispatchNearestTaxi, cancelTaxiDispatch } from '../src/systems/taxi-dispatch.js';
 
 import { GEMMA_NPC_MODEL, buildNpcMessages, buildNpcSystemPrompt } from '../src/systems/gemma-npc.js';
 import { AHVAZ_GENERATED_STREET_ASSET, normalizeGeneratedAsset } from '../src/world/generated-ahvaz-street.js';
@@ -934,4 +934,21 @@ test('taxi dispatch ignores disconnected cabs and reports unavailable fleets',()
  const network={nodes:[{id:'a',x:0,z:0,edges:[]},{id:'b',x:100,z:0,edges:[]}]};
  assert.equal(dispatchNearestTaxi(network,[{id:'lost',x:0,z:0}],{x:100,z:0}).reason,'no-reachable-taxi');
  assert.equal(dispatchNearestTaxi(network,[],{x:100,z:0}).reason,'no-taxis-available');
+});
+
+test('taxi cancellation refunds before pickup but retains fare after boarding',()=>{
+ const pickup=cancelTaxiDispatch({stage:'pickup',fare:15000});
+ assert.deepEqual(pickup,{ok:true,status:'cancelled',refund:15000});
+ const onboard=cancelTaxiDispatch({stage:'ride',fare:15000});
+ assert.deepEqual(onboard,{ok:true,status:'cancelled',refund:0});
+ assert.equal(cancelTaxiDispatch(null).reason,'no-active-ride');
+ assert.equal(cancelTaxiDispatch({stage:'pickup',fare:15000,status:'completed'}).ok,false);
+});
+
+test('browser exposes a cancellable taxi request with pickup refund handling',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ assert.ok(html.includes("if(a==='taxiCancel')"));
+ assert.ok(html.includes("action:'taxiCancel'"));
+ assert.ok(html.includes('function cancelActiveTaxiRide()'));
+ assert.ok(html.includes("status:'cancelled',refund:result.refund"));
 });
