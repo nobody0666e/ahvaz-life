@@ -312,7 +312,7 @@ html,body,#game{width:100%;height:100%;height:100dvh}
 <script type="module">
 import * as THREE from "three";
 import { createSaveSystem } from "./src/core/save-system.js";
-import { createLifeState, simulateOfflineProgress, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, getCityEventText, getInvestmentSummary, purchaseProperty, investInBusiness, CITY_NPCS } from "./src/systems/life-simulation.js";
+import { createLifeState, simulateOfflineProgress, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, getCityEventText, getInvestmentSummary, purchaseProperty, investInBusiness, payHomeUtilities, CITY_NPCS } from "./src/systems/life-simulation.js";
 import { getAhvazSolarState } from "./src/systems/ahvaz-climate.js";
 import { getAhvazHeatState } from "./src/systems/ahvaz-heat.js";
 import { getAhvazTreeShadeAt } from "./src/world/tree-shade.js";
@@ -461,8 +461,10 @@ if(a==='buyMappedWater'){const result=purchaseItem(state,'water');say(result.mes
 if(a==='study'){if(state.energy<5)say('برای مطالعه انرژی کافی نداری.');else{state.energy-=5;state.job.xp+=1;if(state.job.xp>=5){state.job.level+=1;state.job.xp=0}advanceCityMinutes(state,60);say('یک ساعت مطالعه کردی و مهارتت افزایش یافت.')}} 
 if(a==='parkRest'){state.energy=Math.min(100,state.energy+12);advanceCityMinutes(state,30);say('در پارک استراحت کردی و انرژی گرفتی.')}
 if(a==='work'){const result=performWork(state);say(result.message)}
+if(a==='restHome'){const result=restAtHome(state);say(result.message)}
+if(a==='payHomeUtilities'){const result=payHomeUtilities(state);say(result.message)}
 if(a==='market'){const result=purchaseItem(state,'food');if(result.ok)state.energy=Math.min(100,state.energy+12);say(result.message)}
-if(a==='house'){if(!state.home){popup('مشاور املاک','آپارتمان کوچک در کیانپارس: ۸۵٬۰۰۰٬۰۰۰ تومان. خرید خانه امکان استراحت و بازیابی کامل انرژی را باز می‌کند.',[{label:'خرید آپارتمان',action:'buyHome'}])}else{const result=restAtHome(state);say(result.message)}}
+if(a==='house'){if(!state.home){popup('مشاور املاک','آپارتمان کوچک در کیانپارس: ۸۵٬۰۰۰٬۰۰۰ تومان. خرید خانه امکان استراحت و بازیابی کامل انرژی را باز می‌کند.',[{label:'خرید آپارتمان',action:'buyHome'}])}else{popup('خانهٔ من','انرژی: '+fmt(state.energy)+'٪\\nبدهی قبض آب و برق: '+fmt(state.homeUtilityDebt)+' تومان\\nهزینهٔ خدمات خانه: روزانه ۳۵٬۰۰۰ تومان.',[{label:'استراحت و بازیابی انرژی',action:'restHome'},{label:'پرداخت کامل قبض',action:'payHomeUtilities'}])}}
 if(a==='phone')popup('گوشی همراه','شماره نمایشی: '+state.phone.number+'\\nاپراتور: '+state.phone.carrier+'\\nاعتبار: '+fmt(state.phone.credit)+' تومان\\nاینترنت باقی‌مانده: '+fmt(state.phone.dataGb)+' گیگابایت\\nبسته جدید ۱۰ گیگابایتی: ۵۰٬۰۰۰ تومان.',[{label:'خرید بسته اینترنت',action:'buyData'},{label:'بازکردن شبکه اجتماعی',action:'social'}]);
 if(a==='map'){openCityMap();return}
 if(a==='people')popup('شهروندان اهواز',CITY_NPCS.map(n=>n.name+' · '+n.role+' · رابطه: '+(state.relationships[n.id]||0)+'/100').join('\\n'),CITY_NPCS.map(n=>({label:'گفت‌وگو با '+n.name,action:'meetNpc:'+n.id})));
