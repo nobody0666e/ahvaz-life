@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createSaveSystem } from '../src/core/save-system.js';
-import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, renewPropertyLease, reletProperty, repairProperty, sellProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from '../src/systems/life-simulation.js';
+import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, renewPropertyLease, reletProperty, repairProperty, orderPropertyRepair, sellProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from '../src/systems/life-simulation.js';
 import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-settings.js';
 import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
 import { WORLD_SCALE, HUMAN_METRICS, getHumanEyeHeight, getHumanCollisionRadius, getAdultHumanHeight, getNpcWalkingSpeed } from '../src/core/human-scale.js';
@@ -671,6 +671,23 @@ test('property condition affects rent, resale value and tenant satisfaction', ()
   const sale = sellProperty(state, currentProperty.id);
   assert.equal(sale.ok, true);
   assert.equal(sale.salePrice, 116550000);
+});
+
+test('building repair technician can be hired for owned properties', () => {
+  const state = createLifeState({ money: 500000000, cityDay: 1 });
+  const bought = purchaseProperty(state, 'apartment_kianpars');
+  const propertyId = bought.property.id;
+  state.properties[0].condition = 80;
+  state.properties[0].tenantSatisfaction = 70;
+  const before = state.money;
+  const result = orderPropertyRepair(state, propertyId);
+  assert.equal(result.ok, true);
+  assert.equal(result.technician.name, 'حمید رضایی');
+  assert.equal(result.repairCost, 700000);
+  assert.equal(state.money, before - 700000);
+  assert.equal(state.properties[0].condition, 100);
+  assert.equal(state.properties[0].tenantSatisfaction, 85);
+  assert.equal(orderPropertyRepair(state, propertyId).ok, false);
 });
 
 test('investment properties wear over time and can be repaired with a transparent cost', () => {
