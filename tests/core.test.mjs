@@ -623,6 +623,31 @@ test('investment properties can be resold with a transparent 10 percent transact
   assert.equal(sellProperty(state, 'rentalApartment').ok, false);
 });
 
+test('district housing listings have different prices, named tenants and persistent rental income', () => {
+  const state = createLifeState({ money: 500000000, hour: 0, minute: 0, cityDay: 1 });
+  const kianpars = purchaseProperty(state, 'apartment_kianpars');
+  const golestan = purchaseProperty(state, 'apartment_golestan');
+  assert.equal(kianpars.ok, true);
+  assert.equal(golestan.ok, true);
+  assert.equal(kianpars.property.district, 'کیانپارس');
+  assert.equal(golestan.property.district, 'گلستان');
+  assert.equal(kianpars.property.price, 185000000);
+  assert.equal(golestan.property.price, 125000000);
+  assert.ok(kianpars.property.tenantId);
+  assert.ok(golestan.property.tenantId);
+  assert.notEqual(kianpars.property.tenantId, golestan.property.tenantId);
+  assert.equal(getInvestmentSummary(state).dailyIncome, 665000);
+  advanceCityMinutes(state, 1440, () => 1);
+  assert.equal(state.economyIncome, 665000);
+  const storage = fakeStorage();
+  const save = createSaveSystem(storage);
+  save.save(state);
+  const restored = createLifeState(save.load());
+  assert.equal(restored.properties.length, 2);
+  assert.equal(restored.properties[0].tenantName, kianpars.property.tenantName);
+  assert.equal(restored.properties[1].district, 'گلستان');
+});
+
 test('investment interface is available in the live game menu', () => {
   const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
   assert.ok(html.includes('data-act="investment"'));
