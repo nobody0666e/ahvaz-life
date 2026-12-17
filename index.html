@@ -892,7 +892,19 @@ $('#characterReferencePhoto').addEventListener('change',event=>{const file=event
 $('#characterPhotoConsent').addEventListener('change',event=>{if(!event.target.checked){$('#characterReferencePhoto').value='';if(characterReferenceUrl){URL.revokeObjectURL(characterReferenceUrl);characterReferenceUrl=null;}$('#characterPhotoPreview').textContent='🧑';}});
 window.__AHVAZ_PLAYER__={engine:'ANIMA 0.70.0',worldUnitsPerMeter:1,heightMeters:state.characterProfile.height,eyeHeightMeters:getHumanEyeHeight(state.characterProfile.height),shoulderWidthMeters:HUMAN_METRICS.shoulderWidth,collisionRadiusMeters:getHumanCollisionRadius(state.characterProfile.height),walkSpeedMps:HUMAN_METRICS.walkingSpeed,runSpeedMps:HUMAN_METRICS.runningSpeed,position:player.position};
 // Vehicles, parked and moving
-const cars=[];function makeCar(x,z,color,angle=0){let g=new T.Group();let base=new T.Mesh(new T.BoxGeometry(3.8,1.05,1.9),mat(color));base.position.y=.85;base.castShadow=true;g.add(base);let cabin=new T.Mesh(new T.BoxGeometry(2,1,1.55),mat(0x71909b,.35));cabin.position.set(-.2,1.8,0);g.add(cabin);for(let wx of [-1.25,1.25])for(let wz of [-1,1]){let wh=new T.Mesh(new T.CylinderGeometry(.42,.42,.24,12),mat(0x171b1e));wh.rotation.x=Math.PI/2;wh.position.set(wx,.48,wz);g.add(wh)}g.position.set(x,0,z);g.rotation.y=angle;scene.add(g);cars.push({g,x,z,angle,drive:false})}
+const cars=[];function makeCar(x,z,color,angle=0){
+ let g=new T.Group();let base=new T.Mesh(new T.BoxGeometry(3.8,1.05,1.9),mat(color));base.position.y=.85;base.castShadow=true;g.add(base);
+ let cabin=new T.Mesh(new T.BoxGeometry(2,1,1.55),mat(0x71909b,.35));cabin.position.set(-.2,1.8,0);g.add(cabin);
+ for(let wx of [-1.25,1.25])for(let wz of [-1,1]){let wh=new T.Mesh(new T.CylinderGeometry(.42,.42,.24,12),mat(0x171b1e));wh.rotation.x=Math.PI/2;wh.position.set(wx,.48,wz);g.add(wh)}
+ const lights=new T.Group();lights.name='AHVAZ_VEHICLE_LIGHTS';const lightMeshes={};
+ const lamp=(name,color,x,y,z)=>{const material=new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.04,roughness:.38});const mesh=new T.Mesh(new T.BoxGeometry(.16,.11,.07),material);mesh.name=name;mesh.position.set(x,y,z);lights.add(mesh);return mesh;};
+ lightMeshes.leftIndicator=lamp('AHVAZ_LEFT_INDICATOR',0xff9b32,-1.68,1.12,-1.01);
+ lightMeshes.rightIndicator=lamp('AHVAZ_RIGHT_INDICATOR',0xff9b32,1.68,1.12,-1.01);
+ lightMeshes.leftBrake=lamp('AHVAZ_LEFT_BRAKE_LAMP',0xff2525,-1.12,1.12,-1.01);
+ lightMeshes.rightBrake=lamp('AHVAZ_RIGHT_BRAKE_LAMP',0xff2525,1.12,1.12,-1.01);
+ g.position.set(x,0,z);g.rotation.y=angle;lights.position.set(x,0,z);lights.rotation.y=angle;scene.add(g);scene.add(lights);
+ cars.push({g,lights,lightMeshes,lightState:{turnSignal:null,turnSignalOn:false,brakeLights:false},x,z,angle,drive:false});
+}
 makeCar(-24,17,0x9e3430);makeCar(24,-22,0x263e58,Math.PI/2);makeCar(65,40,0xb8b8b0);makeCar(-66,-42,0x6f777d,Math.PI/2);makeCar(66,-42,0xd7d0bc);makeCar(-66,42,0x3e6657,Math.PI/2);
 loadCommunityVehicleModels({THREE:T,scene,cars,GLTFLoader}).then(results=>{const count=results.filter(r=>r.loaded).length;if(count&&!osmMapStatus.startsWith("نقشه OSM فعال"))say(count+" مدل خودروی سه‌بعدی از کتابخانه CC0 بارگذاری شد.");}).catch(()=>{if(!osmMapStatus.startsWith("نقشه OSM فعال"))say("مدل‌های آنلاین در دسترس نبودند؛ خودروهای جایگزین فعال‌اند.")});
 let activeCar=0;
