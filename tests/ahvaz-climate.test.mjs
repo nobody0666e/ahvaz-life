@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { getAhvazSolarState, AHVAZ_LATITUDE_DEG } from '../src/systems/ahvaz-climate.js';
 
@@ -46,4 +47,13 @@ test('clock and calendar inputs are normalized safely', () => {
   assert.equal(normalized.minute, 30);
   assert.equal(normalized.dayOfYear, 1);
   assert.equal(normalized.solarAltitudeDeg, equivalent.solarAltitudeDeg);
+});
+
+test('live renderer follows the saved game clock and season', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('getAhvazSolarState({hour:state.hour,minute:state.minute,dayOfYear:((state.cityDay-1)%365)+1})'));
+  assert.ok(html.includes('sun.position.set(climate.sunPosition.x,climate.sunPosition.y,climate.sunPosition.z)'));
+  assert.ok(html.includes('hemisphere.intensity=climate.hemisphereIntensity'));
+  assert.ok(html.includes('updateAhvazClimate();update()'));
+  assert.ok(!html.includes('let night=state.hour<6||state.hour>=19;sun.intensity=night?.22:2.4'));
 });
