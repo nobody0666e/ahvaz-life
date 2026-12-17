@@ -133,7 +133,12 @@ export function createLifeState(input = {}, now = Date.now()) {
     }
     if (property.mapLocation && Number.isFinite(property.mapLocation.x) && Number.isFinite(property.mapLocation.z)) property.mapLocation = { ...property.mapLocation, x: Number(property.mapLocation.x), z: Number(property.mapLocation.z), osmId: String(property.mapLocation.osmId || '') };
     else property.mapLocation = null;
-    if (property.unitAssignment && typeof property.unitAssignment === 'object') property.unitAssignment = { ...property.unitAssignment, floor: Math.max(1, Math.floor(Number(property.unitAssignment.floor) || 1)), unitNumber: Math.max(1, Math.floor(Number(property.unitAssignment.unitNumber) || 1)), parking: ['assigned','not_listed','unknown'].includes(property.unitAssignment.parking) ? property.unitAssignment.parking : 'unknown' };
+    if (property.unitAssignment && typeof property.unitAssignment === 'object') {
+      const listing = property.unitAssignment.listing && typeof property.unitAssignment.listing === 'object' && property.unitAssignment.listing.active === true
+        ? { active: true, askingPrice: Math.max(1, Math.floor(Number(property.unitAssignment.listing.askingPrice) || Number(property.price) || 1)), listedDay: Math.max(1, Math.floor(Number(property.unitAssignment.listing.listedDay) || state.cityDay)) }
+        : null;
+      property.unitAssignment = { ...property.unitAssignment, floor: Math.max(1, Math.floor(Number(property.unitAssignment.floor) || 1)), unitNumber: Math.max(1, Math.floor(Number(property.unitAssignment.unitNumber) || 1)), parking: ['assigned','not_listed','unknown'].includes(property.unitAssignment.parking) ? property.unitAssignment.parking : 'unknown', listing };
+    }
     else property.unitAssignment = null;
     property.condition = Math.max(0, Math.min(100, Math.floor(Number(property.condition ?? 100) || 0)));
     property.tenantSatisfaction = Math.max(0, Math.min(100, Math.floor(Number(property.tenantSatisfaction ?? 100) || 0)));
@@ -523,6 +528,28 @@ export function assignPropertyUnit(state, propertyId, building = {}) {
   };
 }
 
+
+export function listPropertyUnitForSale(state, propertyId, askingPrice = null) {
+  Object.assign(state, createLifeState(state));
+  const property = state.properties.find(item => item.id === propertyId);
+  if (!property) return { ok: false, message: 'این واحد در سبد دارایی‌ها پیدا نشد.' };
+  if (!property.unitAssignment) return { ok: false, message: 'برای ثبت آگهی، ابتدا باید واحد این ملک به یک ساختمان نقشه‌ای متصل شود.' };
+  if (property.unitAssignment.listing?.active) return { ok: false, message: 'این واحد هم‌اکنون آگهی فعال دارد.' };
+  const price = askingPrice == null ? Math.max(1, Math.floor(Number(property.price) || 0)) : Math.floor(Number(askingPrice));
+  if (!Number.isFinite(price) || price <= 0) return { ok: false, message: 'قیمت آگهی باید عددی بیشتر از صفر باشد.' };
+  if (price > 1000000000000) return { ok: false, message: 'قیمت واردشده از سقف مجاز سامانه بیشتر است.' };
+  property.unitAssignment.listing = { active: true, askingPrice: price, listedDay: state.cityDay };
+  return { ok: true, property, listing: property.unitAssignment.listing, message: 'آگهی فروش واحد ' + property.unitAssignment.unitNumber.toLocaleString('fa-IR') + ' با قیمت ' + price.toLocaleString('fa-IR') + ' تومان در بازار املاک ثبت شد. قرارداد مستأجر و درآمد اجاره تا زمان فروش حفظ می‌شود.' };
+}
+
+export function cancelPropertyUnitListing(state, propertyId) {
+  Object.assign(state, createLifeState(state));
+  const property = state.properties.find(item => item.id === propertyId);
+  if (!property?.unitAssignment?.listing?.active) return { ok: false, message: 'برای این واحد آگهی فعالی وجود ندارد.' };
+  property.unitAssignment.listing = null;
+  return { ok: true, property, message: 'آگهی فروش واحد ' + property.unitAssignment.unitNumber.toLocaleString('fa-IR') + ' لغو شد؛ مالکیت و قرارداد اجاره بدون تغییر باقی ماند.' };
+}
+
 export function renewPropertyLease(state, propertyId) {
   Object.assign(state, createLifeState(state));
   const property = state.properties.find(item => item.id === propertyId);
@@ -612,7 +639,8 @@ export function sellProperty(state, propertyId) {
   const originalPrice = Math.max(0, Number(property.price) || Number(catalog?.price) || 0);
   if (!originalPrice) return { ok: false, message: 'ارزش فروش این ملک قابل محاسبه نیست.' };
   const conditionFactor = 0.5 + Math.max(0, Math.min(100, Number(property.condition ?? 100))) / 200;
-  const salePrice = Math.floor(originalPrice * 0.9 * conditionFactor);
+  const askingPrice = property.unitAssignment?.listing?.active ? property.unitAssignment.listing.askingPrice : originalPrice;
+  const salePrice = Math.floor(askingPrice * 0.9 * conditionFactor);
   state.properties.splice(index, 1);
   state.money += salePrice;
   state.investedCapital = Math.max(0, state.investedCapital - originalPrice);
