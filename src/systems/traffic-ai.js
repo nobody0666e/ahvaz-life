@@ -25,13 +25,24 @@ export async function createTrafficSimulation(cars, roadNetwork) {
     vehicle.updateNeighborhood = true;
     vehicle.neighborhoodRadius = 5.2;
     manager.add(vehicle);
-    return { car, vehicle, destination: null };
+    return { car, vehicle, destination: null, snappedToRoad: false };
   });
 
   function plan(agent) {
     const { car, vehicle } = agent;
     const nodes = roadNetwork?.nodes || [];
     if (nodes.length < 2) return false;
+    if (car.isBus && !agent.snappedToRoad) {
+      const nearest = nodes.reduce((best,node) => {
+        const distance = Math.hypot(node.x-vehicle.position.x,node.z-vehicle.position.z);
+        return !best || distance < best.distance ? {node,distance} : best;
+      }, null);
+      if (nearest) {
+        vehicle.position.set(nearest.node.x,0,nearest.node.z);
+        car.x=nearest.node.x;car.z=nearest.node.z;agent.snappedToRoad=true;
+        if (car.g) car.g.position.set(car.x,0,car.z);
+      }
+    }
     const candidates = nodes.filter(node => Math.hypot(node.x-vehicle.position.x,node.z-vehicle.position.z)>35);
     const pool = candidates.length ? candidates : nodes;
     const target = pool[Math.floor(Math.random()*pool.length)];
