@@ -1,6 +1,6 @@
 // Road-network traffic simulation using Yuka steering and OSM street topology.
 import { findRoadRoute } from './citizen-ai.js';
-import { getBusPassengerCapacity, planPassengerBoarding, planPassengerAlighting } from './bus-passenger-ai.js';
+import { getBusPassengerCapacity, getWaitingPassengersAtStop, planPassengerBoarding, planPassengerAlighting } from './bus-passenger-ai.js';
 
 const YUKA_URL = 'https://esm.sh/yuka@0.7.8';
 let yukaPromise;
@@ -130,8 +130,7 @@ export async function createTrafficSimulation(cars, roadNetwork) {
       citizen.velocity?.set?.(0, 0, 0);
     });
     const capacity = getBusPassengerCapacity(bus);
-    const waitingAtThisStop = citizens.filter(citizen =>
-      citizen.transitState === 'waiting' && String(citizen.transitStopId) === String(stop.id));
+    const waitingAtThisStop = getWaitingPassengersAtStop(citizens, stop.id);
     const boarded = planPassengerBoarding(waitingAtThisStop, { x: agent.vehicle.position.x, z: agent.vehicle.position.z }, remaining, capacity, 7);
     const destinations = busStops.filter(candidate => candidate.id !== stop.id);
     boarded.forEach((citizen, index) => {
