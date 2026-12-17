@@ -121,7 +121,8 @@ test('browser exposes OSM bus stops as a grounded waiting interaction', () => {
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   const world = readFileSync(new URL('../src/world/ahvaz-osm-world.js', import.meta.url), 'utf8');
   assert.ok(html.includes('findNearestAhvazBusStop'));
-  assert.ok(html.includes('mappedBusStopRecords=result.busStopRecords||[]'));
+  assert.ok(html.includes('liveBusStopRecords=result.busStopRecords||[]'));
+  assert.ok(html.includes('refreshMappedBusStops()'));
   assert.ok(html.includes('mappedRoadNetwork=result.roadNetwork||null'));
   assert.ok(html.includes("action:'waitBusStop'"));
   assert.ok(html.includes('advanceCityMinutes(state,5)'));
