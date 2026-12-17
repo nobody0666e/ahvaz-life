@@ -116,3 +116,19 @@ export function sampleAhvazBusTrip(trip) {
     progress: Math.min(1, target / trip.distance), stopped: false, stop: null
   };
 }
+
+
+/** Smoothly animate passenger doors during mapped stop dwell, without opening at traffic lights. */
+export function advanceAhvazBusDoorState(state, stopped, dt, {
+  openSeconds = 0.65, closeSeconds = 0.55
+} = {}) {
+  const current = Math.max(0, Math.min(1, Number(state?.openAmount) || 0));
+  const target = stopped ? 1 : 0;
+  const duration = target > current ? openSeconds : closeSeconds;
+  const safeDuration = Number.isFinite(duration) ? Math.max(0.05, duration) : 0.65;
+  const step = Math.max(0, Number(dt) || 0) / safeDuration;
+  const openAmount = target > current
+    ? Math.min(target, current + step)
+    : Math.max(target, current - step);
+  return { openAmount, targetOpen: !!stopped, isOpen: openAmount >= 0.995 };
+}
