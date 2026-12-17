@@ -170,3 +170,15 @@ test('mapped bus stops and terminals include visible boarding bay markers', () =
   assert.ok(road.includes('AHVAZ_TERMINAL_BOARDING_BAYS'));
   assert.ok(road.includes('boarding:makeMaterial'));
 });
+
+
+test('mapped terminals expose three numbered in-game boarding platforms', () => {
+  const road = readFileSync(new URL('../src/world/ahvaz-road-streaming.js', import.meta.url), 'utf8');
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(road.includes('platformSignMaterials'));
+  assert.ok(road.includes('AHVAZ_TERMINAL_PLATFORM_SIGN_'));
+  assert.ok(road.includes('AHVAZ_TERMINAL_BOARDING_BAYS'));
+  assert.ok(road.includes("['۱','۲','۳']"));
+  assert.ok(html.includes('سکوی بازی '));
+  assert.ok(html.includes('isAhvazMappedBusTerminal(item.bus.to)'));
+});
