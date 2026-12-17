@@ -152,7 +152,7 @@ test('bus passenger can disembark or choose a paid return trip at the destinatio
   assert.ok(html.includes("action:'returnBus'"));
   assert.ok(html.includes('busAtStop=completed'));
   assert.ok(html.includes('findAhvazBusRoadRoute(mappedRoadNetwork,busAtStop.to,busAtStop.from)'));
-  assert.ok(html.includes('if(activeBusTrip||busAtStop){f=0;s=0;}'));
+  assert.ok(html.includes('if(activeBusTrip||busAtStop||activeTaxiRide){f=0;s=0;}'));
 });
 
 test('bus route planner rejects disconnected street components', () => {
