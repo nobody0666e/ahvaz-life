@@ -266,3 +266,35 @@ test('transit receipt history is bounded to the latest twenty trips', async () =
   assert.equal(state.transitTripHistory[0].id, 'AL-000006');
   assert.equal(state.transitTripHistory.at(-1).id, 'AL-000025');
 });
+
+
+test('monthly transit pass covers fares for thirty in-game days without charging wallet or cash', async () => {
+  const { purchaseTransitMonthlyPass, getTransitPassStatus, payTransitFare, TRANSIT_MONTHLY_PASS_PRICE } = await import('../src/systems/transit-wallet.js');
+  const state = { money: 150000, transitWalletBalance: 12000, cityDay: 4, transitPass: null };
+  const purchased = purchaseTransitMonthlyPass(state);
+  assert.equal(purchased.ok, true);
+  assert.equal(purchased.expiresAtDay, 33);
+  assert.equal(state.money, 150000 - TRANSIT_MONTHLY_PASS_PRICE);
+  const before = { money: state.money, wallet: state.transitWalletBalance };
+  const covered = payTransitFare(state, 5000, 33);
+  assert.equal(covered.ok, true);
+  assert.equal(covered.passCovered, true);
+  assert.equal(covered.fare, 0);
+  assert.deepEqual({ money: state.money, wallet: state.transitWalletBalance }, before);
+  assert.equal(getTransitPassStatus(state, 34).active, false);
+  assert.equal(payTransitFare(state, 5000, 34).fare, 5000);
+  assert.equal(purchaseTransitMonthlyPass({ money: 1000, cityDay: 1 }).ok, false);
+});
+
+test('monthly transit pass cannot be purchased twice while active and expires in save data', async () => {
+  const { purchaseTransitMonthlyPass } = await import('../src/systems/transit-wallet.js');
+  const { createSaveSystem } = await import('../src/core/save-system.js');
+  const state = { money: 200000, cityDay: 8 };
+  assert.equal(purchaseTransitMonthlyPass(state).ok, true);
+  const afterPurchase = state.money;
+  assert.equal(purchaseTransitMonthlyPass(state).ok, false);
+  assert.equal(state.money, afterPurchase);
+  const values = new Map([['ahvaz-life-save-v5', JSON.stringify({ ...state, saveVersion: 5 })]]);
+  const system = createSaveSystem({ getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) });
+  assert.deepEqual(system.load().transitPass, state.transitPass);
+});

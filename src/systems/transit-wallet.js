@@ -2,6 +2,28 @@
 export const DEFAULT_TRANSIT_FARE = 5000;
 export const TRANSIT_WALLET_TOP_UP = 50000;
 export const TRANSIT_DISCOUNT_RATE = 0.2;
+export const TRANSIT_MONTHLY_PASS_PRICE = 80000;
+export const TRANSIT_MONTHLY_PASS_DAYS = 30;
+
+export function getTransitPassStatus(state = {}, currentDay = state?.cityDay ?? 1) {
+  const pass = state?.transitPass;
+  const today = Math.max(1, Math.floor(Number(currentDay) || 1));
+  const expiresAtDay = Math.floor(Number(pass?.expiresAtDay) || 0);
+  return { active: Boolean(pass?.purchasedAtDay && expiresAtDay >= today), purchasedAtDay: Math.max(0, Math.floor(Number(pass?.purchasedAtDay) || 0)), expiresAtDay };
+}
+
+export function purchaseTransitMonthlyPass(state, price = TRANSIT_MONTHLY_PASS_PRICE, currentDay = state?.cityDay ?? 1) {
+  if (!state || typeof state !== 'object') return { ok: false, message: 'وضعیت بازی در دسترس نیست.' };
+  const cost = Number(price);
+  const cash = Math.max(0, Math.floor(Number(state.money) || 0));
+  const today = Math.max(1, Math.floor(Number(currentDay) || 1));
+  if (!Number.isSafeInteger(cost) || cost <= 0) return { ok: false, message: 'قیمت اشتراک معتبر نیست.' };
+  if (getTransitPassStatus(state, today).active) return { ok: false, message: 'اشتراک ماهانه هنوز فعال است.' };
+  if (cash < cost) return { ok: false, message: 'موجودی نقدی برای خرید اشتراک کافی نیست.' };
+  state.money = cash - cost;
+  state.transitPass = { purchasedAtDay: today, expiresAtDay: today + TRANSIT_MONTHLY_PASS_DAYS - 1 };
+  return { ok: true, price: cost, ...getTransitPassStatus(state, today), message: 'اشتراک ماهانهٔ بازی برای ۳۰ روز فعال شد.' };
+}
 
 export function getTransitFare(state = {}, baseFare = DEFAULT_TRANSIT_FARE) {
   const base = Number.isFinite(Number(baseFare)) ? Math.max(0, Math.floor(Number(baseFare))) : DEFAULT_TRANSIT_FARE;
@@ -23,8 +45,9 @@ export function topUpTransitWallet(state, amount = TRANSIT_WALLET_TOP_UP) {
   return { ok: true, amount: value, balance: state.transitWalletBalance, message: 'کارت حمل‌ونقل با ' + value.toLocaleString('fa-IR') + ' تومان شارژ شد.' };
 }
 
-export function payTransitFare(state, baseFare = DEFAULT_TRANSIT_FARE) {
+export function payTransitFare(state, baseFare = DEFAULT_TRANSIT_FARE, currentDay = state?.cityDay ?? 1) {
   if (!state || typeof state !== 'object') return { ok: false, message: 'وضعیت بازی در دسترس نیست.' };
+  if (getTransitPassStatus(state, currentDay).active) return { ok: true, fare: 0, fromWallet: 0, fromCash: 0, walletBalance: Math.max(0, Math.floor(Number(state.transitWalletBalance) || 0)), cashBalance: Math.max(0, Math.floor(Number(state.money) || 0)), passCovered: true };
   const fare = getTransitFare(state, baseFare);
   const wallet = Math.max(0, Math.floor(Number(state.transitWalletBalance) || 0));
   const cash = Math.max(0, Math.floor(Number(state.money) || 0));
