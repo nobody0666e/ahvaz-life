@@ -119,7 +119,7 @@ test('road chunk streaming builds instanced mapped bus-stop shelters and refresh
   assert.ok(road.includes('buildAhvazBusStopTransforms'));
   assert.ok(html.includes('ahvazRoadStream?.setBusStops(mappedBusStopRecords)'));
   assert.ok(html.includes('ahvazRoadStream.setBusStops(mappedBusStopRecords)'));
-  assert.ok(html.includes('render:{roads:false,buildings:false,busStops:false}'));
+  assert.ok(html.includes('render:{roads:true,buildings:true,busStops:true}'));
 });
 
 
