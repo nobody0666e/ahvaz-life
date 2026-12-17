@@ -224,3 +224,57 @@ export function buildFacadeACTransforms(buildings, options = {}) {
   }
   return result;
 }
+
+
+// Commercial frontage is inferred from OSM shop/amenity tags and the mapped
+// footprint. It is a visual approximation, not a surveyed storefront location.
+export function buildCommercialFrontTransforms(buildings, options = {}) {
+  const maxTotal = Number.isInteger(options.maxTotal) ? Math.max(0, options.maxTotal) : 500;
+  const eligibleAmenities = new Set(['restaurant', 'cafe', 'fast_food', 'bank', 'pharmacy', 'marketplace', 'bureau_de_change', 'bakery']);
+  const result = [];
+  for (const building of Array.isArray(buildings) ? buildings : []) {
+    if (result.length >= maxTotal) break;
+    const tags = building?.tags || {};
+    const shop = String(tags.shop || '').trim().toLowerCase();
+    const amenity = String(tags.amenity || '').trim().toLowerCase();
+    const kind = String(tags.building || '').trim().toLowerCase();
+    const commercial = Boolean(shop) || eligibleAmenities.has(amenity) ||
+      ['commercial', 'retail', 'supermarket'].includes(kind) ||
+      Boolean(tags.office);
+    if (!commercial) continue;
+    const height = Number(building?.height);
+    if (!Number.isFinite(height) || height < 2.8) continue;
+    const points = (building?.points || []).map(point => Array.isArray(point)
+      ? { x: Number(point[0]), z: Number(point[1]) }
+      : { x: Number(point?.x), z: Number(point?.z) })
+      .filter(point => Number.isFinite(point.x) && Number.isFinite(point.z));
+    if (points.length < 4) continue;
+    const center = points.reduce((sum, point) => ({
+      x: sum.x + point.x / points.length,
+      z: sum.z + point.z / points.length
+    }), { x: 0, z: 0 });
+    let longest = null;
+    for (let edge = 0; edge < points.length; edge++) {
+      const a = points[edge], b = points[(edge + 1) % points.length];
+      const dx = b.x - a.x, dz = b.z - a.z, length = Math.hypot(dx, dz);
+      if (length > (longest?.length || 3.2)) longest = { a, b, dx, dz, length };
+    }
+    if (!longest) continue;
+    const midX = (longest.a.x + longest.b.x) / 2;
+    const midZ = (longest.a.z + longest.b.z) / 2;
+    let nx = midX - center.x, nz = midZ - center.z;
+    const normalLength = Math.hypot(nx, nz) || 1;
+    nx /= normalLength; nz /= normalLength;
+    const width = Math.min(6.2, Math.max(2.2, longest.length * 0.72));
+    const yaw = Math.atan2(nx, nz);
+    result.push({
+      id: String(building.id ?? ''),
+      x: midX + nx * 0.105, y: Math.min(1.55, height * 0.34), z: midZ + nz * 0.105,
+      yaw, width, height: Math.min(1.75, height * 0.58), depth: 0.12,
+      awningX: midX + nx * 0.72, awningY: Math.min(2.55, height - 0.35), awningZ: midZ + nz * 0.72,
+      awningWidth: width + 0.36, awningHeight: 0.16, awningDepth: 0.9,
+      awningYaw: yaw
+    });
+  }
+  return result;
+}
