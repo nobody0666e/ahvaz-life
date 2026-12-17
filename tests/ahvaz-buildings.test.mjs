@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   AHVAZ_BUILDING_CONFIG,
+  AHVAZ_NEIGHBORHOOD_CENTERS,
+  getAhvazNeighborhoodAnchor,
   getAhvazBuildingChunk,
   getAhvazBuildingHeight,
   getAhvazBuildingChunkKey,
@@ -52,4 +54,16 @@ test('nearest mapped building lookup filters use and respects the distance limit
   const shop=findNearestAhvazBuilding(chunks,{x:84,z:84},{use:'commercial',maxDistance:30});
   assert.equal(shop.id,'way-shop');
   assert.equal(findNearestAhvazBuilding(chunks,{x:500,z:500},{maxDistance:20}),null);
+});
+
+test('Ahvaz property neighborhood anchors use documented geographic centers',()=>{
+  assert.deepEqual(AHVAZ_NEIGHBORHOOD_CENTERS['کیانپارس'],{lat:31.3413,lon:48.6835});
+  assert.deepEqual(AHVAZ_NEIGHBORHOOD_CENTERS['گلستان'],{lat:31.2895,lon:48.6431});
+  assert.deepEqual(AHVAZ_NEIGHBORHOOD_CENTERS['زیتون کارمندی'],{lat:31.3359,lon:48.7094});
+  assert.deepEqual(AHVAZ_NEIGHBORHOOD_CENTERS['امانیه'],{lat:31.3211,lon:48.6663});
+  const anchor=getAhvazNeighborhoodAnchor('گلستان');
+  assert.equal(anchor.lat,31.2895);
+  assert.equal(anchor.lon,48.6431);
+  assert.deepEqual({x:anchor.x,z:anchor.z},projectAhvazBuildingCoordinate([48.6431,31.2895]));
+  assert.equal(getAhvazNeighborhoodAnchor('محله ناشناخته'),null);
 });
