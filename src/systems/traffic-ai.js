@@ -13,6 +13,15 @@ function loadYuka() {
   return yukaPromise;
 }
 
+export function createAhvazTrafficRandom(seed = 1400) {
+  let state = Number.isFinite(seed) ? Math.abs(Math.trunc(seed)) % 2147483647 : 1400;
+  if (state === 0) state = 1400;
+  return () => {
+    state = (state * 16807) % 2147483647;
+    return (state - 1) / 2147483646;
+  };
+}
+
 export function shouldAhvazBusWaitAtSignal(directive, stopDistance = 8.5) {
  if(!directive||!Number.isFinite(directive.distance))return false;
  const limit=Number.isFinite(stopDistance)?Math.max(0,stopDistance):8.5;
@@ -121,7 +130,14 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
   trafficSignals=synchronizeTrafficSignalControllers(trafficSignals);
   const YUKA = await loadYuka();
   const manager = new YUKA.EntityManager();
-  const agents = (cars || []).map((car,index) => {
+  const sourceCars = cars || [];
+  const routeSeed = sourceCars.reduce((seed, car, index) => {
+    const x = Number.isFinite(car?.x) ? Math.round(car.x * 10) : 0;
+    const z = Number.isFinite(car?.z) ? Math.round(car.z * 10) : 0;
+    return (Math.imul(seed ^ x, 16777619) ^ z ^ (index + 1)) >>> 0;
+  }, 1400) || 1400;
+  const randomRoute = createAhvazTrafficRandom(routeSeed);
+  const agents = sourceCars.map((car,index) => {
     const vehicle = new YUKA.Vehicle();
     vehicle.position.set(car.x,0,car.z);
     vehicle.maxSpeed = 3.2 + (index % 4) * 0.65;
@@ -139,7 +155,7 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
     if (nodes.length < 2) return false;
     const candidates = nodes.filter(node => Math.hypot(node.x-vehicle.position.x,node.z-vehicle.position.z)>35);
     const pool = candidates.length ? candidates : nodes;
-    const target = pool[Math.floor(Math.random()*pool.length)];
+    const target = pool[Math.floor(randomRoute()*pool.length)];
     const route = findRoadRoute(roadNetwork,{x:vehicle.position.x,z:vehicle.position.z},target);
     if (route.length < 2) return false;
     const path = new YUKA.Path();
