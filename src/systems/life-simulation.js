@@ -9,7 +9,8 @@ export const CITY_NPCS = Object.freeze([
   { id: 'npc-mehran', name: 'مهران', role: 'معلم', home: 'آسیه‌آباد' },
   { id: 'npc-yas', name: 'یاس', role: 'صاحب کافه', home: 'کیانپارس' },
   { id: 'npc-kian', name: 'کیان', role: 'برنامه‌نویس', home: 'منبع آب' },
-  { id: 'npc-ronak', name: 'روناک', role: 'عکاس', home: 'گلستان' }
+  { id: 'npc-ronak', name: 'روناک', role: 'عکاس', home: 'گلستان' },
+  { id: 'landlord-mahmoud', name: 'محمود مرادی', role: 'صاحب‌خانه و مشاور املاک', home: 'کیانپارس' }
 ]);
 
 export const CITY_EVENTS = Object.freeze([
