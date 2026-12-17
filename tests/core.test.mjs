@@ -551,7 +551,7 @@ test('autonomous traffic uses Yuka path following and the same OSM street graph 
   assert.ok(traffic.includes('new YUKA.FollowPathBehavior(path,2.4)'));
   assert.ok(traffic.includes('new YUKA.SeparationBehavior()'));
   assert.ok(traffic.includes('car.g.position.set(car.x,0,car.z)'));
-  assert.ok(html.includes('createTrafficSimulation(cars.slice(1),citizenRoadNetwork)'));
+  assert.ok(html.includes('createTrafficSimulation(cars.slice(1),citizenRoadNetwork,result.trafficSignalRecords||[])'));
   assert.ok(html.includes('if(trafficAI)trafficAI.update(dt)'));
 });
 
