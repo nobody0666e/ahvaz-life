@@ -300,7 +300,7 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     for (const agent of agents) {
       if (agent.slot === slot) continue;
       agent.slot = slot;
-      if (agent.transitState === 'approaching' || agent.transitState === 'waiting' || agent.citizen.onBus) continue;
+      if (agent.transitState === 'approaching' || agent.transitState === 'waiting' || agent.citizen.transitState === 'boarding' || agent.citizen.transitState === 'alighting' || agent.citizen.onBus) continue;
       const activity = getNpcActivity(clock.hour, agent.citizen.role, agent.citizen.social?.routine);
       if (!routeAgent(agent, activity)) {
         agent.vehicle.steering.clear();
@@ -333,7 +333,7 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     get socialInteractions() { return social.interactions; },
     snapshot() { return social.snapshot(); },
     get transitWaitingCount() { return agents.filter(agent => agent.transitState === 'waiting').length; },
-    get transitCommuterCount() { return agents.filter(agent => agent.transitState === 'approaching' || agent.transitState === 'waiting' || agent.transitState === 'onboard').length; },
+    get transitCommuterCount() { return agents.filter(agent => ['approaching','waiting','boarding','alighting','onboard'].includes(agent.citizen.transitState)).length; },
     setRoadNetwork,
     setTransitStops,
     setClock,
@@ -343,6 +343,13 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
       social.update(clock);
       for (const agent of agents) {
         const { citizen, vehicle } = agent;
+        if (citizen.transitState === 'boarding' || citizen.transitState === 'alighting') {
+          vehicle.active = false;
+          vehicle.position.set(citizen.p.position.x, 0, citizen.p.position.z);
+          vehicle.velocity.set(0, 0, 0);
+          citizen.velocity.set(0, 0, 0);
+          continue;
+        }
         if (citizen.onBus) {
           vehicle.active = false;
           agent.transitState = 'onboard';
