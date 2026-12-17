@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createSaveSystem } from '../src/core/save-system.js';
-import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, assignPropertyUnit, renewPropertyLease, reletProperty, repairProperty, orderPropertyRepair, sellProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from '../src/systems/life-simulation.js';
+import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, assignPropertyUnit, listPropertyUnitForSale, cancelPropertyUnitListing, renewPropertyLease, reletProperty, repairProperty, orderPropertyRepair, sellProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from '../src/systems/life-simulation.js';
 import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-settings.js';
 import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
 import { WORLD_SCALE, HUMAN_METRICS, getHumanEyeHeight, getHumanCollisionRadius, getAdultHumanHeight, getNpcWalkingSpeed } from '../src/core/human-scale.js';
@@ -1038,4 +1038,49 @@ test('unit assignment clearly marks missing building details as estimated and pa
   assert.equal(result.unit.estimated,true);
   assert.equal(result.unit.parking,'unknown');
   assert.equal(result.unit.totalUnits,1);
+});
+
+
+test('apartment unit sale listings validate ownership, persist and can be cancelled', () => {
+  const state = createLifeState({ money: 500000000, cityDay: 4 });
+  const bought = purchaseProperty(state, 'apartment_kianpars');
+  const propertyId = bought.property.id;
+  assert.equal(listPropertyUnitForSale(state, propertyId).ok, false);
+  state.properties[0].mapLocation = { osmId: 'way-sale-market-1', x: 10, z: 20, label: 'ساختمان کیانپارس' };
+  assert.equal(assignPropertyUnit(state, propertyId, { id: 'way-sale-market-1', tags: { building: 'apartments', 'building:levels': '4', 'building:flats': '8' } }).ok, true);
+  assert.equal(listPropertyUnitForSale(state, propertyId, 0).ok, false);
+  const listed = listPropertyUnitForSale(state, propertyId, 200000000);
+  assert.equal(listed.ok, true);
+  assert.equal(listed.listing.askingPrice, 200000000);
+  assert.equal(listPropertyUnitForSale(state, propertyId).ok, false);
+  const restored = createLifeState(JSON.parse(JSON.stringify(state)));
+  assert.equal(restored.properties[0].unitAssignment.listing.active, true);
+  assert.equal(restored.properties[0].unitAssignment.listing.askingPrice, 200000000);
+  const cancelled = cancelPropertyUnitListing(restored, propertyId);
+  assert.equal(cancelled.ok, true);
+  assert.equal(restored.properties[0].unitAssignment.listing, null);
+  assert.equal(cancelPropertyUnitListing(restored, propertyId).ok, false);
+});
+
+test('selling an advertised apartment unit uses its asking price and removes only that asset', () => {
+  const state = createLifeState({ money: 500000000, cityDay: 1 });
+  const first = purchaseProperty(state, 'apartment_golestan');
+  const second = purchaseProperty(state, 'apartment_zeytoon');
+  for (const property of state.properties) {
+    property.mapLocation = { osmId: 'way-shared-building', x: 5, z: 6, label: 'ساختمان مشترک' };
+  }
+  const building = { id: 'way-shared-building', tags: { building: 'apartments', 'building:levels': '4', 'building:flats': '8' } };
+  assignPropertyUnit(state, first.property.id, building);
+  assignPropertyUnit(state, second.property.id, building);
+  assert.equal(state.properties[0].unitAssignment.unitNumber, 1);
+  assert.equal(state.properties[1].unitAssignment.unitNumber, 2);
+  assert.equal(listPropertyUnitForSale(state, first.property.id, 200000000).ok, true);
+  const before = state.money;
+  const sale = sellProperty(state, first.property.id);
+  assert.equal(sale.ok, true);
+  assert.equal(sale.salePrice, 180000000);
+  assert.equal(state.money, before + 180000000);
+  assert.equal(state.properties.length, 1);
+  assert.equal(state.properties[0].id, second.property.id);
+  assert.equal(state.properties[0].unitAssignment.unitNumber, 2);
 });
