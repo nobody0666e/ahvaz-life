@@ -9,6 +9,15 @@ export function getBusPassengerCapacity(bus) {
     : DEFAULT_BUS_PASSENGER_CAPACITY;
 }
 
+export function getAvailableBusBoardingCapacity(capacity, onboardCount = 0, pendingBoardingCount = 0) {
+  const safeCapacity = Number.isFinite(Number(capacity))
+    ? Math.max(0, Math.min(MAX_BUS_PASSENGER_CAPACITY, Math.floor(Number(capacity))))
+    : DEFAULT_BUS_PASSENGER_CAPACITY;
+  const occupied = Math.max(0, Math.floor(Number(onboardCount) || 0));
+  const pending = Math.max(0, Math.floor(Number(pendingBoardingCount) || 0));
+  return Math.max(0, safeCapacity - occupied - pending);
+}
+
 export function planPassengerBoarding(citizens, busPosition, passengers = [], capacity = DEFAULT_BUS_PASSENGER_CAPACITY, radius = 7) {
   if (!Number.isFinite(busPosition?.x) || !Number.isFinite(busPosition?.z)) return [];
   const currentPassengers = Array.isArray(passengers) ? passengers : [];
