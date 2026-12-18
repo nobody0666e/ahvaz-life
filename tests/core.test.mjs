@@ -1424,7 +1424,7 @@ test('defaulted guarantor loan issues one claim notice and can be settled in ful
 });
 
 test('defaulted secured loan can be restructured once during grace period with a 15 percent down payment', () => {
-  const state = createLifeState({ money: 200000000, cityDay: 1, creditScore: 500 });
+  const state = createLifeState({ money: 200000000, cityDay: 1, creditScore: 600 });
   assert.equal(purchaseProperty(state, 'apartment_golestan').ok, true);
   const property = state.properties[0];
   assert.equal(applySecuredBankLoan(state, { kind: 'property', propertyId: property.id }).ok, true);
@@ -1440,7 +1440,7 @@ test('defaulted secured loan can be restructured once during grace period with a
   assert.equal(state.bankLoan.remainingPayments, 6);
   assert.equal(state.bankLoan.restructureCount, 1);
   assert.equal(state.bankLoan.security.propertyId, property.id);
-  assert.equal(state.creditScore, 510);
+  assert.equal(state.creditScore, 610);
   assert.equal(state.bankNotices.at(-1).type, 'restructured');
   const restored = createLifeState(JSON.parse(JSON.stringify(state)));
   assert.equal(restored.bankLoan.restructureCount, 1);
