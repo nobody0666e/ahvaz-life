@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getAhvazTrafficSignalPhase, getAhvazSignalMovementLimit, synchronizeTrafficSignalControllers, getAhvazPedestrianCrossingApproach, getAhvazPedestrianStopLimit, getAhvazPedestrianCrossingId, isAhvazPedestrianCrossingOccupied, shouldAhvazBusWaitAtSignal, getAhvazVehicleFollowingLimit, getAhvazVehicleFollowingSpeed, createAhvazTrafficRandom, getAhvazRouteTurnIntent, getAhvazVehicleLightState, isAhvazVehicleBraking, hasAhvazPlayerCompletedTurn, applyAhvazVehicleLightState } from '../src/systems/traffic-ai.js';
+import { getAhvazTrafficSignalPhase, getAhvazSignalMovementLimit, synchronizeTrafficSignalControllers, getAhvazPedestrianCrossingApproach, getAhvazPedestrianStopLimit, getAhvazPedestrianCrossingId, isAhvazPedestrianCrossingOccupied, shouldAhvazBusWaitAtSignal, getAhvazVehicleFollowingLimit, getAhvazVehicleFollowingSpeed, createAhvazTrafficRandom, getAhvazRouteTurnIntent, getAhvazVehicleLightState, isAhvazVehicleBraking, hasAhvazPlayerCompletedTurn, applyAhvazVehicleLightState, shouldAhvazVehicleRecoverFromStall } from '../src/systems/traffic-ai.js';
 test('mapped signal phases cycle green, amber, then red',()=>{const signal={phaseOffset:0};assert.equal(getAhvazTrafficSignalPhase(signal,0),'green');assert.equal(getAhvazTrafficSignalPhase(signal,15),'amber');assert.equal(getAhvazTrafficSignalPhase(signal,18),'red');assert.equal(getAhvazTrafficSignalPhase(signal,36),'green');});
 test('signal offsets are deterministic and wrap across cycles',()=>{const signal={phaseOffset:7.5};assert.equal(getAhvazTrafficSignalPhase(signal,0),'green');assert.equal(getAhvazTrafficSignalPhase(signal,8),'amber');assert.equal(getAhvazTrafficSignalPhase(signal,11),'red');assert.equal(getAhvazTrafficSignalPhase(signal,28.5),'green');});
 
@@ -153,4 +153,12 @@ test('player turn signal can clear after a wrapped heading change',()=>{
  assert.equal(hasAhvazPlayerCompletedTurn(radians(350),radians(30)),true);
  assert.equal(hasAhvazPlayerCompletedTurn(radians(10),radians(25)),false);
  assert.equal(hasAhvazPlayerCompletedTurn(NaN,0),false);
+});
+
+test('stalled traffic recovery is suppressed during controls and by cooldown',()=>{
+ assert.equal(shouldAhvazVehicleRecoverFromStall(5,0,0),true);
+ assert.equal(shouldAhvazVehicleRecoverFromStall(4.9,0,0),false);
+ assert.equal(shouldAhvazVehicleRecoverFromStall(8,2,0),false);
+ assert.equal(shouldAhvazVehicleRecoverFromStall(8,0,.4),false);
+ assert.equal(shouldAhvazVehicleRecoverFromStall(NaN,0,0),false);
 });
