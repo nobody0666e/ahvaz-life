@@ -109,7 +109,8 @@ export function createLifeState(input = {}, now = Date.now()) {
     status: ['overdue', 'defaulted'].includes(savedBankLoan.status) ? savedBankLoan.status : 'active',
     defaultedDay: Math.max(0, Math.floor(Number(savedBankLoan.defaultedDay) || 0)),
     gracePeriodUntilDay: Math.max(0, Math.floor(Number(savedBankLoan.gracePeriodUntilDay) || 0)),
-    guarantorClaimed: Boolean(savedBankLoan.guarantorClaimed)
+    guarantorClaimed: Boolean(savedBankLoan.guarantorClaimed),
+    restructureCount: Math.max(0, Math.min(1, Math.floor(Number(savedBankLoan.restructureCount) || 0)))
   } : null;
   state.bankNotices = Array.isArray(state.bankNotices) ? state.bankNotices.filter(item => item && typeof item === 'object').slice(-30) : [];
   state.homeUtilityDebt = Math.max(0, Number(state.homeUtilityDebt) || 0);
@@ -680,6 +681,41 @@ export function payBankLoanInstallment(state) {
   }
   loan.status = state.cityDay >= loan.nextDueDay ? 'overdue' : 'active';
   return { ok: true, paid: due, principalPaid, interestPaid: interest, lateFeePaid: lateFee, remainingPrincipal: loan.remainingPrincipal, creditScore: state.creditScore, message: 'قسط وام پرداخت شد؛ ماندهٔ بدهی ' + loan.remainingPrincipal.toLocaleString('fa-IR') + ' تومان است.' };
+}
+
+export function restructureDefaultedBankLoan(state) {
+  Object.assign(state, createLifeState(state));
+  const loan = state.bankLoan;
+  if (!loan || loan.status !== 'defaulted') return { ok: false, message: 'فقط وام نکول‌شده قابل بازسازی است.' };
+  if (state.cityDay > loan.gracePeriodUntilDay) return { ok: false, message: 'مهلت بازسازی بدهی پایان یافته است.' };
+  if (loan.restructureCount >= 1) return { ok: false, message: 'برای هر وام فقط یک بار امکان بازسازی بدهی وجود دارد.' };
+  const accruedInterest = Math.round(loan.remainingPrincipal * loan.monthlyInterestRate);
+  const totalDue = loan.remainingPrincipal + accruedInterest + loan.lateFee;
+  const downPayment = Math.ceil(totalDue * 0.15);
+  if (state.money + state.bankBalance < downPayment) return { ok: false, downPayment, message: 'برای بازسازی وام، پیش‌پرداخت ۱۵ درصدی به مبلغ ' + downPayment.toLocaleString('fa-IR') + ' تومان لازم است.' };
+  const fromBank = Math.min(state.bankBalance, downPayment);
+  state.bankBalance -= fromBank;
+  state.money -= downPayment - fromBank;
+  const refinancedPrincipal = totalDue - downPayment;
+  const rate = 0.02;
+  const term = 6;
+  const monthlyPayment = Math.ceil(refinancedPrincipal * rate / (1 - Math.pow(1 + rate, -term)));
+  loan.principal = refinancedPrincipal;
+  loan.remainingPrincipal = refinancedPrincipal;
+  loan.monthlyInterestRate = rate;
+  loan.monthlyPayment = monthlyPayment;
+  loan.remainingPayments = term;
+  loan.nextDueDay = state.cityDay + 30;
+  loan.lateFee = 0;
+  loan.missedPayments = 0;
+  loan.lastPenaltyDueDay = 0;
+  loan.status = 'active';
+  loan.defaultedDay = 0;
+  loan.gracePeriodUntilDay = 0;
+  loan.restructureCount += 1;
+  state.creditScore = Math.min(650, state.creditScore + 10);
+  state.bankNotices.push({ id: 'loan-restructured-' + state.cityDay, day: state.cityDay, type: 'restructured', message: 'بازسازی وام انجام شد؛ پیش‌پرداخت ۱۵ درصدی دریافت و مانده بدهی در ۶ قسط جدید زمان‌بندی شد.' });
+  return { ok: true, downPayment, remainingPrincipal: refinancedPrincipal, monthlyPayment, remainingPayments: term, creditScore: state.creditScore, message: 'وام بازسازی شد؛ پیش‌پرداخت ' + downPayment.toLocaleString('fa-IR') + ' تومان پرداخت شد و مانده در ۶ قسط ماهانهٔ جدید تنظیم شد. وثیقه و ضامن قبلی تا تسویه نهایی پابرجا می‌مانند.' };
 }
 
 export function settleDefaultedBankLoan(state) {
