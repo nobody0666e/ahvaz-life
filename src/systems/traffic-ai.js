@@ -202,6 +202,13 @@ function getSignalApproach(vehicle,signals,elapsedSeconds) {
  for(const signal of signals||[]){const dx=signal.x-vehicle.position.x,dz=signal.z-vehicle.position.z,distance=Math.hypot(dx,dz);if(distance<.5||distance>17)continue;const along=(dx*fx+dz*fz)/distance,lateral=Math.abs(dx*fz-dz*fx);if(along<.58||lateral>4.5)continue;if(!nearest||distance<nearest.distance)nearest={distance,phase:getAhvazTrafficSignalPhase(signal,elapsedSeconds,{x:fx,z:fz})};}
  return nearest;
 }
+export function shouldAhvazVehicleRecoverFromStall(stuckSeconds, cooldownSeconds = 0, speed = 0, thresholdSeconds = 5, minimumSpeed = 0.12) {
+  if (!Number.isFinite(stuckSeconds) || !Number.isFinite(cooldownSeconds) || !Number.isFinite(speed)) return false;
+  const threshold = Number.isFinite(thresholdSeconds) ? Math.max(1, thresholdSeconds) : 5;
+  const minimum = Number.isFinite(minimumSpeed) ? Math.max(0, minimumSpeed) : 0.12;
+  return stuckSeconds >= threshold && cooldownSeconds <= 0 && speed <= minimum;
+}
+
 export async function createTrafficSimulation(cars, roadNetwork, trafficSignals = []) {
   trafficSignals=synchronizeTrafficSignalControllers(trafficSignals);
   const YUKA = await loadYuka();
@@ -222,7 +229,7 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
     vehicle.updateNeighborhood = true;
     vehicle.neighborhoodRadius = 5.2;
     manager.add(vehicle);
-    return { car, vehicle, destination: null, turnIntent: null };
+    return { car, vehicle, destination: null, turnIntent: null, stuckSeconds: 0, recoveryCooldown: 0, waitingAtControl: false };
   });
 
   function plan(agent) {
@@ -337,15 +344,18 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
         const followingSpeed=getAhvazVehicleFollowingSpeed(leaderGap,leaderSpeed,baseSpeed,5.2,3);
         const followingFactor=Math.min(1,followingSpeed/baseSpeed);
         if(followingSpeed<=.05&&Number.isFinite(leaderGap))vehicle.velocity.set(0,0,0);
+        agents[index].waitingAtControl=false;
         const crossingApproach=getAhvazPedestrianCrossingApproach(vehicle.position,direction,pedestrianCrossings,28);
         const crossingRequested=crossingApproach&&((pedestrianRequests.get(crossingApproach.crossingId)||0)>elapsedSeconds||isAhvazPedestrianCrossingOccupied(crossingApproach.crossing,pedestrianPresence));
         const approach=getSignalApproach(vehicle,trafficSignals,elapsedSeconds);
         if(crossingRequested){
+          agents[index].waitingAtControl=true;
           const stopOffset=4.8,stepMovement=baseSpeed*step;
           const allowed=getAhvazPedestrianStopLimit(crossingApproach.distance,stepMovement,true,stopOffset);
           vehicle.maxSpeed=baseSpeed*Math.min(followingFactor,Math.max(0,Math.min(1,(crossingApproach.distance-stopOffset)/7.5)));
           if(allowed<=1e-6||crossingApproach.distance<=stopOffset){vehicle.maxSpeed=0;vehicle.velocity.set(0,0,0);}
-        }else if(approach&&(approach.phase==='red'||approach.phase==='amber')){vehicle.maxSpeed=baseSpeed*Math.min(followingFactor,Math.max(0,Math.min(1,(approach.distance-3.1)/10)));if(approach.distance<3.1)vehicle.velocity.set(0,0,0);}
+        }else if(approach&&(approach.phase==='red'||approach.phase==='amber')){
+          agents[index].waitingAtControl=true;vehicle.maxSpeed=baseSpeed*Math.min(followingFactor,Math.max(0,Math.min(1,(approach.distance-3.1)/10)));if(approach.distance<3.1)vehicle.velocity.set(0,0,0);}
         else vehicle.maxSpeed=baseSpeed*followingFactor;
       }
       manager.update(step);
@@ -353,6 +363,19 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
         const agent=agents[index];
         const {car,vehicle}=agent;
         if (!vehicle.active) continue;
+        agent.recoveryCooldown = Math.max(0, agent.recoveryCooldown - step);
+        const speedNow = Math.hypot(vehicle.velocity.x, vehicle.velocity.z);
+        const destinationDistance = agent.destination
+          ? Math.hypot(vehicle.position.x-agent.destination.x, vehicle.position.z-agent.destination.z)
+          : Infinity;
+        if (agent.waitingAtControl || destinationDistance < 8 || speedNow > 0.12) agent.stuckSeconds = 0;
+        else agent.stuckSeconds += step;
+        if (shouldAhvazVehicleRecoverFromStall(agent.stuckSeconds, agent.recoveryCooldown, speedNow)) {
+          agent.stuckSeconds = 0;
+          agent.recoveryCooldown = 10;
+          if (!plan(agent)) vehicle.active = false;
+          if (!vehicle.active) continue;
+        }
         if (agent.destination && Math.hypot(vehicle.position.x-agent.destination.x,vehicle.position.z-agent.destination.z)<4.2) {
           if (!plan(agent)) vehicle.active = false;
         }
