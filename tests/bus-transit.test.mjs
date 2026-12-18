@@ -298,3 +298,31 @@ test('monthly transit pass cannot be purchased twice while active and expires in
   const system = createSaveSystem({ getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) });
   assert.deepEqual(system.load().transitPass, state.transitPass);
 });
+
+
+test('transit neighborhood discounts apply only inside mapped Ahvaz gameplay zones', async () => {
+  const { getTransitFare, getTransitDiscountZone, TRANSIT_NEIGHBORHOOD_ZONE_RADIUS } = await import('../src/systems/transit-wallet.js');
+  const { getAhvazNeighborhoodAnchor } = await import('../src/world/ahvaz-building-data.js');
+  const anchor = getAhvazNeighborhoodAnchor('کیانپارس');
+  const inside = { x: anchor.x + 120, z: anchor.z - 80 };
+  const outside = { x: anchor.x + TRANSIT_NEIGHBORHOOD_ZONE_RADIUS + 100, z: anchor.z };
+  assert.equal(getTransitDiscountZone({}, inside).district, 'کیانپارس');
+  assert.equal(getTransitFare({ x: inside.x, z: inside.z }, 5000), 4250);
+  assert.equal(getTransitDiscountZone({}, outside), null);
+  assert.equal(getTransitFare({ x: outside.x, z: outside.z }, 5000), 5000);
+  assert.equal(getTransitFare({ x: inside.x, z: inside.z, activeEvent: { id: 'bus-discount' } }, 5000), 4000);
+});
+
+test('transit payment uses the same neighborhood fare as the displayed fare', async () => {
+  const { getTransitFare, payTransitFare } = await import('../src/systems/transit-wallet.js');
+  const state = { x: 0, z: 0, money: 5000, transitWalletBalance: 0 };
+  const { getAhvazNeighborhoodAnchor } = await import('../src/world/ahvaz-building-data.js');
+  const anchor = getAhvazNeighborhoodAnchor('گلستان');
+  state.x = anchor.x;
+  state.z = anchor.z;
+  const shown = getTransitFare(state, 5000);
+  const paid = payTransitFare(state, 5000);
+  assert.equal(shown, 4250);
+  assert.equal(paid.fare, shown);
+  assert.equal(state.money, 750);
+});

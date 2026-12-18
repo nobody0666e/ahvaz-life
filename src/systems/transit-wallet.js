@@ -1,9 +1,28 @@
 // In-game transit wallet. These are fictional gameplay prices, not official fares.
+import { getAhvazNeighborhoodAnchor } from '../world/ahvaz-building-data.js';
 export const DEFAULT_TRANSIT_FARE = 5000;
 export const TRANSIT_WALLET_TOP_UP = 50000;
 export const TRANSIT_DISCOUNT_RATE = 0.2;
 export const TRANSIT_MONTHLY_PASS_PRICE = 80000;
 export const TRANSIT_MONTHLY_PASS_DAYS = 30;
+export const TRANSIT_NEIGHBORHOOD_DISCOUNT_RATE = 0.15;
+export const TRANSIT_NEIGHBORHOOD_ZONE_RADIUS = 650;
+
+export function getTransitDiscountZone(state = {}, position = state) {
+  const x = Number(position?.x), z = Number(position?.z);
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
+  const districts = ['کیانپارس', 'گلستان', 'زیتون کارمندی', 'امانیه'];
+  let nearest = null;
+  for (const district of districts) {
+    const anchor = getAhvazNeighborhoodAnchor(district);
+    if (!anchor) continue;
+    const distance = Math.hypot(x - anchor.x, z - anchor.z);
+    if (distance <= TRANSIT_NEIGHBORHOOD_ZONE_RADIUS && (!nearest || distance < nearest.distance)) {
+      nearest = { district, distance: Math.round(distance), discountRate: TRANSIT_NEIGHBORHOOD_DISCOUNT_RATE };
+    }
+  }
+  return nearest;
+}
 
 export function getTransitPassStatus(state = {}, currentDay = state?.cityDay ?? 1) {
   const pass = state?.transitPass;
@@ -25,11 +44,12 @@ export function purchaseTransitMonthlyPass(state, price = TRANSIT_MONTHLY_PASS_P
   return { ok: true, price: cost, ...getTransitPassStatus(state, today), message: 'اشتراک ماهانهٔ بازی برای ۳۰ روز فعال شد.' };
 }
 
-export function getTransitFare(state = {}, baseFare = DEFAULT_TRANSIT_FARE) {
+export function getTransitFare(state = {}, baseFare = DEFAULT_TRANSIT_FARE, position = state) {
   const base = Number.isFinite(Number(baseFare)) ? Math.max(0, Math.floor(Number(baseFare))) : DEFAULT_TRANSIT_FARE;
-  return state?.activeEvent?.id === 'bus-discount'
-    ? Math.max(0, Math.round(base * (1 - TRANSIT_DISCOUNT_RATE)))
-    : base;
+  const eventDiscount = state?.activeEvent?.id === 'bus-discount';
+  const neighborhood = getTransitDiscountZone(state, position);
+  const rate = eventDiscount ? TRANSIT_DISCOUNT_RATE : neighborhood?.discountRate || 0;
+  return Math.max(0, Math.round(base * (1 - rate)));
 }
 
 export function topUpTransitWallet(state, amount = TRANSIT_WALLET_TOP_UP) {
