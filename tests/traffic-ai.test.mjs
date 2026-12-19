@@ -163,6 +163,16 @@ test('stalled traffic recovery is suppressed during controls and by cooldown',()
  assert.equal(shouldAhvazVehicleRecoverFromStall(NaN,0,0),false);
 });
 
+test('traffic spatial index limits neighbor checks to the requested radius', () => {
+  const index = createAhvazTrafficSpatialIndex([
+    { id: 'near', x: 2, z: 3 }, { id: 'edge', x: 6, z: 0 },
+    { id: 'far', x: 40, z: 40 }, { id: 'invalid', x: NaN, z: 0 }
+  ], 10);
+  assert.deepEqual(index.query({ x: 0, z: 0 }, 6).map(item => item.id).sort(), ['edge', 'near']);
+  assert.deepEqual(index.query({ x: NaN, z: 0 }, 6), []);
+  assert.deepEqual(index.query({ x: 0, z: 0 }, 0), []);
+});
+
 test('unsignalized junction yields to a crossing vehicle approaching from the right',()=>{
  const position={x:0,z:0},direction={x:0,z:1};
  const fromRight={x:3,z:2,direction:{x:-1,z:0}};
