@@ -188,7 +188,7 @@ test('autonomous buses render seated passengers and animate occupied seats from 
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(html.includes("person.name='AHVAZ_BUS_PASSENGER'"));
   assert.ok(html.includes('function createBusPassengerVisuals(visual)'));
-  assert.ok(html.includes('function updateBusPassengerVisuals(bus,dt)'));
+  assert.ok(html.includes('function updateBusPassengerVisuals(bus,dt,busId='));
   assert.ok(html.includes("getTransitBusPassengerCount('city-'+bus.lineIndex)"));
   assert.ok(html.includes("updateBusPassengerVisuals(playerBusPassengerState,dt,'player')"));
   assert.ok(html.includes('getTransitBusPassengerCount(busId)'));
@@ -202,7 +202,7 @@ test('citizen AI exposes isolated per-bus passenger counts for live capacity dis
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(ai.includes('function getTransitBusPassengerCount(busId = \'player\')'));
   assert.ok(ai.includes('getTransitBusPassengerCount,'));
-  assert.ok(html.includes('capacity:8,routeSign:createAutonomousBusRouteSign'));
+  assert.ok(html.includes('capacity:8,passengerSeats:collectBusPassengerVisuals(visual)'));
   assert.ok(html.includes('getTransitBusPassengerCount(\'city-\'+item.bus.lineIndex)'));
   assert.ok(html.includes("occupancy.textContent='مسافر '+passengers+' از '+item.bus.capacity"));
   assert.ok(html.includes('capacity:bus.capacity'));
