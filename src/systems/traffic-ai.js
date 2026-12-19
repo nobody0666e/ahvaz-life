@@ -215,6 +215,32 @@ function getSignalApproach(vehicle,signals,elapsedSeconds) {
  for(const signal of signals||[]){const dx=signal.x-vehicle.position.x,dz=signal.z-vehicle.position.z,distance=Math.hypot(dx,dz);if(distance<.5||distance>17)continue;const along=(dx*fx+dz*fz)/distance,lateral=Math.abs(dx*fz-dz*fx);if(along<.58||lateral>4.5)continue;if(!nearest||distance<nearest.distance)nearest={distance,phase:getAhvazTrafficSignalPhase(signal,elapsedSeconds,{x:fx,z:fz})};}
  return nearest;
 }
+export function createAhvazTrafficSpatialIndex(records, cellSize = 20) {
+  const size = Number.isFinite(cellSize) ? Math.max(4, cellSize) : 20;
+  const cells = new Map();
+  for (const record of Array.isArray(records) ? records : []) {
+    if (!Number.isFinite(record?.x) || !Number.isFinite(record?.z)) continue;
+    const key = Math.floor(record.x / size) + ':' + Math.floor(record.z / size);
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(record);
+  }
+  return {
+    query(position, radius = size) {
+      if (!Number.isFinite(position?.x) || !Number.isFinite(position?.z)) return [];
+      const limit = Number.isFinite(radius) ? Math.max(0, radius) : size;
+      const minX = Math.floor((position.x - limit) / size), maxX = Math.floor((position.x + limit) / size);
+      const minZ = Math.floor((position.z - limit) / size), maxZ = Math.floor((position.z + limit) / size);
+      const result = [];
+      for (let x = minX; x <= maxX; x++) for (let z = minZ; z <= maxZ; z++) {
+        const bucket = cells.get(x + ':' + z);
+        if (!bucket) continue;
+        for (const record of bucket) if (Math.hypot(record.x - position.x, record.z - position.z) <= limit) result.push(record);
+      }
+      return result;
+    }
+  };
+}
+
 export function getAhvazJunctionYieldDirective(position, direction, nearbyVehicles, radius = 7, junctionNodes = []) {
   const directionLength = Math.hypot(direction?.x || 0, direction?.z || 0);
   if (!Number.isFinite(position?.x) || !Number.isFinite(position?.z) || directionLength < 0.001) return null;
@@ -392,25 +418,32 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
       const step=Math.min(delta,0.05);elapsedSeconds+=step;
       for(const [id,expiresAt] of pedestrianRequests)if(expiresAt<=elapsedSeconds)pedestrianRequests.delete(id);
       for(const signal of trafficSignals){const phase=getAhvazTrafficSignalPhase(signal,elapsedSeconds);if(signal.lights)signal.lights.forEach((light,index)=>{light.material.emissiveIntensity=index===(phase==='red'?0:phase==='amber'?1:2)?1.8:.08;});}
+      const trafficRecords = agents.filter(agent => agent.vehicle.active).map(agent => {
+        const vehicle = agent.vehicle;
+        const speed = Math.hypot(vehicle.velocity.x, vehicle.velocity.z);
+        return { agent, x: vehicle.position.x, z: vehicle.position.z, speed,
+          direction: speed > 0.08
+            ? { x: vehicle.velocity.x / speed, z: vehicle.velocity.z / speed }
+            : { x: vehicle.forward.x, z: vehicle.forward.z } };
+      });
+      const trafficIndex = createAhvazTrafficSpatialIndex(trafficRecords, 20);
       for(let index=0;index<agents.length;index++){
         const vehicle=agents[index].vehicle;if(!vehicle.active)continue;
         const baseSpeed=Math.min(8.3+(index%4)*1.1,agents[index].speedLimit);
         const velocityLength=Math.hypot(vehicle.velocity.x,vehicle.velocity.z);
         const direction=velocityLength>.08?{x:vehicle.velocity.x/velocityLength,z:vehicle.velocity.z/velocityLength}:{x:vehicle.forward.x,z:vehicle.forward.z};
         let leaderGap=Infinity,leaderSpeed=0;
-        for(let otherIndex=0;otherIndex<agents.length;otherIndex++){
-          if(otherIndex===index)continue;
-          const other=agents[otherIndex].vehicle;if(!other.active)continue;
-          const dx=other.position.x-vehicle.position.x,dz=other.position.z-vehicle.position.z;
-          const along=dx*direction.x+dz*direction.z;
-          if(along<=0.5||along>=18)continue;
-          const lateral=Math.abs(dx*direction.z-dz*direction.x);
-          if(lateral>2.8)continue;
-          const otherSpeed=Math.hypot(other.velocity.x,other.velocity.z);
-          const otherDirection=otherSpeed>.08?{x:other.velocity.x/otherSpeed,z:other.velocity.z/otherSpeed}:{x:other.forward.x,z:other.forward.z};
-          if(direction.x*otherDirection.x+direction.z*otherDirection.z<.65)continue;
-          const gap=Math.hypot(dx,dz);
-          if(gap<leaderGap){leaderGap=gap;leaderSpeed=otherSpeed;}
+        const nearbyRecords = trafficIndex.query(vehicle.position, 18);
+        for (const record of nearbyRecords) {
+          if (record.agent === agents[index]) continue;
+          const dx = record.x - vehicle.position.x, dz = record.z - vehicle.position.z;
+          const along = dx * direction.x + dz * direction.z;
+          if (along <= 0.5 || along >= 18) continue;
+          const lateral = Math.abs(dx * direction.z - dz * direction.x);
+          if (lateral > 2.8) continue;
+          if (direction.x * record.direction.x + direction.z * record.direction.z < 0.65) continue;
+          const gap = Math.hypot(dx, dz);
+          if (gap < leaderGap) { leaderGap = gap; leaderSpeed = record.speed; }
         }
         const followingSpeed=getAhvazVehicleFollowingSpeed(leaderGap,leaderSpeed,baseSpeed,5.2,3);
         const followingFactor=Math.min(1,followingSpeed/baseSpeed);
@@ -428,20 +461,9 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
         }else if(approach&&(approach.phase==='red'||approach.phase==='amber')){
           agents[index].waitingAtControl=true;vehicle.maxSpeed=baseSpeed*Math.min(followingFactor,Math.max(0,Math.min(1,(approach.distance-3.1)/10)));if(approach.distance<3.1)vehicle.velocity.set(0,0,0);}
         else vehicle.maxSpeed=baseSpeed*followingFactor;
-        const nearbyVehicles = [];
-        for (let otherIndex = 0; otherIndex < agents.length; otherIndex++) {
-          if (otherIndex === index) continue;
-          const other = agents[otherIndex].vehicle;
-          if (!other.active) continue;
-          const otherSpeed = Math.hypot(other.velocity.x, other.velocity.z);
-          nearbyVehicles.push({
-            x: other.position.x,
-            z: other.position.z,
-            direction: otherSpeed > 0.08
-              ? { x: other.velocity.x / otherSpeed, z: other.velocity.z / otherSpeed }
-              : { x: other.forward.x, z: other.forward.z }
-          });
-        }
+        const nearbyVehicles = nearbyRecords
+          .filter(record => record.agent !== agents[index])
+          .map(record => ({ x: record.x, z: record.z, direction: record.direction }));
         const junctionYield = getAhvazJunctionYieldDirective(vehicle.position, direction, nearbyVehicles, 7, junctionNodes);
         if (junctionYield) {
           agents[index].waitingAtControl = true;
