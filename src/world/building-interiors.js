@@ -1,3 +1,4 @@
+import { getBuildingArchetype, getBuildingQualityProfile } from './building-archetypes.js';
 // Deterministic, lightweight interior floor-plan generation from OSM footprints.
 // This creates a plausible prototype layout, not a surveyed real-world floor plan.
 export function buildBuildingInteriorLayout(building, options = {}) {
@@ -58,6 +59,9 @@ export function buildBuildingInteriorLayout(building, options = {}) {
     : amenity === 'bank' ? 'bank'
     : commercialKinds.has(buildingKind) ? 'shop'
     : 'residential';
+  const archetype = getBuildingArchetype(building);
+  const qualityProfile = getBuildingQualityProfile(archetype);
+
   const furniture = [];
   for (const room of rooms) {
     if (room.type === 'living') furniture.push({ type: 'sofa', x: room.x - room.width * 0.18, z: room.z, rotation: 0 });
@@ -112,6 +116,8 @@ export function buildBuildingInteriorLayout(building, options = {}) {
     walls: { height: wallHeight, thickness: wallThickness },
     entrance,
     usage,
+    archetype,
+    qualityProfile,
     commercialCategory: shop || amenity || buildingKind || null,
     rooms,
     furniture,
@@ -129,10 +135,10 @@ export function createBuildingInteriorScene(THREE, layout, options = {}) {
   const { minX, maxX, minZ, maxZ, centerX, centerZ, width, depth } = layout.bounds;
   const wallHeight = layout.walls.height;
   const wallThickness = layout.walls.thickness;
-  const floorMaterial = options.floorMaterial || new THREE.MeshStandardMaterial({ color: 0xb9aa91, roughness: 0.94 });
-  const wallMaterial = options.wallMaterial || new THREE.MeshStandardMaterial({ color: 0xe2d8c8, roughness: 0.9 });
-  const trimMaterial = options.trimMaterial || new THREE.MeshStandardMaterial({ color: 0x8a6c4d, roughness: 0.82 });
-  const furnitureMaterial = options.furnitureMaterial || new THREE.MeshStandardMaterial({ color: 0x596a70, roughness: 0.86 });
+  const floorMaterial = options.floorMaterial || new THREE.MeshStandardMaterial({ color: layout.archetype?.palette?.floor ?? 0xb9aa91, roughness: 0.94 });
+  const wallMaterial = options.wallMaterial || new THREE.MeshStandardMaterial({ color: layout.archetype?.palette?.wall ?? 0xe2d8c8, roughness: 0.9 });
+  const trimMaterial = options.trimMaterial || new THREE.MeshStandardMaterial({ color: layout.archetype?.palette?.trim ?? 0x8a6c4d, roughness: 0.82 });
+  const furnitureMaterial = options.furnitureMaterial || new THREE.MeshStandardMaterial({ color: layout.archetype?.palette?.fabric ?? 0x596a70, roughness: 0.86 });
   const addBox = (name, material, x, y, z, sx, sy, sz) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), material);
     mesh.name = name;
@@ -327,7 +333,7 @@ export function createBuildingInteriorScene(THREE, layout, options = {}) {
     }
   }
 
-  group.userData = { buildingId: layout.buildingId, estimated: true, usage: layout.usage || 'residential', commercialCategory: layout.commercialCategory || null, roomCount: layout.rooms.length, interactables: layout.furniture.map((item, index) => ({ id: item.type + '-' + index, type: item.type, x: item.x, z: item.z })) };
+  group.userData = { buildingId: layout.buildingId, estimated: true, usage: layout.usage || 'residential', archetypeId: layout.archetype?.variantId || null, qualityProfile: layout.qualityProfile || null, commercialCategory: layout.commercialCategory || null, roomCount: layout.rooms.length, interactables: layout.furniture.map((item, index) => ({ id: item.type + '-' + index, type: item.type, x: item.x, z: item.z })) };
   group.visible = false;
   return group;
 }
