@@ -167,16 +167,28 @@ test('unsignalized junction yields to a crossing vehicle approaching from the ri
  const position={x:0,z:0},direction={x:0,z:1};
  const fromRight={x:3,z:2,direction:{x:-1,z:0}};
  const fromLeft={x:-3,z:2,direction:{x:1,z:0}};
- assert.equal(getAhvazJunctionYieldDirective(position,direction,[fromRight])?.yield,true);
- assert.equal(getAhvazJunctionYieldDirective(position,direction,[fromLeft]),null);
+ const junction=[{id:'osm-junction-1',x:1,z:1,edges:[{id:'a'},{id:'b'},{id:'c'}]}];
+ assert.equal(getAhvazJunctionYieldDirective(position,direction,[fromRight],7,junction)?.yield,true);
+ assert.equal(getAhvazJunctionYieldDirective(position,direction,[fromLeft],7,junction),null);
 });
 test('junction priority ignores parallel, distant, receding and invalid traffic',()=>{
  const position={x:0,z:0},direction={x:0,z:1};
- assert.equal(getAhvazJunctionYieldDirective(position,direction,[{x:2,z:2,direction:{x:0,z:1}}]),null);
- assert.equal(getAhvazJunctionYieldDirective(position,direction,[{x:3,z:12,direction:{x:-1,z:0}}]),null);
- assert.equal(getAhvazJunctionYieldDirective(position,direction,[{x:3,z:2,direction:{x:1,z:0}}]),null);
- assert.equal(getAhvazJunctionYieldDirective(position,direction,[{x:3,z:2,direction:{x:0,z:0}}]),null);
- assert.equal(getAhvazJunctionYieldDirective({x:NaN,z:0},direction,[]),null);
+ const junction=[{id:'osm-junction-1',x:1,z:1,edges:[{id:'a'},{id:'b'},{id:'c'}]}];
+ assert.equal(getAhvazJunctionYieldDirective(position,direction,[{x:2,z:2,direction:{x:0,z:1}}],7,junction),null);
+ assert.equal(getAhvazJunctionYieldDirective(position,direction,[{x:3,z:12,direction:{x:-1,z:0}}],7,junction),null);
+ assert.equal(getAhvazJunctionYieldDirective(position,direction,[{x:3,z:2,direction:{x:1,z:0}}],7,junction),null);
+ assert.equal(getAhvazJunctionYieldDirective(position,direction,[{x:3,z:2,direction:{x:0,z:0}}],7,junction),null);
+ assert.equal(getAhvazJunctionYieldDirective({x:NaN,z:0},direction,[],7,junction),null);
+});
+test('right-of-way ignores nearby crossing traffic unless both vehicles approach the same mapped OSM junction',()=>{
+ const position={x:0,z:0},direction={x:0,z:1};
+ const fromRight={x:3,z:2,direction:{x:-1,z:0}};
+ const ordinaryRoadNode=[{id:'degree-two',x:1,z:1,edges:[{id:'a'},{id:'b'}]}];
+ const distantJunction=[{id:'far-junction',x:20,z:20,edges:[{id:'a'},{id:'b'},{id:'c'}]}];
+ assert.equal(getAhvazJunctionYieldDirective(position,direction,[fromRight]),null);
+ assert.equal(getAhvazJunctionYieldDirective(position,direction,[fromRight],7,ordinaryRoadNode),null);
+ assert.equal(getAhvazJunctionYieldDirective(position,direction,[fromRight],7,distantJunction),null);
+});
 });
 
 
