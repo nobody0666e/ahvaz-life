@@ -567,7 +567,7 @@ export function purchasePropertyWithMortgage(state, propertyId, downPayment = nu
   state.money += principal;
   const purchase = purchaseProperty(state, propertyId);
   if (!purchase.ok) { state.money -= principal + bankTopUp; state.bankBalance += bankTopUp; return purchase; }
-  const monthlyInterestRate = Math.max(0.01, 0.015 - getBankCustomerTier(state).discountRate);
+  const monthlyInterestRate = Math.max(0.01, Math.round((0.015 - getBankCustomerTier(state).discountRate) * 10000) / 10000);
   const termMonths = 12;
   const monthlyPayment = mortgagePaymentFor(principal, monthlyInterestRate, termMonths);
   state.mortgageLoan = {
@@ -634,7 +634,7 @@ export function applyBankLoan(state, type = 'personal') {
   if (loanType === 'business' && state.businesses.length === 0) return { ok: false, message: 'وام کسب‌وکار فقط برای صاحب یک کسب‌وکار فعال قابل دریافت است.' };
   const principal = loanType === 'business' ? 20000000 : 5000000;
   const baseRate = loanType === 'business' ? 0.025 : 0.02;
-  const monthlyInterestRate = Math.max(0.012, baseRate - getBankCustomerTier(state).discountRate);
+  const monthlyInterestRate = Math.max(0.012, Math.round((baseRate - getBankCustomerTier(state).discountRate) * 10000) / 10000);
   const termMonths = loanType === 'business' ? 8 : 6;
   const monthlyPayment = mortgagePaymentFor(principal, monthlyInterestRate, termMonths);
   state.money += principal;
@@ -674,7 +674,7 @@ export function applySecuredBankLoan(state, security = {}) {
   } else {
     return { ok: false, message: 'نوع تضمین معتبر نیست؛ وثیقهٔ ملکی یا ضامن معتبر انتخاب کن.' };
   }
-  const monthlyInterestRate = Math.max(0.012, 0.018 - getBankCustomerTier(state).discountRate);
+  const monthlyInterestRate = Math.max(0.012, Math.round((0.018 - getBankCustomerTier(state).discountRate) * 10000) / 10000);
   const termMonths = security.kind === 'property' ? 12 : 10;
   const monthlyPayment = mortgagePaymentFor(principal, monthlyInterestRate, termMonths);
   state.money += principal;
