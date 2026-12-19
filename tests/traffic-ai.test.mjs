@@ -189,7 +189,7 @@ test('right-of-way ignores nearby crossing traffic unless both vehicles approach
  assert.equal(getAhvazJunctionYieldDirective(position,direction,[fromRight],7,ordinaryRoadNode),null);
  assert.equal(getAhvazJunctionYieldDirective(position,direction,[fromRight],7,distantJunction),null);
 });
-});
+
 
 
 test('traffic route speed uses the strictest mapped road segment and converts km/h to m/s', () => {
