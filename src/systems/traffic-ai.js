@@ -202,6 +202,37 @@ function getSignalApproach(vehicle,signals,elapsedSeconds) {
  for(const signal of signals||[]){const dx=signal.x-vehicle.position.x,dz=signal.z-vehicle.position.z,distance=Math.hypot(dx,dz);if(distance<.5||distance>17)continue;const along=(dx*fx+dz*fz)/distance,lateral=Math.abs(dx*fz-dz*fx);if(along<.58||lateral>4.5)continue;if(!nearest||distance<nearest.distance)nearest={distance,phase:getAhvazTrafficSignalPhase(signal,elapsedSeconds,{x:fx,z:fz})};}
  return nearest;
 }
+export function getAhvazJunctionYieldDirective(position, direction, nearbyVehicles, radius = 7) {
+  const directionLength = Math.hypot(direction?.x || 0, direction?.z || 0);
+  if (!Number.isFinite(position?.x) || !Number.isFinite(position?.z) || directionLength < 0.001) return null;
+  const fx = direction.x / directionLength;
+  const fz = direction.z / directionLength;
+  const limit = Number.isFinite(radius) ? Math.max(0, radius) : 7;
+  let nearest = null;
+  for (const other of Array.isArray(nearbyVehicles) ? nearbyVehicles : []) {
+    if (!Number.isFinite(other?.x) || !Number.isFinite(other?.z)) continue;
+    const dx = other.x - position.x;
+    const dz = other.z - position.z;
+    const distance = Math.hypot(dx, dz);
+    if (distance < 0.5 || distance > limit) continue;
+    const otherDirection = other.direction;
+    const otherLength = Math.hypot(otherDirection?.x || 0, otherDirection?.z || 0);
+    if (otherLength < 0.001) continue;
+    const ox = otherDirection.x / otherLength;
+    const oz = otherDirection.z / otherLength;
+    const headingDot = fx * ox + fz * oz;
+    if (Math.abs(headingDot) > 0.82) continue;
+    const side = fx * dz - fz * dx;
+    if (side >= -0.15) continue;
+    const towardUs = (ox * -dx + oz * -dz) / distance;
+    if (towardUs < 0.3) continue;
+    if (!nearest || distance < nearest.distance) {
+      nearest = { yield: true, distance, reason: 'vehicle-approaching-from-right' };
+    }
+  }
+  return nearest;
+}
+
 export function shouldAhvazVehicleRecoverFromStall(stuckSeconds, cooldownSeconds = 0, speed = 0, thresholdSeconds = 5, minimumSpeed = 0.12) {
   if (!Number.isFinite(stuckSeconds) || !Number.isFinite(cooldownSeconds) || !Number.isFinite(speed)) return false;
   const threshold = Number.isFinite(thresholdSeconds) ? Math.max(1, thresholdSeconds) : 5;
@@ -357,6 +388,27 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
         }else if(approach&&(approach.phase==='red'||approach.phase==='amber')){
           agents[index].waitingAtControl=true;vehicle.maxSpeed=baseSpeed*Math.min(followingFactor,Math.max(0,Math.min(1,(approach.distance-3.1)/10)));if(approach.distance<3.1)vehicle.velocity.set(0,0,0);}
         else vehicle.maxSpeed=baseSpeed*followingFactor;
+        const nearbyVehicles = [];
+        for (let otherIndex = 0; otherIndex < agents.length; otherIndex++) {
+          if (otherIndex === index) continue;
+          const other = agents[otherIndex].vehicle;
+          if (!other.active) continue;
+          const otherSpeed = Math.hypot(other.velocity.x, other.velocity.z);
+          nearbyVehicles.push({
+            x: other.position.x,
+            z: other.position.z,
+            direction: otherSpeed > 0.08
+              ? { x: other.velocity.x / otherSpeed, z: other.velocity.z / otherSpeed }
+              : { x: other.forward.x, z: other.forward.z }
+          });
+        }
+        const junctionYield = getAhvazJunctionYieldDirective(vehicle.position, direction, nearbyVehicles, 7);
+        if (junctionYield) {
+          agents[index].waitingAtControl = true;
+          const approachFactor = Math.max(0, Math.min(1, (junctionYield.distance - 2.8) / 4.2));
+          vehicle.maxSpeed = Math.min(vehicle.maxSpeed, baseSpeed * approachFactor);
+          if (junctionYield.distance <= 2.8) vehicle.velocity.set(0, 0, 0);
+        }
       }
       manager.update(step);
       for (let index=0;index<agents.length;index++) {
