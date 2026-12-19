@@ -190,6 +190,8 @@ test('autonomous buses render seated passengers and animate occupied seats from 
   assert.ok(html.includes('function createBusPassengerVisuals(visual)'));
   assert.ok(html.includes('function updateBusPassengerVisuals(bus,dt)'));
   assert.ok(html.includes("getTransitBusPassengerCount('city-'+bus.lineIndex)"));
+  assert.ok(html.includes("updateBusPassengerVisuals(playerBusPassengerState,dt,'player')"));
+  assert.ok(html.includes('getTransitBusPassengerCount(busId)'));
   assert.ok(html.includes('passengerSeats:collectBusPassengerVisuals(visual)'));
   assert.ok(html.includes('seat.root.visible=occupied'));
   assert.ok(html.includes('seat.torso.scale.y=breath'));

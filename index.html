@@ -807,9 +807,9 @@ for(const side of [-1,1])for(let row=0;row<5;row++){
   }
   return seats;
  }
- function updateBusPassengerVisuals(bus,dt){
+ function updateBusPassengerVisuals(bus,dt,busId='city-'+bus.lineIndex){
   if(!bus?.passengerSeats)return;
-  const count=Math.max(0,Math.min(bus.capacity||8,Math.floor(citizenAI?.getTransitBusPassengerCount('city-'+bus.lineIndex)||0)));
+  const count=Math.max(0,Math.min(bus.capacity||8,Math.floor(citizenAI?.getTransitBusPassengerCount(busId)||0)));
   for(let i=0;i<bus.passengerSeats.length;i++){
    const seat=bus.passengerSeats[i],occupied=i<count;
    seat.root.visible=occupied;
@@ -824,6 +824,7 @@ for(const side of [-1,1])for(let row=0;row<5;row++){
  function collectBusPassengerVisuals(visual){
   const seats=[];visual.traverse(object=>{if(object.name==='AHVAZ_BUS_PASSENGER')seats.push({root:object,torso:object.children[0],head:object.children[1],phase:seats.length*.73});});return seats;
  }
+ const playerBusPassengerState={capacity:8,passengerSeats:collectBusPassengerVisuals(busVisual),passengerAnimationTime:0};
 
 const poleMat=new T.MeshStandardMaterial({color:0xc2a66c,metalness:.72,roughness:.3});
 for(const z of [-2.45,-.5,1.45]){
@@ -1291,6 +1292,7 @@ function frame(){
  if(activeBuildingInterior||!isBlockedByFootprints({x:nextX,z:nextZ},cityBuildingFootprints,clearance)){player.position.x=nextX;player.position.z=nextZ;}
  else if(!activeBuildingInterior&&!isBlockedByFootprints({x:nextX,z:oldZ},cityBuildingFootprints,clearance)){player.position.x=nextX;}
  else if(!activeBuildingInterior&&!isBlockedByFootprints({x:oldX,z:nextZ},cityBuildingFootprints,clearance)){player.position.z=nextZ;}
+ updateBusPassengerVisuals(playerBusPassengerState,dt,'player');
  updateAutonomousCityBuses(dt);
  if(activeBusTrip){
   const done=advanceAhvazBusTrip(activeBusTrip,dt),sample=sampleAhvazBusTrip(activeBusTrip);
