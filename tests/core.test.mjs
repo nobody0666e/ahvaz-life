@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { createSaveSystem } from '../src/core/save-system.js';
-import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, purchasePropertyWithMortgage, payMortgageInstallment, applyBankLoan, applySecuredBankLoan, payBankLoanInstallment, settleDefaultedBankLoan, restructureDefaultedBankLoan, forecloseBankLoanCollateral, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, assignPropertyUnit, listPropertyUnitForSale, cancelPropertyUnitListing, createPropertyUnitOffer, counterPropertyUnitOffer, resolvePropertyUnitOffer, renewPropertyLease, reletProperty, repairProperty, orderPropertyRepair, sellProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from '../src/systems/life-simulation.js';
+import { createLifeState, advanceCityMinutes, performWork, purchaseItem, restAtHome, depositBank, withdrawBank, purchasePropertyWithMortgage, payMortgageInstallment, applyBankLoan, applySecuredBankLoan, payBankLoanInstallment, settleDefaultedBankLoan, restructureDefaultedBankLoan, forecloseBankLoanCollateral, getBankCustomerTier, interactWithNpc, createSocialPost, getSocialFeed, simulateOfflineProgress, purchaseProperty, assignPropertyUnit, listPropertyUnitForSale, cancelPropertyUnitListing, createPropertyUnitOffer, counterPropertyUnitOffer, resolvePropertyUnitOffer, renewPropertyLease, reletProperty, repairProperty, orderPropertyRepair, sellProperty, investInBusiness, getInvestmentSummary, payHomeUtilities, rentHome, payHomeRent, renewRentalHome, vacateRentalHome, getRentalHomeSummary, LANDLORD_NPC, CITY_NPCS } from '../src/systems/life-simulation.js';
 import { GRAPHICS_PROFILES, applyGraphicsPreset } from '../src/core/graphics-settings.js';
 import { CameraController, getCameraRelativeMovement } from '../src/core/camera-controller.js';
 import { WORLD_SCALE, HUMAN_METRICS, getHumanEyeHeight, getHumanCollisionRadius, getAdultHumanHeight, getNpcWalkingSpeed } from '../src/core/human-scale.js';
@@ -1460,4 +1460,38 @@ test('defaulted loan restructuring is unavailable after grace period or without 
   state.money = 100000000;
   state.cityDay = state.bankLoan.gracePeriodUntilDay + 1;
   assert.equal(restructureDefaultedBankLoan(state).ok, false);
+});
+
+
+test('credit history tracks on-time payments, late payments reset the streak and persists', () => {
+  const state = createLifeState({ money: 100000000, cityDay: 1, creditScore: 650 });
+  assert.equal(purchasePropertyWithMortgage(state, 'apartment_golestan').ok, true);
+  state.cityDay = state.mortgageLoan.nextDueDay;
+  assert.equal(payMortgageInstallment(state).ok, true);
+  assert.equal(state.creditHistory.onTimePayments, 1);
+  assert.equal(state.creditHistory.consecutiveOnTime, 1);
+  state.cityDay = state.mortgageLoan.nextDueDay + 1;
+  assert.equal(payMortgageInstallment(state).ok, true);
+  assert.equal(state.creditHistory.latePayments, 1);
+  assert.equal(state.creditHistory.consecutiveOnTime, 0);
+  assert.equal(state.creditHistory.lastPaymentStatus, 'late');
+  const restored = createLifeState(JSON.parse(JSON.stringify(state)));
+  assert.deepEqual(restored.creditHistory, state.creditHistory);
+});
+
+test('bank customer tiers unlock progressively better interest rates after reliable repayments', () => {
+  const standard = createLifeState({ creditScore: 650 });
+  assert.equal(getBankCustomerTier(standard).id, 'standard');
+  const silver = createLifeState({ creditScore: 660, creditHistory: { consecutiveOnTime: 3 } });
+  assert.equal(getBankCustomerTier(silver).id, 'silver');
+  assert.equal(applyBankLoan(silver, 'personal').ok, true);
+  assert.equal(silver.bankLoan.monthlyInterestRate, 0.019);
+  const gold = createLifeState({ creditScore: 700, creditHistory: { consecutiveOnTime: 6 } });
+  assert.equal(getBankCustomerTier(gold).id, 'gold');
+  assert.equal(applyBankLoan(gold, 'personal').ok, true);
+  assert.equal(gold.bankLoan.monthlyInterestRate, 0.018);
+  const platinum = createLifeState({ creditScore: 740, creditHistory: { consecutiveOnTime: 9 } });
+  assert.equal(getBankCustomerTier(platinum).id, 'platinum');
+  const diamond = createLifeState({ creditScore: 800, creditHistory: { consecutiveOnTime: 12 } });
+  assert.equal(getBankCustomerTier(diamond).id, 'diamond');
 });
