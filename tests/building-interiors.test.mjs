@@ -104,3 +104,19 @@ test('small residential footprints keep a compact plan without forcing a bathroo
   const layout = buildBuildingInteriorLayout(footprint);
   assert.ok(!layout.rooms.some(room => room.type === 'bathroom'));
 });
+
+test('multi-storey mapped buildings receive an interior stair run and landing', () => {
+  const tallHome = {
+    id: 'tall-home-stairs',
+    points: [[0, 0], [16, 0], [16, 14], [0, 14]],
+    height: 9,
+    tags: { building: 'apartments' }
+  };
+  const layout = buildBuildingInteriorLayout(tallHome);
+  const scene = createBuildingInteriorScene(fakeThree(), layout);
+  const names = scene.children.map(mesh => mesh.name);
+  assert.equal(layout.buildingHeight, 9);
+  assert.ok(names.includes('INTERIOR_STAIR_STEP_0'));
+  assert.ok(names.includes('INTERIOR_STAIR_STEP_9'));
+  assert.ok(names.includes('INTERIOR_STAIR_LANDING'));
+});
