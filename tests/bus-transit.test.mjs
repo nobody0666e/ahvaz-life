@@ -326,3 +326,30 @@ test('transit payment uses the same neighborhood fare as the displayed fare', as
   assert.equal(paid.fare, shown);
   assert.equal(state.money, 750);
 });
+
+
+test('player bus fare is calculated at the actual boarding stop, not the previous player position', async () => {
+  const { payTransitFare, getTransitFare } = await import('../src/systems/transit-wallet.js');
+  const { getAhvazNeighborhoodAnchor } = await import('../src/world/ahvaz-building-data.js');
+  const anchor = getAhvazNeighborhoodAnchor('کیانپارس');
+  const boardingStop = { x: anchor.x + 30, z: anchor.z + 20 };
+  const state = { x: 90000, z: 90000, money: 10000, transitWalletBalance: 0 };
+  assert.equal(getTransitFare(state, 5000, boardingStop), 4250);
+  const payment = payTransitFare(state, 5000, 1, boardingStop);
+  assert.equal(payment.ok, true);
+  assert.equal(payment.fare, 4250);
+  assert.equal(state.money, 5750);
+});
+
+test('bus boarding UI explains neighborhood and event discounts and avoids a second card-reader charge', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('function transitBoardingFeedback(position,payment,receipt,label)'));
+  assert.ok(html.includes('getTransitDiscountZone(state,position)'));
+  assert.ok(html.includes('تخفیف محله‌ای ۱۵٪'));
+  assert.ok(html.includes('تخفیف رویدادی ۲۰٪'));
+  assert.ok(html.includes('کارت‌خوان فقط تأیید را نشان می‌دهد'));
+  assert.ok(html.includes("reader.name='AHVAZ_TRANSIT_CARD_READER'"));
+  assert.ok(html.includes('createTransitCardReader(busVisual)'));
+  assert.ok(html.includes('payTransitFare(state,5000,state.cityDay??1,origin)'));
+  assert.ok(html.includes('payTransitFare(state,5000,state.cityDay??1,busAtStop.to)'));
+});

@@ -330,7 +330,7 @@ import { findNearestAhvazBench } from "./src/world/urban-furniture.js";
 import { findNearestAhvazBusStop, collectAhvazBusStopRecords, isAhvazMappedBusTerminal } from "./src/world/bus-stop-structures.js";
 import { findAhvazBusRoadRoute } from "./src/world/bus-stop-structures.js";
 import { createAhvazBusTrip, advanceAhvazBusTrip, sampleAhvazBusTrip, getAhvazBusTripNextStop } from "./src/systems/bus-transit.js";
-import { getTransitFare, topUpTransitWallet, payTransitFare, ensureTransitCardId, recordTransitTrip, getTransitPassStatus, purchaseTransitMonthlyPass, TRANSIT_MONTHLY_PASS_PRICE } from "./src/systems/transit-wallet.js";
+import { getTransitFare, getTransitDiscountZone, topUpTransitWallet, payTransitFare, ensureTransitCardId, recordTransitTrip, getTransitPassStatus, purchaseTransitMonthlyPass, TRANSIT_MONTHLY_PASS_PRICE } from "./src/systems/transit-wallet.js";
 import { createAhvazRoadStreaming } from "./src/world/ahvaz-road-streaming.js";
 import { createAhvazBuildingStreaming } from "./src/world/ahvaz-building-streaming.js";
 import { getAhvazNeighborhoodAnchor } from "./src/world/ahvaz-building-data.js";
@@ -401,6 +401,13 @@ const saveSystem=createSaveSystem();
 let state=createLifeState(saveSystem.load());simulateOfflineProgress(state);let activeBusTrip=null,busAtStop=null,busVisual=null;let osmMapStatus='در انتظار دریافت داده‌های نقشه';let mappedTreeRecords=[];let mappedFurnitureRecords=[];let liveBusStopRecords=[];let mappedBusStopRecords=[];let mappedRoadNetwork=null;let shadeRefresh=0;
 const qualityNames=GRAPHICS_QUALITY_LEVELS;
 const say=t=>$('#notice').textContent=t;
+function transitBoardingFeedback(position,payment,receipt,label){
+ const zone=getTransitDiscountZone(state,position);
+ const eventDiscount=state.activeEvent?.id==='bus-discount';
+ const discountText=payment.passCovered?'اشتراک ماهانه: کرایه صفر':eventDiscount?'تخفیف رویدادی ۲۰٪':zone?'تخفیف محله‌ای ۱۵٪ · '+zone.district:'بدون تخفیف';
+ const paymentText=payment.passCovered?'پرداخت با اشتراک': 'کرایه '+fmt(payment.fare)+' تومان · کارت '+fmt(payment.fromWallet||0)+' · نقدی '+fmt(payment.fromCash||0);
+ return label+'\n'+discountText+'\n'+paymentText+'\nرسید '+receipt.id+' ثبت شد؛ کارت‌خوان فقط تأیید را نشان می‌دهد و مبلغ دوباره کسر نمی‌شود.';
+}
 function update(){ $('#money').textContent=fmt(state.money);$('#energy').textContent=fmt(state.energy)+'٪';$('#time').textContent=String(state.hour).padStart(2,'0')+':'+String(state.minute).padStart(2,'0');$('#day').textContent=fmt(state.cityDay);$('#coords').textContent=Math.round(state.x)+', '+Math.round(state.z);$('#district').textContent=Math.abs(state.x)>65?'حاشیه کارون':Math.abs(state.z)>65?'محله مسکونی':'کیانپارس'}
 let transitBoardLastRefresh=0;
 function refreshTransitArrivalBoard(){
@@ -549,8 +556,8 @@ if(a==='transitCard'){const cardId=ensureTransitCardId(state);const history=Arra
 if(a==='busMonthlyPass'){const result=purchaseTransitMonthlyPass(state,TRANSIT_MONTHLY_PASS_PRICE);say(result.message+(result.ok?'\\nاعتبار تا روز '+result.expiresAtDay+' بازی':''));update();saveGame();return}
 if(a==='busWalletTopup'){const result=topUpTransitWallet(state,50000);say(result.message+'\\nاعتبار کارت: '+fmt(state.transitWalletBalance||0)+' تومان');update();saveGame();return}
 if(a==='leaveBus'){if(!busAtStop){say('اتوبوسی برای پیاده شدن در ایستگاه وجود ندارد.');return}busAtStop=null;busVisual.visible=false;player.visible=state.cameraMode!=='first';say('در ایستگاه پیاده شدی.');update();saveGame();return}
-if(a==='returnBus'){if(!busAtStop){say('اتوبوس در ایستگاه مقصد منتظر نیست.');return}const reverseRoute=findAhvazBusRoadRoute(mappedRoadNetwork,busAtStop.to,busAtStop.from);if(!reverseRoute){say('مسیر برگشت در شبکهٔ خیابان پیدا نشد؛ می‌توانی همین‌جا پیاده شوی.');return}const returnTrip=createAhvazBusTrip(reverseRoute,{from:busAtStop.to,to:busAtStop.from,speed:13.9,stops:mappedBusStopRecords});if(!returnTrip){say('مسیر اتوبوس برای حرکت مناسب نیست.');return}const payment=payTransitFare(state,5000);if(!payment.ok){say('موجودی کارت و کیف پول نقدی برای کرایهٔ برگشت کافی نیست.');return}const receipt=recordTransitTrip(state,{from:busAtStop.to,to:busAtStop.from,payment,kind:'return'}).receipt;returnTrip.returning=true;activeBusTrip=returnTrip;citizenAI?.setTransitBusPosition(busAtStop.to);const returnBoarded=citizenAI?.boardAtBusStop(busAtStop.to)||0;busAtStop=null;busVisual.visible=true;player.visible=false;say('سفر برگشت آغاز شد؛ رسید '+receipt.id+' ثبت شد.');update();saveGame();return}
-if(typeof a==='string'&&a.startsWith('rideBus:')){if(activeBusTrip||busAtStop){say('سفر اتوبوس دیگری در جریان است.');return}const origin=findNearestAhvazBusStop({x:state.x,z:state.z},mappedBusStopRecords,8),destination=mappedBusStopRecords.find(stop=>String(stop.id)===a.slice(8));if(!origin||!destination){say('ایستگاه مبدأ یا مقصد پیدا نشد.');return}const route=findAhvazBusRoadRoute(mappedRoadNetwork,origin,destination);if(!route){say('مسیر خیابانی دیگر در دسترس نیست.');return}activeBusTrip=createAhvazBusTrip(route,{from:origin,to:destination,speed:13.9,stops:mappedBusStopRecords});if(!activeBusTrip){say('مسیر اتوبوس برای حرکت مناسب نیست.');return}const payment=payTransitFare(state,5000);if(!payment.ok){activeBusTrip=null;say('موجودی کارت و کیف پول نقدی برای کرایهٔ آزمایشی کافی نیست.');return}const receipt=recordTransitTrip(state,{from:origin,to:destination,payment}).receipt;citizenAI?.setTransitBusPosition(origin);const boarded=citizenAI?.boardAtBusStop(origin)||0;busVisual.visible=true;player.visible=false;say('سوار اتوبوس شدی؛ رسید '+receipt.id+' ثبت شد.');update();saveGame()}
+if(a==='returnBus'){if(!busAtStop){say('اتوبوس در ایستگاه مقصد منتظر نیست.');return}const reverseRoute=findAhvazBusRoadRoute(mappedRoadNetwork,busAtStop.to,busAtStop.from);if(!reverseRoute){say('مسیر برگشت در شبکهٔ خیابان پیدا نشد؛ می‌توانی همین‌جا پیاده شوی.');return}const returnTrip=createAhvazBusTrip(reverseRoute,{from:busAtStop.to,to:busAtStop.from,speed:13.9,stops:mappedBusStopRecords});if(!returnTrip){say('مسیر اتوبوس برای حرکت مناسب نیست.');return}const payment=payTransitFare(state,5000,state.cityDay??1,busAtStop.to);if(!payment.ok){say('موجودی کارت و کیف پول نقدی برای کرایهٔ برگشت کافی نیست.');return}const receipt=recordTransitTrip(state,{from:busAtStop.to,to:busAtStop.from,payment,kind:'return'}).receipt;const feedback=transitBoardingFeedback(busAtStop.to,payment,receipt,'سفر برگشت آغاز شد.');returnTrip.returning=true;activeBusTrip=returnTrip;citizenAI?.setTransitBusPosition(busAtStop.to);const returnBoarded=citizenAI?.boardAtBusStop(busAtStop.to)||0;busAtStop=null;busVisual.visible=true;player.visible=false;say(feedback);update();saveGame();return}
+if(typeof a==='string'&&a.startsWith('rideBus:')){if(activeBusTrip||busAtStop){say('سفر اتوبوس دیگری در جریان است.');return}const origin=findNearestAhvazBusStop({x:state.x,z:state.z},mappedBusStopRecords,8),destination=mappedBusStopRecords.find(stop=>String(stop.id)===a.slice(8));if(!origin||!destination){say('ایستگاه مبدأ یا مقصد پیدا نشد.');return}const route=findAhvazBusRoadRoute(mappedRoadNetwork,origin,destination);if(!route){say('مسیر خیابانی دیگر در دسترس نیست.');return}activeBusTrip=createAhvazBusTrip(route,{from:origin,to:destination,speed:13.9,stops:mappedBusStopRecords});if(!activeBusTrip){say('مسیر اتوبوس برای حرکت مناسب نیست.');return}const payment=payTransitFare(state,5000,state.cityDay??1,origin);if(!payment.ok){activeBusTrip=null;say('موجودی کارت و کیف پول نقدی برای کرایهٔ آزمایشی کافی نیست.');return}const receipt=recordTransitTrip(state,{from:origin,to:destination,payment}).receipt;const feedback=transitBoardingFeedback(origin,payment,receipt,'سوار اتوبوس شدی.');citizenAI?.setTransitBusPosition(origin);const boarded=citizenAI?.boardAtBusStop(origin)||0;busVisual.visible=true;player.visible=false;say(feedback);update();saveGame()}
 if(a==='waitBusStop'){if(state.inCar||state.inMotorcycle){say('برای انتظار در ایستگاه ابتدا پیاده شو.')}else{const stop=findNearestAhvazBusStop({x:state.x,z:state.z},mappedBusStopRecords,8);if(!stop){say('از ایستگاه فاصله گرفته‌ای؛ نزدیک‌تر شو و دوباره تعامل کن.')}else{advanceCityMinutes(state,5);say('۵ دقیقه در ایستگاه منتظر ماندی. زمان رسیدن اتوبوس در این نسخه به دادهٔ زنده متصل نیست.');update();saveGame()}}}
 if(a==='sitBench'){if(state.inCar||state.inMotorcycle){say('برای نشستن ابتدا از وسیله نقلیه پیاده شو.')}else{const bench=findNearestAhvazBench({x:state.x,z:state.z},mappedFurnitureRecords,2.2);if(!bench){say('از نیمکت فاصله گرفته‌ای؛ نزدیک‌تر شو و دوباره تعامل کن.')}else{const before=state.energy;state.energy=Math.min(100,state.energy+18);advanceCityMinutes(state,20);say('روی نیمکت نشستی و استراحت کردی؛ '+fmt(state.energy-before)+'٪ انرژی بازیابی شد.');update();saveGame()}}}
 if(a==='buyMappedWater'){const result=purchaseItem(state,'water');say(result.message)}
@@ -773,6 +780,29 @@ for(const wx of [-1.22,1.22])for(const wz of [-2.35,2.35]){
  const wheel=new T.Mesh(new T.CylinderGeometry(.48,.48,.22,12),new T.MeshStandardMaterial({color:0x202326,roughness:.9}));
  wheel.rotation.z=Math.PI/2;wheel.position.set(wx,.48,wz);busVisual.add(wheel);
 }
+// Exterior-mounted reader is visible on the passenger entry side of every cloned bus.
+function createTransitCardReader(visual){
+ const reader=new T.Group();reader.name='AHVAZ_TRANSIT_CARD_READER';
+ const housing=new T.Mesh(new T.BoxGeometry(.34,.48,.15),new T.MeshStandardMaterial({color:0x142a37,metalness:.25,roughness:.55}));
+ reader.add(housing);
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=256;
+ const ctx=canvas.getContext('2d');
+ if(ctx){
+  ctx.fillStyle='#082b3a';ctx.fillRect(0,0,512,256);
+  ctx.strokeStyle='#e8bd68';ctx.lineWidth=12;ctx.strokeRect(7,7,498,242);
+  ctx.direction='rtl';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.fillStyle='#f6d58f';ctx.font='bold 43px Tahoma,Arial';ctx.fillText('کارت شهروندی',256,88);
+  ctx.fillStyle='#ffffff';ctx.font='bold 32px Tahoma,Arial';ctx.fillText('AHVAZ PASS',256,166);
+ }
+ const texture=new T.CanvasTexture(canvas);texture.colorSpace=T.SRGBColorSpace;
+ const screen=new T.Mesh(new T.PlaneGeometry(.27,.18),new T.MeshBasicMaterial({map:texture,side:T.DoubleSide}));
+ screen.position.z=.078;reader.add(screen);
+ const led=new T.Mesh(new T.SphereGeometry(.035,8,6),new T.MeshBasicMaterial({color:0x49d69a,emissive:0x16764b}));
+ led.position.set(.1,-.17,.085);reader.add(led);
+ reader.position.set(1.29,1.5,1.8);reader.rotation.y=Math.PI/2;
+ visual.add(reader);return reader;
+}
+createTransitCardReader(busVisual);
 busVisual.visible=false;scene.add(busVisual);
 
 // Per-vehicle Persian route displays: each autonomous bus owns one small canvas texture.

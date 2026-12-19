@@ -65,10 +65,10 @@ export function topUpTransitWallet(state, amount = TRANSIT_WALLET_TOP_UP) {
   return { ok: true, amount: value, balance: state.transitWalletBalance, message: 'کارت حمل‌ونقل با ' + value.toLocaleString('fa-IR') + ' تومان شارژ شد.' };
 }
 
-export function payTransitFare(state, baseFare = DEFAULT_TRANSIT_FARE, currentDay = state?.cityDay ?? 1) {
+export function payTransitFare(state, baseFare = DEFAULT_TRANSIT_FARE, currentDay = state?.cityDay ?? 1, position = state) {
   if (!state || typeof state !== 'object') return { ok: false, message: 'وضعیت بازی در دسترس نیست.' };
   if (getTransitPassStatus(state, currentDay).active) return { ok: true, fare: 0, fromWallet: 0, fromCash: 0, walletBalance: Math.max(0, Math.floor(Number(state.transitWalletBalance) || 0)), cashBalance: Math.max(0, Math.floor(Number(state.money) || 0)), passCovered: true };
-  const fare = getTransitFare(state, baseFare);
+  const fare = getTransitFare(state, baseFare, position);
   const wallet = Math.max(0, Math.floor(Number(state.transitWalletBalance) || 0));
   const cash = Math.max(0, Math.floor(Number(state.money) || 0));
   if (wallet + cash < fare) return { ok: false, fare, wallet, cash, message: 'موجودی کارت و پول نقد کافی نیست.' };
