@@ -5,6 +5,7 @@ import { buildAhvazStreetLightTransforms } from './street-furniture.js';
 import { buildAhvazUrbanFurnitureTransforms } from './urban-furniture.js';
 import { buildAhvazRiverbankGeometry } from './riverbank-geometry.js';
 import { buildMappedBridgeDeckGeometry } from './bridge-deck-geometry.js';
+import { buildCommercialSignTransforms } from './building-facades.js';
 import { sampleTerrainRibbonHeights, sampleTerrainHeight, conformFlatVerticesToTerrain } from './terrain-heightfield.js';
 // Exact, data-driven Ahvaz street network and building footprints.
 // Geometry is positioned directly from OpenStreetMap coordinates (ODbL 1.0).
@@ -849,7 +850,7 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
       makeMesh(THREE,scene,geometry,riverbank,'AHVAZ_OSM_RIVERBANKS');
     }
   }
-  let buildingCount=0,houseCount=0,shopCount=0,parkCount=0,waterAreaCount=0,windowCount=0;
+  let buildingCount=0,houseCount=0,shopCount=0,shopSignPanels=0,parkCount=0,waterAreaCount=0,windowCount=0;
   const roofAcUnits=[],roofWaterTanks=[],balconyPlacements=[];
   if(render.buildings!==false)buildingRecords.forEach((record,index)=>{
     const {way,points,tags,id}=record;
@@ -869,6 +870,30 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
       if(shopTags&&addShopFront(THREE,scene,points,roads,nodes,shopTags,id,materials))shopCount++;
     }
   });
+  if(render.buildings!==false){
+    const signBuildings=buildingRecords.map(record=>({
+      ...record,
+      height:parseBuildingHeight(record.tags),
+      tags:shopByBuilding.get(record.id)||record.tags
+    }));
+    const signTransforms=buildCommercialSignTransforms(signBuildings,{maxTotal:500});
+    if(signTransforms.length){
+      const material=materials.signPanel||new THREE.MeshStandardMaterial({color:0x183e48,roughness:.62,metalness:.18});
+      const panels=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),material,signTransforms.length);
+      const dummy=new THREE.Object3D();
+      signTransforms.forEach((sign,index)=>{
+        dummy.position.set(sign.x,sign.y,sign.z);
+        dummy.rotation.set(0,sign.yaw,0);
+        dummy.scale.set(sign.width,sign.height,sign.depth);
+        dummy.updateMatrix();
+        panels.setMatrixAt(index,dummy.matrix);
+      });
+      panels.instanceMatrix.needsUpdate=true;
+      panels.name='AHVAZ_OSM_COMMERCIAL_SIGN_PANELS';
+      panels.castShadow=true;panels.receiveShadow=true;scene.add(panels);
+      shopSignPanels=signTransforms.length;
+    }
+  }
   if(roofAcUnits.length){
     const geometry=new THREE.BoxGeometry(1.05,.62,.82);
     const material=materials.metal||materials.dark;
@@ -907,7 +932,7 @@ export async function loadAhvazOsmWorld({THREE,scene,materials={},cars=[],bounds
   const snappedVehicles=snapVehiclesToRoads(cars,roads,nodes);
   const result={ok:roads.length>0||buildingRecords.length>0||parkCount>0||waterways.length>0||waterAreaCount>0||urbanFurniture.benches>0||urbanFurniture.wasteBaskets>0||urbanFurniture.recyclingBins>0,
     roads:roads.length,roadSegments,roadMarkings,sidewalkSegments,buildings:render.buildings===false?buildingRecords.length:buildingCount,houses:render.buildings===false?buildingRecords.filter(record=>classifyOsmBuilding(record.tags)==='house').length:houseCount,
-    shops:render.buildings===false?shopByBuilding.size:shopCount,shopPois:pois.length,crossings:crosswalks,windows:windowCount,parks:parkCount,waterways:waterSegments,
+    shops:render.buildings===false?shopByBuilding.size:shopCount,shopSignPanels,shopPois:pois.length,crossings:crosswalks,windows:windowCount,parks:parkCount,waterways:waterSegments,
     waterAreas:waterAreaCount,bridgeDeckSegments,riverbankQuads,parkTrees,mappedTrees,mappedTreeRecords,busStops,busStopRecords,streetLights,benches:urbanFurniture.benches,wasteBaskets:urbanFurniture.wasteBaskets,recyclingBins:urbanFurniture.recyclingBins,urbanFurnitureRecords:urbanFurniture.records||[],trafficSignals:trafficSignals.length,trafficSignalRecords:trafficSignals,snappedVehicles,nodes:nodes.size,elements:elements.length,bounds,roadNetwork,
     buildingFootprints:buildingRecords.map(record=>({id:String(record.id),points:record.points}))};
   onProgress({status:'ready',...result});
