@@ -53,11 +53,12 @@ export function buildBuildingInteriorLayout(building, options = {}) {
   const amenity = String(tags.amenity || '').trim().toLowerCase();
   const buildingKind = String(tags.building || '').trim().toLowerCase();
   const officeKind = String(tags.office || '').trim().toLowerCase();
+  const tourismKind = String(tags.tourism || '').trim().toLowerCase();
   const commercialKinds = new Set(['commercial', 'retail', 'supermarket']);
   const usage = shop ? (shop === 'chemist' ? 'pharmacy' : 'shop')
     : ['school', 'university', 'college', 'kindergarten'].includes(amenity) || ['school', 'university', 'college'].includes(buildingKind) ? 'school'
     : ['hospital', 'clinic', 'doctors', 'dentist'].includes(amenity) || ['hospital', 'clinic'].includes(buildingKind) ? 'hospital'
-    : amenity === 'hotel' || buildingKind === 'hotel' || buildingKind === 'guest_house' ? 'hotel'
+    : amenity === 'hotel' || tourismKind === 'hotel' || buildingKind === 'hotel' || buildingKind === 'guest_house' ? 'hotel'
     : officeKind || buildingKind === 'office' ? 'office'
     : ['industrial', 'warehouse', 'factory'].includes(buildingKind) || amenity === 'workshop' ? 'industrial'
     : ['restaurant', 'fast_food'].includes(amenity) ? 'restaurant'
