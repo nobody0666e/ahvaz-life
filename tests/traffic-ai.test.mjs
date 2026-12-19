@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getAhvazTrafficSignalPhase, getAhvazSignalMovementLimit, synchronizeTrafficSignalControllers, getAhvazPedestrianCrossingApproach, getAhvazPedestrianStopLimit, getAhvazPedestrianCrossingId, isAhvazPedestrianCrossingOccupied, shouldAhvazBusWaitAtSignal, getAhvazVehicleFollowingLimit, getAhvazVehicleFollowingSpeed, createAhvazTrafficRandom, getAhvazRouteTurnIntent, getAhvazVehicleLightState, isAhvazVehicleBraking, hasAhvazPlayerCompletedTurn, applyAhvazVehicleLightState, shouldAhvazVehicleRecoverFromStall, getAhvazJunctionYieldDirective } from '../src/systems/traffic-ai.js';
+import { getAhvazRouteSpeedLimit, getAhvazTrafficSignalPhase, getAhvazSignalMovementLimit, synchronizeTrafficSignalControllers, getAhvazPedestrianCrossingApproach, getAhvazPedestrianStopLimit, getAhvazPedestrianCrossingId, isAhvazPedestrianCrossingOccupied, shouldAhvazBusWaitAtSignal, getAhvazVehicleFollowingLimit, getAhvazVehicleFollowingSpeed, createAhvazTrafficRandom, getAhvazRouteTurnIntent, getAhvazVehicleLightState, isAhvazVehicleBraking, hasAhvazPlayerCompletedTurn, applyAhvazVehicleLightState, shouldAhvazVehicleRecoverFromStall, getAhvazJunctionYieldDirective } from '../src/systems/traffic-ai.js';
 test('mapped signal phases cycle green, amber, then red',()=>{const signal={phaseOffset:0};assert.equal(getAhvazTrafficSignalPhase(signal,0),'green');assert.equal(getAhvazTrafficSignalPhase(signal,15),'amber');assert.equal(getAhvazTrafficSignalPhase(signal,18),'red');assert.equal(getAhvazTrafficSignalPhase(signal,36),'green');});
 test('signal offsets are deterministic and wrap across cycles',()=>{const signal={phaseOffset:7.5};assert.equal(getAhvazTrafficSignalPhase(signal,0),'green');assert.equal(getAhvazTrafficSignalPhase(signal,8),'amber');assert.equal(getAhvazTrafficSignalPhase(signal,11),'red');assert.equal(getAhvazTrafficSignalPhase(signal,28.5),'green');});
 
@@ -177,4 +177,16 @@ test('junction priority ignores parallel, distant, receding and invalid traffic'
  assert.equal(getAhvazJunctionYieldDirective(position,direction,[{x:3,z:2,direction:{x:1,z:0}}]),null);
  assert.equal(getAhvazJunctionYieldDirective(position,direction,[{x:3,z:2,direction:{x:0,z:0}}]),null);
  assert.equal(getAhvazJunctionYieldDirective({x:NaN,z:0},direction,[]),null);
+});
+
+
+test('traffic route speed uses the strictest mapped road segment and converts km/h to m/s', () => {
+ const route=[
+  {id:'a',edges:[{id:'b',cost:10,speedLimitKmh:50}]},
+  {id:'b',edges:[{id:'c',cost:10,speedLimitKmh:20}]},
+  {id:'c',edges:[]}
+ ];
+ assert.ok(Math.abs(getAhvazRouteSpeedLimit(route)-20/3.6)<1e-12);
+ assert.ok(Math.abs(getAhvazRouteSpeedLimit([{id:'a'},{id:'b'}])-40/3.6)<1e-12);
+ assert.ok(Math.abs(getAhvazRouteSpeedLimit(route,60)-20/3.6)<1e-12);
 });
