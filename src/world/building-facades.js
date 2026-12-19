@@ -303,3 +303,45 @@ export function buildCommercialSignTransforms(buildings, options = {}) {
     };
   }).filter(sign => Number.isFinite(sign.y) && sign.y > 0);
 }
+
+
+// Slim frame bars divide inferred storefront glazing into readable shop-window bays.
+export function buildCommercialFrameTransforms(buildings, options = {}) {
+  const maxTotal = Number.isInteger(options.maxTotal) ? Math.max(0, options.maxTotal) : 2500;
+  if (maxTotal === 0) return [];
+  const fronts = buildCommercialFrontTransforms(buildings, { maxTotal: Math.ceil(maxTotal / 5) });
+  const result = [];
+  for (const front of fronts) {
+    const tangentX = Math.cos(front.yaw);
+    const tangentZ = -Math.sin(front.yaw);
+    const barDepth = Math.max(0.06, front.depth * 0.9);
+    for (const offset of [-front.width * 0.25, 0, front.width * 0.25]) {
+      if (result.length >= maxTotal) break;
+      result.push({
+        id: front.id,
+        x: front.x + tangentX * offset,
+        y: front.y,
+        z: front.z + tangentZ * offset,
+        yaw: front.yaw,
+        width: 0.075,
+        height: front.height,
+        depth: barDepth
+      });
+    }
+    for (const offsetY of [-front.height * 0.46, front.height * 0.46]) {
+      if (result.length >= maxTotal) break;
+      result.push({
+        id: front.id,
+        x: front.x,
+        y: front.y + offsetY,
+        z: front.z,
+        yaw: front.yaw,
+        width: front.width,
+        height: 0.075,
+        depth: barDepth
+      });
+    }
+    if (result.length >= maxTotal) break;
+  }
+  return result;
+}
