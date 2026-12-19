@@ -2,6 +2,7 @@ import {AHVAZ_BUILDING_CONFIG,getAhvazBuildingChunkKey,findNearestAhvazBuilding}
 import { buildFacadeWindowTransforms, buildFacadeDoorTransforms, buildRoofParapetTransforms, buildFacadeBalconyTransforms, buildFacadeACTransforms, buildCommercialFrontTransforms, buildCommercialSignTransforms } from './building-facades.js';
 import { sampleTerrainHeight } from './terrain-heightfield.js';
 import { buildRooftopWaterTankTransforms } from './rooftop-equipment.js';
+import { getBuildingArchetype, getBuildingQualityProfile } from './building-archetypes.js';
 
 function makeBuildingMesh(THREE,building,material,heightGrid){
   const points=building.points||[];if(points.length<4)return null;
@@ -10,16 +11,25 @@ function makeBuildingMesh(THREE,building,material,heightGrid){
   shape.closePath();
   const geometry=new THREE.ExtrudeGeometry(shape,{depth:Math.max(2.5,Number(building.height)||3.4),bevelEnabled:false,curveSegments:1});
   geometry.rotateX(-Math.PI/2);geometry.computeVertexNormals();
-  const hash=String(building.id||'').split('').reduce((value,char)=>(value*31+char.charCodeAt(0))>>>0,2166136261);
-  const variation=.88+((hash>>>8)%1000)/1000*.16;
+  const archetype=getBuildingArchetype(building);
+  const qualityProfile=getBuildingQualityProfile(archetype);
+  const hash=archetype.seed>>>0;
+  const variation=.91+((hash>>>8)%1000)/1000*.14;
+  const hex=archetype.palette?.wall??0xc8bba6;
+  const baseR=((hex>>16)&255)/255,baseG=((hex>>8)&255)/255,baseB=(hex&255)/255;
   const colors=new Float32Array(geometry.attributes.position.count*3);
-  for(let i=0;i<colors.length;i+=3){colors[i]=variation;colors[i+1]=variation*(.97+((hash>>>4)%7)/100);colors[i+2]=variation*(.92+((hash>>>12)%9)/100);}
+  for(let i=0;i<colors.length;i+=3){
+    const faceVariation=variation*(.94+((hash>>>((i/3)%16))&7)/100);
+    colors[i]=Math.min(1,baseR*faceVariation);
+    colors[i+1]=Math.min(1,baseG*faceVariation);
+    colors[i+2]=Math.min(1,baseB*faceVariation);
+  }
   geometry.setAttribute('color',new THREE.BufferAttribute(colors,3));
   const mesh=new THREE.Mesh(geometry,material);
    if(heightGrid){const center=points.reduce((sum,point)=>({x:sum.x+point[0]/points.length,z:sum.z+point[1]/points.length}),{x:0,z:0});mesh.position.y=sampleTerrainHeight(heightGrid,center.x,center.z)??0;}
    mesh.name='AHVAZ_OSM_BUILDING_'+building.id;
   mesh.castShadow=true;mesh.receiveShadow=true;
-  mesh.userData={osmId:building.id,heightEstimated:!!building.heightEstimated,tags:building.tags||{}};
+  mesh.userData={osmId:building.id,heightEstimated:!!building.heightEstimated,tags:building.tags||{},archetypeId:archetype.variantId,qualityProfile};
   return mesh;
 }
 
