@@ -278,3 +278,21 @@ export function buildCommercialFrontTransforms(buildings, options = {}) {
   }
   return result;
 }
+
+
+// Sign panels sit above inferred commercial frontage and awnings. Their placement
+// follows mapped shop/amenity footprints; the panel itself carries no invented text.
+export function buildCommercialSignTransforms(buildings, options = {}) {
+  const maxTotal = Number.isInteger(options.maxTotal) ? Math.max(0, options.maxTotal) : 500;
+  const fronts = buildCommercialFrontTransforms(buildings, { maxTotal });
+  return fronts.map(front => ({
+    id: front.id,
+    x: front.x,
+    y: front.awningY + front.awningHeight / 2 + 0.34,
+    z: front.z,
+    yaw: front.yaw,
+    width: Math.max(1.8, front.width * 0.92),
+    height: 0.48,
+    depth: 0.16
+  }));
+}
