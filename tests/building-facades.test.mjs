@@ -149,3 +149,18 @@ test('commercial storefront generation is deterministic and bounded', () => {
   assert.deepEqual(first, second);
   assert.equal(first.length, 4);
 });
+
+
+test('commercial sign panels align above mapped storefront awnings and stay bounded', () => {
+  const shops = [
+    { ...house, id: 'market', tags: { shop: 'convenience' } },
+    { ...house, id: 'home', tags: { building: 'residential' }, points: house.points.map(([x,z]) => [x + 20,z]) }
+  ];
+  const signs = buildCommercialSignTransforms(shops);
+  const fronts = buildCommercialFrontTransforms(shops);
+  assert.equal(signs.length, 1);
+  assert.equal(signs[0].id, 'market');
+  assert.ok(signs[0].y > fronts[0].awningY);
+  assert.ok(signs[0].width > 0 && signs[0].height > 0 && signs[0].depth > 0);
+  assert.deepEqual(buildCommercialSignTransforms(shops, { maxTotal: 0 }), []);
+});
