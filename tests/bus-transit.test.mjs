@@ -189,7 +189,7 @@ test('citizen AI exposes isolated per-bus passenger counts for live capacity dis
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
   assert.ok(ai.includes('function getTransitBusPassengerCount(busId = \'player\')'));
   assert.ok(ai.includes('getTransitBusPassengerCount,'));
-  assert.ok(html.includes('capacity:8,routeSign:createAutonomousBusRouteSign'));
+  assert.match(html,/capacity:8,.*routeSign:createAutonomousBusRouteSign\(visual,lineIndex\)/);
   assert.ok(html.includes('getTransitBusPassengerCount(\'city-\'+item.bus.lineIndex)'));
   assert.ok(html.includes("occupancy.textContent='مسافر '+passengers+' از '+item.bus.capacity"));
   assert.ok(html.includes('capacity:bus.capacity'));
