@@ -305,6 +305,38 @@ export function buildCommercialSignTransforms(buildings, options = {}) {
 }
 
 
+// A distinct glazed pedestrian door layered over each inferred commercial frontage.
+export function buildCommercialEntryTransforms(buildings, options = {}) {
+  const maxTotal = Number.isInteger(options.maxTotal) ? Math.max(0, options.maxTotal) : 3000;
+  if (maxTotal === 0) return [];
+  const fronts = buildCommercialFrontTransforms(buildings, { maxTotal: Math.ceil(maxTotal / 6) });
+  const result = [];
+  for (const front of fronts) {
+    const normalX = Math.sin(front.yaw);
+    const normalZ = Math.cos(front.yaw);
+    const doorWidth = Math.min(0.98, Math.max(0.72, front.width * 0.3));
+    const doorHeight = Math.min(2.08, Math.max(1.55, front.height * 0.94));
+    const bottom = front.y - front.height / 2 + 0.025;
+    const centerY = bottom + doorHeight / 2;
+    const x = front.x + normalX * 0.085;
+    const z = front.z + normalZ * 0.085;
+    const depth = 0.13;
+    const parts = [
+      { kind: 'glass', x, y: centerY, z, yaw: front.yaw, width: doorWidth - 0.12, height: doorHeight - 0.12, depth: 0.075 },
+      { kind: 'frame', x: x - Math.cos(front.yaw) * (doorWidth / 2 - 0.035), y: centerY, z: z + Math.sin(front.yaw) * (doorWidth / 2 - 0.035), yaw: front.yaw, width: 0.07, height: doorHeight, depth },
+      { kind: 'frame', x: x + Math.cos(front.yaw) * (doorWidth / 2 - 0.035), y: centerY, z: z - Math.sin(front.yaw) * (doorWidth / 2 - 0.035), yaw: front.yaw, width: 0.07, height: doorHeight, depth },
+      { kind: 'frame', x, y: bottom + doorHeight - 0.035, z, yaw: front.yaw, width: doorWidth, height: 0.07, depth },
+      { kind: 'frame', x, y: bottom + 0.035, z, yaw: front.yaw, width: doorWidth, height: 0.07, depth },
+      { kind: 'handle', x: x + Math.cos(front.yaw) * (doorWidth * 0.31), y: centerY, z: z - Math.sin(front.yaw) * (doorWidth * 0.31), yaw: front.yaw, width: 0.035, height: 0.34, depth: 0.19 }
+    ];
+    for (const part of parts) {
+      if (result.length >= maxTotal) return result;
+      result.push({ id: front.id, ...part });
+    }
+  }
+  return result;
+}
+
 // Slim frame bars divide inferred storefront glazing into readable shop-window bays.
 export function buildCommercialFrameTransforms(buildings, options = {}) {
   const maxTotal = Number.isInteger(options.maxTotal) ? Math.max(0, options.maxTotal) : 2500;
