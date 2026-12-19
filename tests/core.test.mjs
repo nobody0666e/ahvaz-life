@@ -1432,6 +1432,7 @@ test('defaulted secured loan can be restructured once during grace period with a
   advanceCityMinutes(state, 1, () => 1);
   assert.equal(state.bankLoan.status, 'defaulted');
   const before = state.money + state.bankBalance;
+  const creditBeforeRestructure = state.creditScore;
   const result = restructureDefaultedBankLoan(state);
   assert.equal(result.ok, true);
   assert.equal(result.downPayment > 0, true);
@@ -1440,7 +1441,7 @@ test('defaulted secured loan can be restructured once during grace period with a
   assert.equal(state.bankLoan.remainingPayments, 6);
   assert.equal(state.bankLoan.restructureCount, 1);
   assert.equal(state.bankLoan.security.propertyId, property.id);
-  assert.equal(state.creditScore, 610);
+  assert.equal(state.creditScore, Math.min(650, creditBeforeRestructure + 10));
   assert.equal(state.bankNotices.at(-1).type, 'restructured');
   const restored = createLifeState(JSON.parse(JSON.stringify(state)));
   assert.equal(restored.bankLoan.restructureCount, 1);
