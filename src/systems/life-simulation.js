@@ -71,6 +71,15 @@ export function createLifeState(input = {}, now = Date.now()) {
   state.food = Number.isFinite(food) ? Math.max(0, food) : 0;
   state.bankBalance = Math.max(0, Number(state.bankBalance) || 0);
   state.creditScore = Math.max(300, Math.min(850, Math.floor(Number(state.creditScore) || 650)));
+  const creditHistory = state.creditHistory && typeof state.creditHistory === 'object' ? state.creditHistory : {};
+  state.creditHistory = {
+    onTimePayments: Math.max(0, Math.floor(Number(creditHistory.onTimePayments) || 0)),
+    latePayments: Math.max(0, Math.floor(Number(creditHistory.latePayments) || 0)),
+    consecutiveOnTime: Math.max(0, Math.floor(Number(creditHistory.consecutiveOnTime) || 0)),
+    lastPaymentDay: Math.max(0, Math.floor(Number(creditHistory.lastPaymentDay) || 0)),
+    lastDueDay: Math.max(0, Math.floor(Number(creditHistory.lastDueDay) || 0)),
+    lastPaymentStatus: ['on-time', 'late'].includes(creditHistory.lastPaymentStatus) ? creditHistory.lastPaymentStatus : 'none'
+  };
   const savedMortgage = state.mortgageLoan && typeof state.mortgageLoan === 'object' ? state.mortgageLoan : null;
   state.mortgageLoan = savedMortgage && Number(savedMortgage.remainingPrincipal) > 0
     ? {
@@ -507,6 +516,34 @@ export function withdrawBank(state, amount) {
   return { ok: true, message: value.toLocaleString('fa-IR') + ' تومان برداشت شد.' };
 }
 
+function recordCreditPayment(state, wasLate, dueDay) {
+  const history = state.creditHistory || (state.creditHistory = {
+    onTimePayments: 0, latePayments: 0, consecutiveOnTime: 0,
+    lastPaymentDay: 0, lastDueDay: 0, lastPaymentStatus: 'none'
+  });
+  if (wasLate) {
+    history.latePayments += 1;
+    history.consecutiveOnTime = 0;
+    history.lastPaymentStatus = 'late';
+  } else {
+    history.onTimePayments += 1;
+    history.consecutiveOnTime += 1;
+    history.lastPaymentStatus = 'on-time';
+  }
+  history.lastPaymentDay = Math.max(0, Math.floor(Number(state.cityDay) || 0));
+  history.lastDueDay = Math.max(0, Math.floor(Number(dueDay) || 0));
+}
+
+export function getBankCustomerTier(state = {}) {
+  const score = Math.max(300, Math.min(850, Math.floor(Number(state.creditScore) || 650)));
+  const streak = Math.max(0, Math.floor(Number(state.creditHistory?.consecutiveOnTime) || 0));
+  if (score >= 800 && streak >= 12) return { id: 'diamond', label: 'الماس', discountRate: 0.005, score, streak, description: 'بالاترین سطح خوش‌حسابی؛ بیشترین تخفیف نرخ سود.' };
+  if (score >= 740 && streak >= 9) return { id: 'platinum', label: 'پلاتینیوم', discountRate: 0.0035, score, streak, description: 'مشتری ممتاز با سابقه پرداخت پایدار.' };
+  if (score >= 700 && streak >= 6) return { id: 'gold', label: 'طلایی', discountRate: 0.002, score, streak, description: 'دسترسی به نرخ سود ترجیحی.' };
+  if (score >= 660 && streak >= 3) return { id: 'silver', label: 'نقره‌ای', discountRate: 0.001, score, streak, description: 'شروع دریافت تخفیف خوش‌حسابی.' };
+  return { id: 'standard', label: 'عادی', discountRate: 0, score, streak, description: 'با پرداخت به‌موقع اقساط، رتبه بانکی ارتقا پیدا می‌کند.' };
+}
+
 function mortgagePaymentFor(principal, monthlyRate, payments) {
   if (monthlyRate <= 0) return Math.ceil(principal / payments);
   return Math.ceil(principal * monthlyRate / (1 - Math.pow(1 + monthlyRate, -payments)));
@@ -530,7 +567,7 @@ export function purchasePropertyWithMortgage(state, propertyId, downPayment = nu
   state.money += principal;
   const purchase = purchaseProperty(state, propertyId);
   if (!purchase.ok) { state.money -= principal + bankTopUp; state.bankBalance += bankTopUp; return purchase; }
-  const monthlyInterestRate = 0.015;
+  const monthlyInterestRate = Math.max(0.01, 0.015 - getBankCustomerTier(state).discountRate);
   const termMonths = 12;
   const monthlyPayment = mortgagePaymentFor(principal, monthlyInterestRate, termMonths);
   state.mortgageLoan = {
@@ -576,6 +613,7 @@ export function payMortgageInstallment(state) {
   loan.nextDueDay += 30;
   if (wasLate && loan.lastPenaltyDueDay !== dueDay) state.creditScore = Math.max(300, state.creditScore - 10);
   else if (!wasLate) state.creditScore = Math.min(850, state.creditScore + 8);
+  recordCreditPayment(state, wasLate, dueDay);
   if (loan.remainingPrincipal === 0 || loan.remainingPayments === 0) {
     loan.remainingPrincipal = 0;
     state.mortgageLoan = null;
@@ -595,7 +633,8 @@ export function applyBankLoan(state, type = 'personal') {
   if (state.creditScore < 620) return { ok: false, message: 'برای دریافت وام، امتیاز اعتباری باید حداقل ۶۲۰ باشد.' };
   if (loanType === 'business' && state.businesses.length === 0) return { ok: false, message: 'وام کسب‌وکار فقط برای صاحب یک کسب‌وکار فعال قابل دریافت است.' };
   const principal = loanType === 'business' ? 20000000 : 5000000;
-  const monthlyInterestRate = loanType === 'business' ? 0.025 : 0.02;
+  const baseRate = loanType === 'business' ? 0.025 : 0.02;
+  const monthlyInterestRate = Math.max(0.012, baseRate - getBankCustomerTier(state).discountRate);
   const termMonths = loanType === 'business' ? 8 : 6;
   const monthlyPayment = mortgagePaymentFor(principal, monthlyInterestRate, termMonths);
   state.money += principal;
@@ -635,7 +674,7 @@ export function applySecuredBankLoan(state, security = {}) {
   } else {
     return { ok: false, message: 'نوع تضمین معتبر نیست؛ وثیقهٔ ملکی یا ضامن معتبر انتخاب کن.' };
   }
-  const monthlyInterestRate = 0.018;
+  const monthlyInterestRate = Math.max(0.012, 0.018 - getBankCustomerTier(state).discountRate);
   const termMonths = security.kind === 'property' ? 12 : 10;
   const monthlyPayment = mortgagePaymentFor(principal, monthlyInterestRate, termMonths);
   state.money += principal;
@@ -675,6 +714,7 @@ export function payBankLoanInstallment(state) {
   loan.nextDueDay += 30;
   if (wasLate && loan.lastPenaltyDueDay !== dueDay) state.creditScore = Math.max(300, state.creditScore - 10);
   else if (!wasLate) state.creditScore = Math.min(850, state.creditScore + 6);
+  recordCreditPayment(state, wasLate, dueDay);
   if (loan.remainingPrincipal === 0 || loan.remainingPayments === 0) {
     state.bankLoan = null;
     return { ok: true, paid: due, closed: true, creditScore: state.creditScore, message: 'وام بانکی به‌طور کامل تسویه شد. امتیاز اعتباری: ' + state.creditScore.toLocaleString('fa-IR') + '.' };
