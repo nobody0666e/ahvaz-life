@@ -4,6 +4,7 @@ import {
   AHVAZ_ROAD_DATA_CONFIG,
   classifyAhvazRoad,
   inferAhvazRoadWidth,
+  getAhvazRoadSpeedLimitKmh,
   clipRoadSegmentToWorld,
   splitRoadSegmentToChunks
 } from '../src/world/ahvaz-road-data.js';
@@ -66,4 +67,15 @@ test('degenerate streamed road quads do not append geometry or UVs', () => {
   assert.deepEqual(vertices, []);
   assert.deepEqual(uvs, []);
   assert.deepEqual(indices, []);
+});
+
+
+test('mapped OSM maxspeed tags override sensible street-class defaults', () => {
+  assert.equal(getAhvazRoadSpeedLimitKmh({ highway: 'residential' }), 30);
+  assert.equal(getAhvazRoadSpeedLimitKmh({ highway: 'primary' }), 60);
+  assert.equal(getAhvazRoadSpeedLimitKmh({ highway: 'living_street' }), 10);
+  assert.equal(getAhvazRoadSpeedLimitKmh({ highway: 'residential', maxspeed: '50' }), 50);
+  assert.equal(getAhvazRoadSpeedLimitKmh({ highway: 'primary', maxspeed: '25 mph' }), 40.2);
+  assert.equal(getAhvazRoadSpeedLimitKmh({ highway: 'service', maxspeed: 'signals' }), 20);
+  assert.equal(getAhvazRoadSpeedLimitKmh({ highway: 'residential', maxspeed: '250' }), 30);
 });
