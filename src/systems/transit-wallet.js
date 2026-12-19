@@ -44,6 +44,21 @@ export function purchaseTransitMonthlyPass(state, price = TRANSIT_MONTHLY_PASS_P
   return { ok: true, price: cost, ...getTransitPassStatus(state, today), message: 'اشتراک ماهانهٔ بازی برای ۳۰ روز فعال شد.' };
 }
 
+export function recordTransitPassPurchase(state, purchase, timestamp = Date.now()) {
+  if (!state || typeof state !== 'object' || !purchase?.ok) return { ok: false, message: 'رسید اشتراک قابل ثبت نیست.' };
+  const sequence = Math.max(0, Math.floor(Number(state.transitPassReceiptSequence) || 0)) + 1;
+  state.transitPassReceiptSequence = sequence;
+  const receipt = {
+    id: 'AP-' + String(sequence).padStart(6, '0'),
+    price: Math.max(0, Math.floor(Number(purchase.price) || 0)),
+    purchasedAtDay: Math.max(1, Math.floor(Number(purchase.purchasedAtDay) || 1)),
+    expiresAtDay: Math.max(1, Math.floor(Number(purchase.expiresAtDay) || 1)),
+    timestamp: Math.max(0, Number(timestamp) || Date.now())
+  };
+  state.transitPassPurchaseHistory = [...(Array.isArray(state.transitPassPurchaseHistory) ? state.transitPassPurchaseHistory : []), receipt].slice(-10);
+  return { ok: true, receipt };
+}
+
 export function getTransitFare(state = {}, baseFare = DEFAULT_TRANSIT_FARE, position = state) {
   const base = Number.isFinite(Number(baseFare)) ? Math.max(0, Math.floor(Number(baseFare))) : DEFAULT_TRANSIT_FARE;
   const eventDiscount = state?.activeEvent?.id === 'bus-discount';

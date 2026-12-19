@@ -353,3 +353,28 @@ test('bus boarding UI explains neighborhood and event discounts and avoids a sec
   assert.ok(html.includes('payTransitFare(state,5000,state.cityDay??1,origin)'));
   assert.ok(html.includes('payTransitFare(state,5000,state.cityDay??1,busAtStop.to)'));
 });
+
+
+test('monthly pass purchases create separate persistent receipt records', async () => {
+  const { purchaseTransitMonthlyPass, recordTransitPassPurchase, TRANSIT_MONTHLY_PASS_PRICE } = await import('../src/systems/transit-wallet.js');
+  const state = { money: 100000, cityDay: 4, transitPass: null, transitPassReceiptSequence: 0, transitPassPurchaseHistory: [] };
+  const purchase = purchaseTransitMonthlyPass(state, TRANSIT_MONTHLY_PASS_PRICE, 4);
+  assert.equal(purchase.ok, true);
+  const recorded = recordTransitPassPurchase(state, purchase, 123456);
+  assert.equal(recorded.ok, true);
+  assert.equal(recorded.receipt.id, 'AP-000001');
+  assert.equal(recorded.receipt.price, TRANSIT_MONTHLY_PASS_PRICE);
+  assert.equal(state.transitPassPurchaseHistory.length, 1);
+  assert.equal(state.money, 20000);
+});
+
+test('monthly pass receipt history survives save loading and is capped at ten records', async () => {
+  const { createSaveSystem } = await import('../src/core/save-system.js');
+  const records = Array.from({ length: 12 }, (_, i) => ({ id: 'AP-' + String(i + 1).padStart(6, '0'), price: 80000, purchasedAtDay: i + 1, expiresAtDay: i + 30, timestamp: i + 100 }));
+  const storage = { value: null, getItem() { return this.value; }, setItem(_key, value) { this.value = value; } };
+  const save = createSaveSystem(storage);
+  save.save({ transitPassReceiptSequence: 12, transitPassPurchaseHistory: records });
+  const loaded = save.load();
+  assert.equal(loaded.transitPassPurchaseHistory.length, 10);
+  assert.equal(loaded.transitPassPurchaseHistory[0].id, 'AP-000003');
+});
