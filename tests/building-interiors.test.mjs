@@ -82,3 +82,25 @@ test('residential buildings keep residential furniture generation', () => {
   assert.equal(layout.usage, 'residential');
   assert.ok(layout.furniture.some(item => item.type === 'sofa'));
 });
+
+test('large residential footprints generate a separate furnished bathroom', () => {
+  const largeHome = {
+    id: 'large-home-bathroom',
+    points: [[0, 0], [16, 0], [16, 14], [0, 14]],
+    tags: { building: 'house' }
+  };
+  const layout = buildBuildingInteriorLayout(largeHome);
+  assert.deepEqual(layout.rooms.map(room => room.type), ['living', 'bedroom', 'kitchen', 'bathroom']);
+  const scene = createBuildingInteriorScene(fakeThree(), layout);
+  const names = scene.children.map(mesh => mesh.name);
+  assert.ok(names.includes('BATHROOM_SHOWER_GLASS'));
+  assert.ok(names.includes('BATHROOM_SINK_BASIN'));
+  assert.ok(names.includes('BATHROOM_TOILET_BASE'));
+  assert.ok(names.includes('INTERIOR_PARTITION_HORIZONTAL'));
+  assert.ok(names.includes('INTERIOR_PARTITION_VERTICAL'));
+});
+
+test('small residential footprints keep a compact plan without forcing a bathroom', () => {
+  const layout = buildBuildingInteriorLayout(footprint);
+  assert.ok(!layout.rooms.some(room => room.type === 'bathroom'));
+});
