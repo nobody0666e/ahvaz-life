@@ -1,5 +1,5 @@
 import {AHVAZ_BUILDING_CONFIG,getAhvazBuildingChunkKey,findNearestAhvazBuilding} from './ahvaz-building-data.js';
-import { buildFacadeWindowTransforms, buildFacadeDoorTransforms, buildRoofParapetTransforms, buildFacadeBalconyTransforms, buildFacadeACTransforms, buildCommercialFrontTransforms, buildCommercialSignTransforms, buildCommercialFrameTransforms } from './building-facades.js';
+import { buildFacadeWindowTransforms, buildFacadeDoorTransforms, buildRoofParapetTransforms, buildFacadeBalconyTransforms, buildFacadeACTransforms, buildCommercialFrontTransforms, buildCommercialSignTransforms, buildCommercialFrameTransforms, buildCommercialEntryTransforms } from './building-facades.js';
 import { sampleTerrainHeight } from './terrain-heightfield.js';
 import { buildRooftopWaterTankTransforms } from './rooftop-equipment.js';
 import { getBuildingArchetype, getBuildingQualityProfile } from './building-archetypes.js';
@@ -174,6 +174,8 @@ export async function createAhvazBuildingStreaming({THREE,scene,heightGrid=null,
   const awningMaterial=new THREE.MeshStandardMaterial({color:0xb76f45,roughness:.82,metalness:0});
   const shopSignMaterial=new THREE.MeshStandardMaterial({color:0xe4d6b8,roughness:.72,metalness:.04});
   const shopFrameMaterial=new THREE.MeshStandardMaterial({color:0x343b3c,roughness:.58,metalness:.22});
+  const shopDoorGlassMaterial=new THREE.MeshStandardMaterial({color:0x315d70,roughness:.2,metalness:.18,emissive:0x0b1c25,emissiveIntensity:.1});
+  const shopDoorHandleMaterial=new THREE.MeshStandardMaterial({color:0xb5b8b2,roughness:.28,metalness:.82});
   const tankMaterial=new THREE.MeshStandardMaterial({color:0xd9dedb,roughness:.76,metalness:.02});
   const tankCapMaterial=new THREE.MeshStandardMaterial({color:0xbfc8c5,roughness:.7,metalness:.03});
   const cache=new Map();let centerKey=null;
@@ -207,6 +209,10 @@ export async function createAhvazBuildingStreaming({THREE,scene,heightGrid=null,
         const shopWindows=makeFacadeDetails(THREE,commercialFronts,storefrontMaterial,'AHVAZ_OSM_COMMERCIAL_FRONT_WINDOWS',heightGrid);if(shopWindows)group.add(shopWindows);
         const frameTransforms=buildCommercialFrameTransforms(chunk.buildings||[],{maxTotal:2500});
         const shopFrames=makeFacadeDetails(THREE,frameTransforms,shopFrameMaterial,'AHVAZ_OSM_COMMERCIAL_FRAME_BARS',heightGrid);if(shopFrames)group.add(shopFrames);
+        const entryTransforms=buildCommercialEntryTransforms(chunk.buildings||[],{maxTotal:3000});
+        const entryGlass=makeFacadeDetails(THREE,entryTransforms.filter(item=>item.kind==='glass'),shopDoorGlassMaterial,'AHVAZ_OSM_COMMERCIAL_ENTRY_GLASS',heightGrid);if(entryGlass)group.add(entryGlass);
+        const entryFrames=makeFacadeDetails(THREE,entryTransforms.filter(item=>item.kind==='frame'),shopFrameMaterial,'AHVAZ_OSM_COMMERCIAL_ENTRY_FRAMES',heightGrid);if(entryFrames)group.add(entryFrames);
+        const entryHandles=makeFacadeDetails(THREE,entryTransforms.filter(item=>item.kind==='handle'),shopDoorHandleMaterial,'AHVAZ_OSM_COMMERCIAL_ENTRY_HANDLES',heightGrid);if(entryHandles)group.add(entryHandles);
         const awningTransforms=commercialFronts.map(item=>({x:item.awningX,y:item.awningY,z:item.awningZ,yaw:item.awningYaw,width:item.awningWidth,height:item.awningHeight,depth:item.awningDepth}));
         const awnings=makeFacadeDetails(THREE,awningTransforms,awningMaterial,'AHVAZ_OSM_COMMERCIAL_AWNINGS',heightGrid);if(awnings)group.add(awnings);
         const signTransforms=buildCommercialSignTransforms(chunk.buildings||[],{maxTotal:500});
@@ -219,6 +225,7 @@ export async function createAhvazBuildingStreaming({THREE,scene,heightGrid=null,
         group.userData.acUnitInstances=acUnits?.count||acUnits?.userData?.instanceCount||0;
         group.userData.commercialFrontInstances=shopWindows?.count||shopWindows?.userData?.instanceCount||0;
         group.userData.commercialFrameInstances=shopFrames?.count||shopFrames?.userData?.instanceCount||0;
+        group.userData.commercialEntryInstances=entryGlass?.count||entryGlass?.userData?.instanceCount||0;
         group.userData.awningInstances=awnings?.count||awnings?.userData?.instanceCount||0;
         group.userData.commercialSignInstances=signPanels?.count||signPanels?.userData?.instanceCount||0;
         group.userData.buildingMeshes=group.children.filter(child=>child.name.startsWith('AHVAZ_OSM_BUILDING_')).length;
@@ -232,11 +239,11 @@ export async function createAhvazBuildingStreaming({THREE,scene,heightGrid=null,
       if(Math.abs(x0-cx)>cacheRadiusChunks||Math.abs(z0-cz)>cacheRadiusChunks){group.traverse(o=>{if(o.geometry)o.geometry.dispose();});group.parent?.remove(group);cache.delete(key);}
     }
     activeFootprints=nextFootprints;
-    onProgress({status:'ready',centerChunk:next,visibleChunks:wanted.size,cachedChunks:cache.size,collisionFootprints:activeFootprints.length,facadeWindowInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.facadeWindowInstances||0),0),facadeDoorInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.facadeDoorInstances||0),0),roofParapetInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.roofParapetInstances||0),0),balconyInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.balconyInstances||0),0),rooftopWaterTankInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.rooftopWaterTankInstances||0),0),acUnitInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.acUnitInstances||0),0),commercialFrontInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.commercialFrontInstances||0),0),commercialFrameInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.commercialFrameInstances||0),0),awningInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.awningInstances||0),0),commercialSignInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.commercialSignInstances||0),0),buildingMeshes:[...cache.values()].reduce((sum,group)=>sum+(group.userData.buildingMeshes||0),0)});
+    onProgress({status:'ready',centerChunk:next,visibleChunks:wanted.size,cachedChunks:cache.size,collisionFootprints:activeFootprints.length,facadeWindowInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.facadeWindowInstances||0),0),facadeDoorInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.facadeDoorInstances||0),0),roofParapetInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.roofParapetInstances||0),0),balconyInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.balconyInstances||0),0),rooftopWaterTankInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.rooftopWaterTankInstances||0),0),acUnitInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.acUnitInstances||0),0),commercialFrontInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.commercialFrontInstances||0),0),commercialFrameInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.commercialFrameInstances||0),0),commercialEntryInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.commercialEntryInstances||0),0),awningInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.awningInstances||0),0),commercialSignInstances:[...cache.values()].reduce((sum,group)=>sum+(group.userData.commercialSignInstances||0),0),buildingMeshes:[...cache.values()].reduce((sum,group)=>sum+(group.userData.buildingMeshes||0),0)});
     return true;
   }
   function setExteriorVisible(visible){for(const group of cache.values())group.visible=Boolean(visible);}
-  function destroy(){for(const group of cache.values()){group.traverse(o=>{if(o.geometry)o.geometry.dispose();});group.parent?.remove(group);}cache.clear();material.dispose();windowMaterial.dispose();doorMaterial.dispose();roofMaterial.dispose();balconyMaterial.dispose();balconyRailMaterial.dispose();acMaterial.dispose();storefrontMaterial.dispose();awningMaterial.dispose();shopSignMaterial.dispose();shopFrameMaterial.dispose();tankMaterial.dispose();tankCapMaterial.dispose();}
+  function destroy(){for(const group of cache.values()){group.traverse(o=>{if(o.geometry)o.geometry.dispose();});group.parent?.remove(group);}cache.clear();material.dispose();windowMaterial.dispose();doorMaterial.dispose();roofMaterial.dispose();balconyMaterial.dispose();balconyRailMaterial.dispose();acMaterial.dispose();storefrontMaterial.dispose();awningMaterial.dispose();shopSignMaterial.dispose();shopFrameMaterial.dispose();shopDoorGlassMaterial.dispose();shopDoorHandleMaterial.dispose();tankMaterial.dispose();tankCapMaterial.dispose();}
   onProgress({status:'loaded',...stats});
   return {stats,update,destroy,setExteriorVisible,findNearestBuilding(point,options={}){return findNearestAhvazBuilding(data.chunks,point,options);},get centerChunk(){return centerKey;},get cachedChunkCount(){return cache.size;},get footprints(){return activeFootprints;}};
 }
