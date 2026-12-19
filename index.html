@@ -330,6 +330,7 @@ import { findNearestAhvazBench } from "./src/world/urban-furniture.js";
 import { findNearestAhvazBusStop, collectAhvazBusStopRecords, isAhvazMappedBusTerminal } from "./src/world/bus-stop-structures.js";
 import { findAhvazBusRoadRoute } from "./src/world/bus-stop-structures.js";
 import { createAhvazBusTrip, advanceAhvazBusTrip, sampleAhvazBusTrip, getAhvazBusTripNextStop } from "./src/systems/bus-transit.js";
+import { advanceAhvazBusDoor, getAhvazBusDoorPanelOffset } from "./src/systems/bus-doors.js";
 import { getTransitFare, topUpTransitWallet, payTransitFare, ensureTransitCardId, recordTransitTrip, getTransitPassStatus, purchaseTransitMonthlyPass, TRANSIT_MONTHLY_PASS_PRICE } from "./src/systems/transit-wallet.js";
 import { createAhvazRoadStreaming } from "./src/world/ahvaz-road-streaming.js";
 import { createAhvazBuildingStreaming } from "./src/world/ahvaz-building-streaming.js";
@@ -760,6 +761,7 @@ let playerRig=createHumanoid({seed:initialCharacterProfile.seed,height:initialCh
 const player=new T.Group();player.name='AHVAZ_PLAYER_AVATAR';player.add(playerRig.object);
 let playerLocomotion=new Locomotion(playerRig);const playerVelocity=new T.Vector3();
 scene.add(player);player.position.set(state.x,0,state.z);
+let playerBusDoorAmount=0;
 busVisual=new T.Group();busVisual.name='AHVAZ_CITY_BUS';
 const busBody=new T.Mesh(new T.BoxGeometry(2.45,2.25,7.2),new T.MeshStandardMaterial({color:0xf0c94b,roughness:.72}));
 busBody.position.y=1.65;busVisual.add(busBody);
@@ -769,6 +771,18 @@ const busGlass=new T.Mesh(new T.BoxGeometry(2.47,.9,6.4),new T.MeshStandardMater
 busGlass.position.y=2.15;busVisual.add(busGlass);
 const busFront=new T.Mesh(new T.BoxGeometry(2.46,.92,.12),new T.MeshStandardMaterial({color:0x263746,roughness:.3}));
 busFront.position.set(0,2.12,3.62);busVisual.add(busFront);
+// Sliding passenger-side doors, shared by the player bus and cloned autonomous buses.
+const busDoorMat=new T.MeshStandardMaterial({color:0x263746,roughness:.38,metalness:.12});
+for(const door of [{name:'AHVAZ_BUS_DOOR_FRONT',z:1.28,direction:1},{name:'AHVAZ_BUS_DOOR_REAR',z:1.78,direction:-1}]){
+ const panel=new T.Mesh(new T.BoxGeometry(.075,1.42,.46),busDoorMat);panel.name=door.name;
+ panel.position.set(1.245,1.45,door.z);panel.userData.closedZ=door.z;panel.userData.slideDirection=door.direction;busVisual.add(panel);
+}
+function setAhvazBusDoorAmount(root,amount){
+ const progress=Number.isFinite(amount)?Math.max(0,Math.min(1,amount)):0;
+ for(const panel of root.children){if(!panel.name?.startsWith('AHVAZ_BUS_DOOR_'))continue;
+  panel.position.z=panel.userData.closedZ+getAhvazBusDoorPanelOffset(panel.userData.slideDirection,progress);
+ }
+}
 for(const wx of [-1.22,1.22])for(const wz of [-2.35,2.35]){
  const wheel=new T.Mesh(new T.CylinderGeometry(.48,.48,.22,12),new T.MeshStandardMaterial({color:0x202326,roughness:.9}));
  wheel.rotation.z=Math.PI/2;wheel.position.set(wx,.48,wz);busVisual.add(wheel);
@@ -844,7 +858,7 @@ function ensureAutonomousCityBuses(){
   const body=visual.children[0];
   if(body?.material){body.material=body.material.clone();body.material.color.setHex(autonomousBusLineColors[lineIndex]);}
   scene.add(visual);
-  const bus={lineIndex,visual,trip:null,from:null,to:null,capacity:8,routeSign:createAutonomousBusRouteSign(visual,lineIndex),launchDelaySeconds:lineIndex*35,retrySeconds:0};
+  const bus={lineIndex,visual,trip:null,from:null,to:null,capacity:8,doorAmount:0,routeSign:createAutonomousBusRouteSign(visual,lineIndex),launchDelaySeconds:lineIndex*35,retrySeconds:0};
   autonomousCityBuses.push(bus);
  }
 }
@@ -865,8 +879,9 @@ function updateAutonomousCityBuses(dt){
   const busId='city-'+bus.lineIndex;
   if(sample){
    bus.visual.position.set(sample.x,0,sample.z);bus.visual.rotation.y=sample.yaw;
+   bus.doorAmount=advanceAhvazBusDoor(bus.doorAmount,sample.stopped,step);setAhvazBusDoorAmount(bus.visual,bus.doorAmount);
    citizenAI?.setTransitBusPosition(sample,busId);
-   if(sample.stopped&&sample.stop?.id!==bus.trip.announcedStopId){
+   if(sample.stopped&&bus.doorAmount>=1&&sample.stop?.id!==bus.trip.announcedStopId){
     bus.trip.announcedStopId=sample.stop.id;
     const boarded=citizenAI?.boardAtBusStop(sample.stop,{capacity:bus.capacity,radius:18,busId})||0;
     bus.trip.lastStopBoarded=boarded;
@@ -1201,8 +1216,8 @@ function frame(){
  updateAutonomousCityBuses(dt);
  if(activeBusTrip){
   const done=advanceAhvazBusTrip(activeBusTrip,dt),sample=sampleAhvazBusTrip(activeBusTrip);
-  if(sample){player.position.set(sample.x,player.position.y,sample.z);player.rotation.y=sample.yaw;busVisual.position.set(sample.x,player.position.y,sample.z);busVisual.rotation.y=sample.yaw;citizenAI?.setTransitBusPosition(sample);if(sample.stopped&&sample.stop?.id!==activeBusTrip.announcedStopId){activeBusTrip.announcedStopId=sample.stop.id;const boarded=citizenAI?.boardAtBusStop(sample.stop)||0;say('اتوبوس در ایستگاه «'+sample.stop.name+'» توقف کرد؛ '+boarded+' مسافر سوار شدند.');}}
-  if(done){const completed=activeBusTrip;activeBusTrip=null;const dropped=citizenAI?.disembarkAtBusStop(completed.to)||0;busAtStop=completed;busVisual.visible=true;player.visible=false;advanceCityMinutes(state,completed.durationSeconds/60);if(completed.returning){popup('پایان سفر برگشت','به ایستگاه مبدأ برگشتی. برای ادامهٔ گشت‌وگذار از اتوبوس پیاده شو.',[{label:'پیاده شدن',action:'leaveBus'}]);say('به ایستگاه مبدأ رسیدی.')}else{popup('به مقصد رسیدی','در ایستگاه مقصد هستی. می‌توانی پیاده شوی یا با پرداخت کرایهٔ جداگانه به ایستگاه مبدأ برگردی.',[{label:'پیاده شدن',action:'leaveBus'},{label:'سفر برگشت · ۵٬۰۰۰ تومان',action:'returnBus'}]);say('به ایستگاه مقصد رسیدی؛ '+dropped+' مسافر پیاده شدند.')}update();saveGame();}
+  if(sample){player.position.set(sample.x,player.position.y,sample.z);player.rotation.y=sample.yaw;busVisual.position.set(sample.x,player.position.y,sample.z);busVisual.rotation.y=sample.yaw;playerBusDoorAmount=advanceAhvazBusDoor(playerBusDoorAmount,sample.stopped,dt);setAhvazBusDoorAmount(busVisual,playerBusDoorAmount);citizenAI?.setTransitBusPosition(sample);if(sample.stopped&&playerBusDoorAmount>=1&&sample.stop?.id!==activeBusTrip.announcedStopId){activeBusTrip.announcedStopId=sample.stop.id;const boarded=citizenAI?.boardAtBusStop(sample.stop)||0;say('اتوبوس در ایستگاه «'+sample.stop.name+'» توقف کرد؛ '+boarded+' مسافر سوار شدند.');}}
+  if(done){const completed=activeBusTrip;activeBusTrip=null;playerBusDoorAmount=1;setAhvazBusDoorAmount(busVisual,1);const dropped=citizenAI?.disembarkAtBusStop(completed.to)||0;busAtStop=completed;busVisual.visible=true;player.visible=false;advanceCityMinutes(state,completed.durationSeconds/60);if(completed.returning){popup('پایان سفر برگشت','به ایستگاه مبدأ برگشتی. برای ادامهٔ گشت‌وگذار از اتوبوس پیاده شو.',[{label:'پیاده شدن',action:'leaveBus'}]);say('به ایستگاه مبدأ رسیدی.')}else{popup('به مقصد رسیدی','در ایستگاه مقصد هستی. می‌توانی پیاده شوی یا با پرداخت کرایهٔ جداگانه به ایستگاه مبدأ برگردی.',[{label:'پیاده شدن',action:'leaveBus'},{label:'سفر برگشت · ۵٬۰۰۰ تومان',action:'returnBus'}]);say('به ایستگاه مقصد رسیدی؛ '+dropped+' مسافر پیاده شدند.')}update();saveGame();}
  }
  dx=player.position.x-oldX;dz=player.position.z-oldZ;
  state.x=player.position.x;state.z=player.position.z;
