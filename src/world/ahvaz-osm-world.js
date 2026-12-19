@@ -6,6 +6,7 @@ import { buildAhvazUrbanFurnitureTransforms } from './urban-furniture.js';
 import { buildAhvazRiverbankGeometry } from './riverbank-geometry.js';
 import { buildMappedBridgeDeckGeometry } from './bridge-deck-geometry.js';
 import { buildCommercialSignTransforms } from './building-facades.js';
+import { getAhvazRoadSpeedLimitKmh } from './ahvaz-road-data.js';
 import { sampleTerrainRibbonHeights, sampleTerrainHeight, conformFlatVerticesToTerrain } from './terrain-heightfield.js';
 // Exact, data-driven Ahvaz street network and building footprints.
 // Geometry is positioned directly from OpenStreetMap coordinates (ODbL 1.0).
@@ -200,8 +201,9 @@ export function buildRoadNetwork(roads, nodes) {
       edgeKeys.add(key);
       const cost = Math.hypot(a.x - b.x, a.z - b.z);
       if (cost < 0.1) continue;
-      a.edges.push({ id: b.id, cost });
-      b.edges.push({ id: a.id, cost });
+      const speedLimitKmh = getAhvazRoadSpeedLimitKmh(way.tags || {});
+      a.edges.push({ id: b.id, cost, speedLimitKmh });
+      b.edges.push({ id: a.id, cost, speedLimitKmh });
     }
   }
   const pois = [...(nodes || new Map()).values()]
