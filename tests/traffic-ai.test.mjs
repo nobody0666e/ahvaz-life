@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getAhvazRouteSpeedLimit, getAhvazTrafficSignalPhase, getAhvazSignalMovementLimit, synchronizeTrafficSignalControllers, getAhvazPedestrianCrossingApproach, getAhvazPedestrianStopLimit, getAhvazPedestrianCrossingId, isAhvazPedestrianCrossingOccupied, shouldAhvazBusWaitAtSignal, getAhvazVehicleFollowingLimit, getAhvazVehicleFollowingSpeed, createAhvazTrafficRandom, getAhvazRouteTurnIntent, getAhvazVehicleLightState, isAhvazVehicleBraking, hasAhvazPlayerCompletedTurn, applyAhvazVehicleLightState, shouldAhvazVehicleRecoverFromStall, getAhvazJunctionYieldDirective, createAhvazTrafficSpatialIndex } from '../src/systems/traffic-ai.js';
+import { getAhvazRouteSpeedLimit, getAhvazTrafficSignalPhase, getAhvazSignalMovementLimit, synchronizeTrafficSignalControllers, getAhvazPedestrianCrossingApproach, getAhvazPedestrianStopLimit, getAhvazPedestrianCrossingId, isAhvazPedestrianCrossingOccupied, shouldAhvazBusWaitAtSignal, getAhvazVehicleFollowingLimit, getAhvazVehicleFollowingSpeed, createAhvazTrafficRandom, getAhvazRouteTurnIntent, getAhvazVehicleLightState, isAhvazVehicleBraking, hasAhvazPlayerCompletedTurn, applyAhvazVehicleLightState, shouldAhvazVehicleRecoverFromStall, getAhvazJunctionYieldDirective, createAhvazTrafficSpatialIndex, getAhvazParkingCapacity, classifyAhvazParkingFacility, createAhvazParkingRegistry, reserveAhvazParkingSpot, releaseAhvazParkingSpot } from '../src/systems/traffic-ai.js';
 test('mapped signal phases cycle green, amber, then red',()=>{const signal={phaseOffset:0};assert.equal(getAhvazTrafficSignalPhase(signal,0),'green');assert.equal(getAhvazTrafficSignalPhase(signal,15),'amber');assert.equal(getAhvazTrafficSignalPhase(signal,18),'red');assert.equal(getAhvazTrafficSignalPhase(signal,36),'green');});
 test('signal offsets are deterministic and wrap across cycles',()=>{const signal={phaseOffset:7.5};assert.equal(getAhvazTrafficSignalPhase(signal,0),'green');assert.equal(getAhvazTrafficSignalPhase(signal,8),'amber');assert.equal(getAhvazTrafficSignalPhase(signal,11),'red');assert.equal(getAhvazTrafficSignalPhase(signal,28.5),'green');});
 
@@ -211,4 +211,43 @@ test('traffic route speed uses the strictest mapped road segment and converts km
  assert.ok(Math.abs(getAhvazRouteSpeedLimit(route)-20/3.6)<1e-12);
  assert.ok(Math.abs(getAhvazRouteSpeedLimit([{id:'a'},{id:'b'}])-40/3.6)<1e-12);
  assert.ok(Math.abs(getAhvazRouteSpeedLimit(route,60)-20/3.6)<1e-12);
+});
+
+
+test('parking capacity reads mapped OSM tags and clamps unsafe values',()=>{
+ assert.equal(getAhvazParkingCapacity({'parking:spaces':'18'}),18);
+ assert.equal(getAhvazParkingCapacity({capacity:'999'}),200);
+ assert.equal(getAhvazParkingCapacity({}),4);
+});
+test('parking facility classification distinguishes mapped lots, garages and street parking',()=>{
+ assert.equal(classifyAhvazParkingFacility({amenity:'parking'}),'surface');
+ assert.equal(classifyAhvazParkingFacility({amenity:'parking',parking:'underground'}),'underground');
+ assert.equal(classifyAhvazParkingFacility({building:'garage'}),'building-garage');
+ assert.equal(classifyAhvazParkingFacility({'parking:lane':'parallel'}),'street');
+ assert.equal(classifyAhvazParkingFacility({amenity:'cafe'}),null);
+});
+test('parking reservations are unique, capacity-limited, idempotent and released on exit',()=>{
+ const registry=createAhvazParkingRegistry([
+  {id:'lot-a',x:0,z:0,tags:{amenity:'parking','parking:spaces':'2'}},
+  {id:'not-parking',x:1,z:1,tags:{amenity:'cafe'}}
+ ]);
+ const first=reserveAhvazParkingSpot(registry,'car-1',{x:0,z:0},30);
+ const same=reserveAhvazParkingSpot(registry,'car-1',{x:1,z:1},30);
+ assert.equal(first.id,same.id);
+ const second=reserveAhvazParkingSpot(registry,'car-2',{x:0,z:0},30);
+ assert.ok(second);
+ assert.notEqual(first.id,second.id);
+ assert.equal(reserveAhvazParkingSpot(registry,'car-3',{x:0,z:0},30),null);
+ assert.equal(releaseAhvazParkingSpot(registry,'car-1'),true);
+ assert.equal(releaseAhvazParkingSpot(registry,'car-1'),false);
+ assert.ok(reserveAhvazParkingSpot(registry,'car-3',{x:0,z:0},30));
+});
+test('parking registry ignores malformed facilities and respects search radius',()=>{
+ const registry=createAhvazParkingRegistry([
+  {id:'bad',x:NaN,z:0,tags:{amenity:'parking'}},
+  {id:'far',x:100,z:100,tags:{amenity:'parking','parking:spaces':'1'}}
+ ]);
+ assert.equal(registry.facilities.length,1);
+ assert.equal(reserveAhvazParkingSpot(registry,'car',{x:0,z:0},10),null);
+ assert.equal(releaseAhvazParkingSpot(registry,'missing'),false);
 });
