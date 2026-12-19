@@ -203,6 +203,130 @@ export function createBuildingInteriorScene(THREE, layout, options = {}) {
       addBox('INTERIOR_WAITING_SEAT', furnitureMaterial, item.x, 0.34, item.z, 0.82, 0.62, 0.72);
     }
   }
+
+  // High-detail furnishing pass: every room gets layered, readable furniture rather
+  // than a few placeholder blocks. All dimensions are kept lightweight for runtime.
+  const detailMat = (color, roughness = 0.82, metalness = 0) =>
+    new THREE.MeshStandardMaterial({ color, roughness, metalness });
+  const woodDetail = detailMat(0x76543b);
+  const fabricDetail = detailMat(0x667b83);
+  const paleDetail = detailMat(0xe9e0d2);
+  const darkDetail = detailMat(0x303b40, 0.58);
+  const metalDetail = detailMat(0x9ca5a5, 0.36, 0.62);
+  const glassDetail = detailMat(0x6d9eae, 0.2, 0.16);
+  const ceramicDetail = detailMat(0xd8d5cc, 0.28);
+  const greenDetail = detailMat(0x587a56);
+  const addDetail = (name, mat, x, y, z, sx, sy, sz) =>
+    addBox(name, mat, x, y, z, sx, sy, sz);
+
+  // Door casing, handle and a small threshold make the entrance legible.
+  const door = layout.entrance || { x: centerX, z: minZ, width: 1, side: 'north' };
+  const doorY = Math.min(2.15, wallHeight - 0.25);
+  if (door.side === 'north' || door.side === 'south') {
+    const z = door.side === 'north' ? minZ - 0.025 : maxZ + 0.025;
+    addDetail('INTERIOR_DOOR_FRAME_LEFT', woodDetail, door.x - door.width / 2 - 0.055, doorY / 2, z, 0.11, doorY, 0.12);
+    addDetail('INTERIOR_DOOR_FRAME_RIGHT', woodDetail, door.x + door.width / 2 + 0.055, doorY / 2, z, 0.11, doorY, 0.12);
+    addDetail('INTERIOR_DOOR_LINTEL', woodDetail, door.x, doorY + 0.055, z, door.width + 0.22, 0.11, 0.12);
+    addDetail('INTERIOR_DOOR_HANDLE', metalDetail, door.x + door.width * 0.34, 1.02, z + (door.side === 'north' ? 0.09 : -0.09), 0.055, 0.055, 0.16);
+    addDetail('INTERIOR_ENTRY_THRESHOLD', ceramicDetail, door.x, 0.025, z, door.width + 0.16, 0.05, 0.28);
+  } else {
+    const x = door.side === 'west' ? minX - 0.025 : maxX + 0.025;
+    addDetail('INTERIOR_DOOR_FRAME_LEFT', woodDetail, x, doorY / 2, door.z - door.width / 2 - 0.055, 0.12, doorY, 0.11);
+    addDetail('INTERIOR_DOOR_FRAME_RIGHT', woodDetail, x, doorY / 2, door.z + door.width / 2 + 0.055, 0.12, doorY, 0.11);
+    addDetail('INTERIOR_DOOR_LINTEL', woodDetail, x, doorY + 0.055, door.z, 0.12, 0.11, door.width + 0.22);
+    addDetail('INTERIOR_DOOR_HANDLE', metalDetail, x + (door.side === 'west' ? 0.09 : -0.09), 1.02, door.z + door.width * 0.34, 0.16, 0.055, 0.055);
+    addDetail('INTERIOR_ENTRY_THRESHOLD', ceramicDetail, x, 0.025, door.z, 0.28, 0.05, door.width + 0.16);
+  }
+
+  // Repeated ceiling fixtures and wall trim add scale cues to otherwise empty rooms.
+  const lightCount = Math.max(1, Math.min(4, Math.floor((width * depth) / 22)));
+  for (let i = 0; i < lightCount; i++) {
+    const lx = minX + width * (i + 1) / (lightCount + 1);
+    addDetail('INTERIOR_CEILING_LIGHT_' + i, paleDetail, lx, wallHeight - 0.12, centerZ, 0.42, 0.08, 0.42);
+    addDetail('INTERIOR_LIGHT_TRIM_' + i, metalDetail, lx, wallHeight - 0.18, centerZ, 0.52, 0.035, 0.52);
+  }
+  const baseY = 0.09, baseH = 0.14;
+  addDetail('INTERIOR_BASEBOARD_NORTH', trimMaterial, centerX, baseY, minZ + 0.10, width - 0.25, baseH, 0.08);
+  addDetail('INTERIOR_BASEBOARD_SOUTH', trimMaterial, centerX, baseY, maxZ - 0.10, width - 0.25, baseH, 0.08);
+  addDetail('INTERIOR_BASEBOARD_WEST', trimMaterial, minX + 0.10, baseY, centerZ, 0.08, baseH, depth - 0.25);
+  addDetail('INTERIOR_BASEBOARD_EAST', trimMaterial, maxX - 0.10, baseY, centerZ, 0.08, baseH, depth - 0.25);
+
+  // A glazed window and frame on each usable long facade. These are inferred
+  // architectural details, not claims about surveyed openings in OSM data.
+  if (width > 5.2 && depth > 4.2) {
+    const wx = centerX;
+    const wz = minZ + 0.045;
+    addDetail('INTERIOR_WINDOW_GLASS_NORTH', glassDetail, wx, Math.min(1.75, wallHeight * 0.58), wz, Math.min(1.65, width * 0.28), 1.05, 0.055);
+    addDetail('INTERIOR_WINDOW_SILL_NORTH', paleDetail, wx, 1.18, wz + 0.06, Math.min(1.9, width * 0.32), 0.10, 0.18);
+    addDetail('INTERIOR_WINDOW_MULLION_NORTH', metalDetail, wx, 1.72, wz + 0.04, 0.045, 1.05, 0.06);
+  }
+
+  for (const room of layout.rooms) {
+    const rx = room.x, rz = room.z;
+    if (room.type === 'living') {
+      addDetail('LIVING_ROOM_RUG', fabricDetail, rx, 0.105, rz + 0.72, Math.min(2.8, room.width * 0.48), 0.035, Math.min(2.0, room.depth * 0.34));
+      addDetail('LIVING_COFFEE_TABLE_TOP', woodDetail, rx, 0.48, rz + 0.72, 1.15, 0.10, 0.62);
+      for (const dx of [-0.48, 0.48]) for (const dz of [0.48, 0.96])
+        addDetail('LIVING_COFFEE_TABLE_LEG', metalDetail, rx + dx, 0.27, rz + dz, 0.055, 0.42, 0.055);
+      addDetail('LIVING_TV_CONSOLE', woodDetail, rx + room.width * 0.30, 0.42, rz - room.depth * 0.28, Math.min(1.8, room.width * 0.34), 0.78, 0.42);
+      addDetail('LIVING_TV_SCREEN', darkDetail, rx + room.width * 0.30, 1.15, rz - room.depth * 0.28, Math.min(1.35, room.width * 0.26), 0.72, 0.07);
+      addDetail('LIVING_SOFA_CUSHION_A', paleDetail, rx - room.width * 0.18, 0.64, rz - 0.12, 0.48, 0.16, 0.52);
+      addDetail('LIVING_SOFA_CUSHION_B', paleDetail, rx - room.width * 0.18 + 0.56, 0.64, rz - 0.12, 0.48, 0.16, 0.52);
+      addDetail('LIVING_SIDE_TABLE', woodDetail, rx - room.width * 0.34, 0.38, rz + 0.08, 0.48, 0.72, 0.48);
+      addDetail('LIVING_TABLE_LAMP_BASE', metalDetail, rx - room.width * 0.34, 0.79, rz + 0.08, 0.18, 0.10, 0.18);
+      addDetail('LIVING_TABLE_LAMP_SHADE', paleDetail, rx - room.width * 0.34, 1.02, rz + 0.08, 0.32, 0.34, 0.32);
+      addDetail('LIVING_PLANT_POT', ceramicDetail, rx + room.width * 0.36, 0.28, rz + room.depth * 0.30, 0.34, 0.48, 0.34);
+      addDetail('LIVING_PLANT_FOLIAGE', greenDetail, rx + room.width * 0.36, 0.72, rz + room.depth * 0.30, 0.62, 0.58, 0.62);
+    } else if (room.type === 'bedroom') {
+      addDetail('BED_HEADBOARD', woodDetail, rx, 0.92, rz - 1.02, 1.95, 1.35, 0.16);
+      addDetail('BED_PILLOW_LEFT', paleDetail, rx - 0.43, 0.58, rz - 0.66, 0.68, 0.16, 0.42);
+      addDetail('BED_PILLOW_RIGHT', paleDetail, rx + 0.43, 0.58, rz - 0.66, 0.68, 0.16, 0.42);
+      addDetail('BED_BEDSIDE_LEFT', woodDetail, rx - 1.35, 0.38, rz - 0.70, 0.48, 0.72, 0.48);
+      addDetail('BED_BEDSIDE_RIGHT', woodDetail, rx + 1.35, 0.38, rz - 0.70, 0.48, 0.72, 0.48);
+      addDetail('BED_WARDROBE_BODY', woodDetail, rx + room.width * 0.34, 1.05, rz + room.depth * 0.25, 1.25, 2.1, 0.62);
+      addDetail('BED_WARDROBE_DOOR_A', paleDetail, rx + room.width * 0.34 - 0.30, 1.05, rz + room.depth * 0.25 - 0.33, 0.56, 1.96, 0.045);
+      addDetail('BED_WARDROBE_DOOR_B', paleDetail, rx + room.width * 0.34 + 0.30, 1.05, rz + room.depth * 0.25 - 0.33, 0.56, 1.96, 0.045);
+      addDetail('BED_DRAWER_CHEST', woodDetail, rx - room.width * 0.30, 0.48, rz + room.depth * 0.28, 0.92, 0.92, 0.48);
+      for (let d = 0; d < 3; d++) addDetail('BED_DRAWER_HANDLE_' + d, metalDetail, rx - room.width * 0.30, 0.24 + d * 0.23, rz + room.depth * 0.03, 0.20, 0.035, 0.055);
+    } else if (room.type === 'kitchen') {
+      addDetail('KITCHEN_UPPER_CABINET_A', paleDetail, rx - 0.60, 2.05, rz - 0.48, 0.82, 0.72, 0.38);
+      addDetail('KITCHEN_UPPER_CABINET_B', paleDetail, rx + 0.36, 2.05, rz - 0.48, 0.82, 0.72, 0.38);
+      addDetail('KITCHEN_COUNTERTOP', paleDetail, rx, 0.98, rz, 2.0, 0.10, 0.72);
+      addDetail('KITCHEN_SINK_BASIN', metalDetail, rx - 0.45, 1.04, rz, 0.58, 0.055, 0.40);
+      addDetail('KITCHEN_SINK_TAP', metalDetail, rx - 0.45, 1.22, rz - 0.18, 0.06, 0.32, 0.06);
+      addDetail('KITCHEN_HOB', darkDetail, rx + 0.48, 1.04, rz, 0.62, 0.055, 0.52);
+      for (let b = 0; b < 4; b++) addDetail('KITCHEN_HOB_BURNER_' + b, metalDetail, rx + 0.32 + (b % 2) * 0.30, 1.09, rz - 0.12 + Math.floor(b / 2) * 0.24, 0.13, 0.035, 0.13);
+      addDetail('KITCHEN_FRIDGE_BODY', paleDetail, rx + room.width * 0.34, 1.02, rz + room.depth * 0.24, 0.78, 2.04, 0.72);
+      addDetail('KITCHEN_FRIDGE_FREEZER_LINE', metalDetail, rx + room.width * 0.34, 1.38, rz + room.depth * 0.24 - 0.37, 0.72, 0.035, 0.035);
+      addDetail('KITCHEN_FRIDGE_HANDLE', metalDetail, rx + room.width * 0.34 + 0.26, 1.02, rz + room.depth * 0.24 - 0.39, 0.045, 0.48, 0.045);
+      addDetail('KITCHEN_MICROWAVE', darkDetail, rx - room.width * 0.30, 1.48, rz - room.depth * 0.20, 0.62, 0.38, 0.42);
+    }
+  }
+
+  // Retail stock, café seating and waiting-area details are category-specific.
+  for (let i = 0; i < layout.furniture.length; i++) {
+    const item = layout.furniture[i];
+    if (item.type === 'display-shelf') {
+      for (let level = 0; level < 4; level++) {
+        addDetail('SHOP_SHELF_STOCK_' + i + '_' + level, level % 2 ? greenDetail : paleDetail,
+          item.x, 0.34 + level * 0.39, item.z - 0.62, 0.52, 0.18, 0.34);
+        addDetail('SHOP_SHELF_PRICE_TAG_' + i + '_' + level, paleDetail,
+          item.x + 0.28, 0.34 + level * 0.39, item.z - 0.62, 0.08, 0.07, 0.035);
+      }
+    } else if (item.type === 'dining-table') {
+      for (const dx of [-0.78, 0.78]) {
+        addDetail('CAFE_CHAIR_SEAT', fabricDetail, item.x + dx, 0.46, item.z, 0.48, 0.12, 0.48);
+        addDetail('CAFE_CHAIR_BACK', woodDetail, item.x + dx, 0.80, item.z - 0.20, 0.48, 0.64, 0.10);
+      }
+      addDetail('CAFE_TABLE_CENTERPIECE', greenDetail, item.x, 0.86, item.z, 0.20, 0.22, 0.20);
+    } else if (item.type === 'service-counter') {
+      addDetail('SERVICE_POS_TERMINAL', darkDetail, item.x + 0.55, 1.12, item.z - 0.16, 0.28, 0.24, 0.20);
+      addDetail('SERVICE_COUNTER_DISPLAY', glassDetail, item.x - 0.45, 0.88, item.z - 0.18, 0.62, 0.32, 0.34);
+    } else if (item.type === 'waiting-seat') {
+      addDetail('WAITING_SEAT_BACK', fabricDetail, item.x, 0.78, item.z - 0.28, 0.82, 0.48, 0.16);
+    }
+  }
+
   group.userData = { buildingId: layout.buildingId, estimated: true, usage: layout.usage || 'residential', commercialCategory: layout.commercialCategory || null, roomCount: layout.rooms.length, interactables: layout.furniture.map((item, index) => ({ id: item.type + '-' + index, type: item.type, x: item.x, z: item.z })) };
   group.visible = false;
   return group;
