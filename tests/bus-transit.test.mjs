@@ -184,6 +184,17 @@ test('mapped terminals expose three numbered in-game boarding platforms', () => 
 });
 
 
+test('autonomous buses render seated passengers and animate occupied seats from live per-bus counts', () => {
+  const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes("person.name='AHVAZ_BUS_PASSENGER'"));
+  assert.ok(html.includes('function createBusPassengerVisuals(visual)'));
+  assert.ok(html.includes('function updateBusPassengerVisuals(bus,dt)'));
+  assert.ok(html.includes("getTransitBusPassengerCount('city-'+bus.lineIndex)"));
+  assert.ok(html.includes('passengerSeats:collectBusPassengerVisuals(visual)'));
+  assert.ok(html.includes('seat.root.visible=occupied'));
+  assert.ok(html.includes('seat.torso.scale.y=breath'));
+});
+
 test('citizen AI exposes isolated per-bus passenger counts for live capacity displays', () => {
   const ai = readFileSync(new URL('../src/systems/citizen-ai.js', import.meta.url), 'utf8');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
