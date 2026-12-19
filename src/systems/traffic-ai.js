@@ -302,6 +302,90 @@ export function shouldAhvazVehicleRecoverFromStall(stuckSeconds, cooldownSeconds
   return stuckSeconds >= threshold && cooldownSeconds <= 0 && speed <= minimum;
 }
 
+
+// Deterministic parking registry for mapped OSM lots and building garages.
+export function getAhvazParkingCapacity(tags = {}, fallback = 4) {
+  const values = [tags['parking:spaces'], tags['capacity'], tags['building:parking:spaces']];
+  for (const raw of values) {
+    const value = Number.parseInt(String(raw ?? '').trim(), 10);
+    if (Number.isFinite(value) && value > 0) return Math.max(1, Math.min(200, value));
+  }
+  return Number.isFinite(fallback) ? Math.max(1, Math.min(200, Math.trunc(fallback))) : 4;
+}
+
+export function classifyAhvazParkingFacility(tags = {}) {
+  if (tags.amenity === 'parking') return tags.parking === 'underground' ? 'underground' : 'surface';
+  if (tags.amenity === 'parking_entrance' || tags.parking === 'underground') return 'garage';
+  if (tags.building === 'garage' || tags.building === 'parking') return 'building-garage';
+  if (tags['parking:lane'] && tags['parking:lane'] !== 'no') return 'street';
+  return null;
+}
+
+export function createAhvazParkingRegistry(facilities = []) {
+  const entries = [];
+  for (const facility of Array.isArray(facilities) ? facilities : []) {
+    if (!facility || facility.id == null || !Number.isFinite(facility.x) || !Number.isFinite(facility.z)) continue;
+    const tags = facility.tags || {};
+    const kind = classifyAhvazParkingFacility(tags);
+    if (!kind) continue;
+    const capacity = getAhvazParkingCapacity(tags, facility.capacity ?? 4);
+    const slots = Array.from({ length: capacity }, (_, index) => {
+      const column = index % 5, row = Math.floor(index / 5);
+      return {
+        id: String(facility.id) + ':' + (index + 1),
+        facilityId: String(facility.id),
+        x: facility.x + (column - Math.min(2, (capacity - 1) % 5 / 2)) * 2.6,
+        z: facility.z + row * 5.2,
+        occupiedBy: null
+      };
+    });
+    entries.push({ id: String(facility.id), kind, capacity, slots });
+  }
+  return { facilities: entries, reservations: new Map() };
+}
+
+export function reserveAhvazParkingSpot(registry, vehicleId, position, maxDistance = 250) {
+  if (!registry || !(registry.reservations instanceof Map) || vehicleId == null ||
+      !Number.isFinite(position?.x) || !Number.isFinite(position?.z)) return null;
+  const key = String(vehicleId);
+  const existingId = registry.reservations.get(key);
+  if (existingId) {
+    for (const facility of registry.facilities || []) {
+      const slot = facility.slots.find(item => item.id === existingId);
+      if (slot) return { ...slot, facilityKind: facility.kind };
+    }
+    registry.reservations.delete(key);
+  }
+  const limit = Number.isFinite(maxDistance) ? Math.max(0, maxDistance) : 250;
+  let nearest = null;
+  for (const facility of registry.facilities || []) for (const slot of facility.slots || []) {
+    if (slot.occupiedBy != null) continue;
+    const distance = Math.hypot(slot.x - position.x, slot.z - position.z);
+    if (distance > limit || (nearest && distance >= nearest.distance)) continue;
+    nearest = { facility, slot, distance };
+  }
+  if (!nearest) return null;
+  nearest.slot.occupiedBy = key;
+  registry.reservations.set(key, nearest.slot.id);
+  return { ...nearest.slot, distance: nearest.distance, facilityKind: nearest.facility.kind };
+}
+
+export function releaseAhvazParkingSpot(registry, vehicleId) {
+  if (!registry || !(registry.reservations instanceof Map) || vehicleId == null) return false;
+  const key = String(vehicleId), slotId = registry.reservations.get(key);
+  if (!slotId) return false;
+  for (const facility of registry.facilities || []) {
+    const slot = facility.slots.find(item => item.id === slotId);
+    if (slot && slot.occupiedBy === key) {
+      slot.occupiedBy = null;
+      registry.reservations.delete(key);
+      return true;
+    }
+  }
+  registry.reservations.delete(key);
+  return false;
+}
+
 export async function createTrafficSimulation(cars, roadNetwork, trafficSignals = []) {
   trafficSignals=synchronizeTrafficSignalControllers(trafficSignals);
   const junctionNodes = (Array.isArray(roadNetwork?.nodes) ? roadNetwork.nodes : [])
