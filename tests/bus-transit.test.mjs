@@ -189,7 +189,7 @@ test('autonomous buses render seated passengers and animate occupied seats from 
   assert.ok(html.includes("person.name='AHVAZ_BUS_PASSENGER'"));
   assert.ok(html.includes('function createBusPassengerVisuals(visual)'));
   assert.ok(html.includes('function updateBusPassengerVisuals(bus,dt,busId='));
-  assert.ok(html.includes("getTransitBusPassengerCount('city-'+bus.lineIndex)"));
+  assert.ok(html.includes("const passengers=citizenAI?.getTransitBusPassengerCount('city-'+item.bus.lineIndex)||0"));
   assert.ok(html.includes("updateBusPassengerVisuals(playerBusPassengerState,dt,'player')"));
   assert.ok(html.includes('getTransitBusPassengerCount(busId)'));
   assert.ok(html.includes('passengerSeats:collectBusPassengerVisuals(visual)'));

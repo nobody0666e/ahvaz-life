@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFacadeWindowTransforms, buildFacadeDoorTransforms, buildRoofParapetTransforms, buildFacadeBalconyTransforms, buildFacadeACTransforms, buildCommercialFrontTransforms, buildCommercialSignTransforms, buildCommercialFrameTransforms } from '../src/world/building-facades.js';
+import { buildFacadeWindowTransforms, buildFacadeDoorTransforms, buildRoofParapetTransforms, buildFacadeBalconyTransforms, buildFacadeACTransforms, buildCommercialFrontTransforms, buildCommercialSignTransforms, buildCommercialFrameTransforms, buildCommercialEntryTransforms } from '../src/world/building-facades.js';
 import { buildBuildingInteriorLayout } from '../src/world/building-interiors.js';
 
 const house = { id: 'h1', height: 6.4, points: [[0,0],[12,0],[12,9],[0,9]] };
@@ -177,4 +177,34 @@ test('commercial storefront frame bars divide mapped glazing and remain bounded'
   assert.ok(frames.every(item => item.width > 0 && item.height > 0 && item.depth > 0));
   assert.equal(buildCommercialFrameTransforms(shops, { maxTotal: 2 }).length, 2);
   assert.deepEqual(buildCommercialFrameTransforms(shops, { maxTotal: 0 }), []);
+});
+
+
+test('commercial entries include glazed door, metal frame and pull handle', () => {
+  const shops = [
+    { ...house, id: 'entry-market', tags: { shop: 'convenience' } },
+    { ...house, id: 'entry-home', tags: { building: 'residential' }, points: house.points.map(([x,z]) => [x + 20,z]) }
+  ];
+  const entries = buildCommercialEntryTransforms(shops);
+  assert.equal(entries.length, 6);
+  assert.ok(entries.every(item => item.id === 'entry-market'));
+  assert.equal(entries.filter(item => item.kind === 'glass').length, 1);
+  assert.equal(entries.filter(item => item.kind === 'frame').length, 4);
+  assert.equal(entries.filter(item => item.kind === 'handle').length, 1);
+  assert.ok(entries.every(item => item.width > 0 && item.height > 0 && item.depth > 0));
+  const front = buildCommercialFrontTransforms(shops)[0];
+  const glass = entries.find(item => item.kind === 'glass');
+  assert.ok(glass.y > 0 && glass.y < front.height + 1);
+  assert.equal(glass.yaw, front.yaw);
+});
+
+test('commercial entry details are deterministic and respect total limits', () => {
+  const shops = Array.from({ length: 8 }, (_, index) => ({
+    ...house, id: 'entry-' + index, tags: { shop: 'supermarket' },
+    points: house.points.map(([x,z]) => [x + index * 20,z])
+  }));
+  assert.deepEqual(buildCommercialEntryTransforms(shops), buildCommercialEntryTransforms(shops));
+  assert.equal(buildCommercialEntryTransforms(shops, { maxTotal: 7 }).length, 7);
+  assert.deepEqual(buildCommercialEntryTransforms(shops, { maxTotal: 0 }), []);
+  assert.deepEqual(buildCommercialEntryTransforms([{ ...house, tags: { building: 'residential' } }]), []);
 });
