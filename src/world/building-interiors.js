@@ -31,9 +31,10 @@ export function buildBuildingInteriorLayout(building, options = {}) {
   // Split larger footprints into simple connected rooms while preserving a clear circulation strip.
   if (splitX && splitZ) {
     rooms.splice(0, 1,
-      { id: 'living', type: 'living', x: minX + width * 0.28, z: centerZ, width: width * 0.54, depth: usableDepth },
+      { id: 'living', type: 'living', x: minX + width * 0.28, z: minZ + depth * 0.28, width: width * 0.54, depth: depth * 0.54 },
       { id: 'bedroom', type: 'bedroom', x: minX + width * 0.77, z: minZ + depth * 0.28, width: width * 0.40, depth: depth * 0.52 },
-      { id: 'kitchen', type: 'kitchen', x: minX + width * 0.77, z: minZ + depth * 0.77, width: width * 0.40, depth: depth * 0.40 }
+      { id: 'kitchen', type: 'kitchen', x: minX + width * 0.28, z: minZ + depth * 0.77, width: width * 0.54, depth: depth * 0.40 },
+      { id: 'bathroom', type: 'bathroom', x: minX + width * 0.77, z: minZ + depth * 0.77, width: width * 0.40, depth: depth * 0.40 }
     );
   } else if (splitX) {
     rooms.splice(0, 1,
@@ -181,11 +182,20 @@ export function createBuildingInteriorScene(THREE, layout, options = {}) {
   addVerticalWall('INTERIOR_WALL_WEST', minX);
   addVerticalWall('INTERIOR_WALL_EAST', maxX);
 
-  // Interior partitions are deliberately low-count to keep mobile rendering inexpensive.
-  for (const room of layout.rooms.slice(1)) {
-    const dividerX = room.x - room.width / 2;
-    if (dividerX > minX + 1.4 && dividerX < maxX - 1.4) {
-      addBox('INTERIOR_PARTITION', wallMaterial, dividerX, midY, room.z, wallThickness, wallHeight, Math.min(room.depth, depth * 0.72));
+  // A connected two-by-two room plan for larger homes: two central partitions
+  // separate living, bedroom, kitchen and bathroom zones without blocking the entry.
+  if (layout.rooms.some(room => room.type === 'bathroom')) {
+    addBox('INTERIOR_PARTITION_VERTICAL', wallMaterial, centerX, midY, centerZ, wallThickness, wallHeight, depth * 0.88);
+    addBox('INTERIOR_PARTITION_HORIZONTAL', wallMaterial, centerX, midY, centerZ, width * 0.88, wallHeight, wallThickness);
+    addBox('INTERIOR_PARTITION_DOOR_LIVING', trimMaterial, centerX - 0.04, 1.02, centerZ - 0.16, 0.09, 2.04, 0.82);
+    addBox('INTERIOR_BATHROOM_PRIVACY_WALL', wallMaterial, maxX - width * 0.20, midY, centerZ + depth * 0.02, wallThickness, wallHeight, depth * 0.38);
+  } else {
+    // Smaller footprints retain a simple open circulation plan.
+    for (const room of layout.rooms.slice(1)) {
+      const dividerX = room.x - room.width / 2;
+      if (dividerX > minX + 1.4 && dividerX < maxX - 1.4) {
+        addBox('INTERIOR_PARTITION', wallMaterial, dividerX, midY, room.z, wallThickness, wallHeight, Math.min(room.depth, depth * 0.72));
+      }
     }
   }
   for (const item of layout.furniture) {
@@ -294,6 +304,22 @@ export function createBuildingInteriorScene(THREE, layout, options = {}) {
       addDetail('BED_WARDROBE_DOOR_B', paleDetail, rx + room.width * 0.34 + 0.30, 1.05, rz + room.depth * 0.25 - 0.33, 0.56, 1.96, 0.045);
       addDetail('BED_DRAWER_CHEST', woodDetail, rx - room.width * 0.30, 0.48, rz + room.depth * 0.28, 0.92, 0.92, 0.48);
       for (let d = 0; d < 3; d++) addDetail('BED_DRAWER_HANDLE_' + d, metalDetail, rx - room.width * 0.30, 0.24 + d * 0.23, rz + room.depth * 0.03, 0.20, 0.035, 0.055);
+    } else if (room.type === 'bathroom') {
+      // Ceramic wet-room fixtures with separate controls, glass shower screen and mirror.
+      addDetail('BATHROOM_FLOOR_MAT', ceramicDetail, rx, 0.075, rz, Math.max(1.2, room.width * 0.72), 0.035, Math.max(1.2, room.depth * 0.72));
+      addDetail('BATHROOM_SHOWER_TRAY', paleDetail, rx + room.width * 0.22, 0.13, rz + room.depth * 0.20, 0.95, 0.12, 0.95);
+      addDetail('BATHROOM_SHOWER_GLASS', glassDetail, rx - 0.24, 1.12, rz + room.depth * 0.20, 0.045, 1.95, 0.96);
+      addDetail('BATHROOM_SHOWER_COLUMN', metalDetail, rx + room.width * 0.22, 1.35, rz + room.depth * 0.20, 0.08, 1.65, 0.08);
+      addDetail('BATHROOM_SHOWER_HEAD', metalDetail, rx + room.width * 0.22, 2.12, rz + room.depth * 0.20, 0.34, 0.07, 0.34);
+      addDetail('BATHROOM_VANITY_CABINET', woodDetail, rx - room.width * 0.22, 0.46, rz - room.depth * 0.22, 0.92, 0.82, 0.48);
+      addDetail('BATHROOM_SINK_BASIN', paleDetail, rx - room.width * 0.22, 0.91, rz - room.depth * 0.22, 0.78, 0.14, 0.42);
+      addDetail('BATHROOM_FAUCET', metalDetail, rx - room.width * 0.22, 1.08, rz - room.depth * 0.22 - 0.16, 0.06, 0.28, 0.06);
+      addDetail('BATHROOM_MIRROR', glassDetail, rx - room.width * 0.22, 1.62, rz - room.depth * 0.22 - 0.25, 0.72, 0.92, 0.055);
+      addDetail('BATHROOM_TOILET_BASE', ceramicDetail, rx + room.width * 0.20, 0.22, rz - room.depth * 0.22, 0.48, 0.40, 0.68);
+      addDetail('BATHROOM_TOILET_CISTERN', paleDetail, rx + room.width * 0.20, 0.78, rz - room.depth * 0.22 - 0.22, 0.46, 0.72, 0.18);
+      addDetail('BATHROOM_TOWEL_RAIL', metalDetail, rx - room.width * 0.20, 1.45, rz + room.depth * 0.28, 0.62, 0.06, 0.06);
+      addDetail('BATHROOM_TOWEL', paleDetail, rx - room.width * 0.20, 1.22, rz + room.depth * 0.28, 0.42, 0.42, 0.06);
+      addDetail('BATHROOM_FLOOR_DRAIN', metalDetail, rx + room.width * 0.22, 0.10, rz + room.depth * 0.20, 0.12, 0.025, 0.12);
     } else if (room.type === 'kitchen') {
       addDetail('KITCHEN_UPPER_CABINET_A', paleDetail, rx - 0.60, 2.05, rz - 0.48, 0.82, 0.72, 0.38);
       addDetail('KITCHEN_UPPER_CABINET_B', paleDetail, rx + 0.36, 2.05, rz - 0.48, 0.82, 0.72, 0.38);
@@ -307,6 +333,21 @@ export function createBuildingInteriorScene(THREE, layout, options = {}) {
       addDetail('KITCHEN_FRIDGE_HANDLE', metalDetail, rx + room.width * 0.34 + 0.26, 1.02, rz + room.depth * 0.24 - 0.39, 0.045, 0.48, 0.045);
       addDetail('KITCHEN_MICROWAVE', darkDetail, rx - room.width * 0.30, 1.48, rz - room.depth * 0.20, 0.62, 0.38, 0.42);
     }
+  }
+
+  // Multi-storey homes receive an interior stair run and landing. Building height
+  // is approximate, so the stairs are presented as an accessible architectural feature.
+  const storeyHeight = Number(layout.archetype?.storeys || options.storeys || 1);
+  if (Number.isFinite(storeyHeight) && storeyHeight > 1 || Number(options.buildingHeight) >= 6) {
+    const stairX = minX + Math.min(1.2, width * 0.18);
+    const stairZ = maxZ - Math.min(1.2, depth * 0.18);
+    for (let step = 0; step < 10; step++) {
+      addDetail('INTERIOR_STAIR_STEP_' + step, woodDetail,
+        stairX + step * 0.18, 0.10 + step * 0.17, stairZ - step * 0.23,
+        0.92, 0.18, 0.34);
+    }
+    addDetail('INTERIOR_STAIR_LANDING', woodDetail, stairX + 1.05, 1.82, stairZ - 1.38, 1.05, 0.16, 0.92);
+    addDetail('INTERIOR_STAIR_HANDRAIL', metalDetail, stairX + 0.90, 1.35, stairZ - 0.70, 0.07, 1.65, 0.07);
   }
 
   // Retail stock, café seating and waiting-area details are category-specific.
