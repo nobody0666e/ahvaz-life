@@ -215,12 +215,17 @@ function getSignalApproach(vehicle,signals,elapsedSeconds) {
  for(const signal of signals||[]){const dx=signal.x-vehicle.position.x,dz=signal.z-vehicle.position.z,distance=Math.hypot(dx,dz);if(distance<.5||distance>17)continue;const along=(dx*fx+dz*fz)/distance,lateral=Math.abs(dx*fz-dz*fx);if(along<.58||lateral>4.5)continue;if(!nearest||distance<nearest.distance)nearest={distance,phase:getAhvazTrafficSignalPhase(signal,elapsedSeconds,{x:fx,z:fz})};}
  return nearest;
 }
-export function getAhvazJunctionYieldDirective(position, direction, nearbyVehicles, radius = 7) {
+export function getAhvazJunctionYieldDirective(position, direction, nearbyVehicles, radius = 7, junctionNodes = []) {
   const directionLength = Math.hypot(direction?.x || 0, direction?.z || 0);
   if (!Number.isFinite(position?.x) || !Number.isFinite(position?.z) || directionLength < 0.001) return null;
   const fx = direction.x / directionLength;
   const fz = direction.z / directionLength;
   const limit = Number.isFinite(radius) ? Math.max(0, radius) : 7;
+  const intersections = Array.isArray(junctionNodes)
+    ? junctionNodes.filter(node => node && Array.isArray(node.edges) && node.edges.length >= 3 &&
+      Number.isFinite(node.x) && Number.isFinite(node.z) && node.id != null)
+    : [];
+  if (!intersections.length) return null;
   let nearest = null;
   for (const other of Array.isArray(nearbyVehicles) ? nearbyVehicles : []) {
     if (!Number.isFinite(other?.x) || !Number.isFinite(other?.z)) continue;
@@ -239,8 +244,26 @@ export function getAhvazJunctionYieldDirective(position, direction, nearbyVehicl
     if (side >= -0.15) continue;
     const towardUs = (ox * -dx + oz * -dz) / distance;
     if (towardUs < 0.3) continue;
-    if (!nearest || distance < nearest.distance) {
-      nearest = { yield: true, distance, reason: 'vehicle-approaching-from-right' };
+    for (const junction of intersections) {
+      const ownDx = junction.x - position.x;
+      const ownDz = junction.z - position.z;
+      const otherDx = junction.x - other.x;
+      const otherDz = junction.z - other.z;
+      const ownDistance = Math.hypot(ownDx, ownDz);
+      const otherDistance = Math.hypot(otherDx, otherDz);
+      if (ownDistance > limit || otherDistance > limit || ownDistance < 0.35 || otherDistance < 0.35) continue;
+      const ownApproach = (ownDx * fx + ownDz * fz) / ownDistance;
+      const otherApproach = (otherDx * ox + otherDz * oz) / otherDistance;
+      if (ownApproach < 0.35 || otherApproach < 0.35) continue;
+      const priorityDistance = Math.max(ownDistance, otherDistance);
+      if (!nearest || priorityDistance < nearest.distance) {
+        nearest = {
+          yield: true,
+          distance: priorityDistance,
+          junctionId: String(junction.id),
+          reason: 'vehicle-approaching-from-right-at-mapped-junction'
+        };
+      }
     }
   }
   return nearest;
@@ -255,6 +278,9 @@ export function shouldAhvazVehicleRecoverFromStall(stuckSeconds, cooldownSeconds
 
 export async function createTrafficSimulation(cars, roadNetwork, trafficSignals = []) {
   trafficSignals=synchronizeTrafficSignalControllers(trafficSignals);
+  const junctionNodes = (Array.isArray(roadNetwork?.nodes) ? roadNetwork.nodes : [])
+    .filter(node => node && Array.isArray(node.edges) && node.edges.length >= 3 &&
+      Number.isFinite(node.x) && Number.isFinite(node.z) && node.id != null);
   const YUKA = await loadYuka();
   const manager = new YUKA.EntityManager();
   const sourceCars = cars || [];
@@ -416,7 +442,7 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
               : { x: other.forward.x, z: other.forward.z }
           });
         }
-        const junctionYield = getAhvazJunctionYieldDirective(vehicle.position, direction, nearbyVehicles, 7);
+        const junctionYield = getAhvazJunctionYieldDirective(vehicle.position, direction, nearbyVehicles, 7, junctionNodes);
         if (junctionYield) {
           agents[index].waitingAtControl = true;
           const approachFactor = Math.max(0, Math.min(1, (junctionYield.distance - 2.8) / 4.2));
