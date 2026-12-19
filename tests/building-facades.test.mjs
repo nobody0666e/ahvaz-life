@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildFacadeWindowTransforms, buildFacadeDoorTransforms, buildRoofParapetTransforms, buildFacadeBalconyTransforms, buildFacadeACTransforms, buildCommercialFrontTransforms } from '../src/world/building-facades.js';
+import { buildFacadeWindowTransforms, buildFacadeDoorTransforms, buildRoofParapetTransforms, buildFacadeBalconyTransforms, buildFacadeACTransforms, buildCommercialFrontTransforms, buildCommercialSignTransforms } from '../src/world/building-facades.js';
 import { buildBuildingInteriorLayout } from '../src/world/building-interiors.js';
 
 const house = { id: 'h1', height: 6.4, points: [[0,0],[12,0],[12,9],[0,9]] };
@@ -148,4 +148,19 @@ test('commercial storefront generation is deterministic and bounded', () => {
   const second = buildCommercialFrontTransforms(shops, { maxTotal: 4 });
   assert.deepEqual(first, second);
   assert.equal(first.length, 4);
+});
+
+
+test('commercial sign panels align above mapped storefront awnings and stay bounded', () => {
+  const shops = [
+    { ...house, id: 'market', tags: { shop: 'convenience' } },
+    { ...house, id: 'home', tags: { building: 'residential' }, points: house.points.map(([x,z]) => [x + 20,z]) }
+  ];
+  const signs = buildCommercialSignTransforms(shops);
+  const fronts = buildCommercialFrontTransforms(shops);
+  assert.equal(signs.length, 1);
+  assert.equal(signs[0].id, 'market');
+  assert.ok(signs[0].y > fronts[0].awningY);
+  assert.ok(signs[0].width > 0 && signs[0].height > 0 && signs[0].depth > 0);
+  assert.deepEqual(buildCommercialSignTransforms(shops, { maxTotal: 0 }), []);
 });
