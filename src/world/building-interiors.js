@@ -254,36 +254,36 @@ export function createBuildingInteriorScene(THREE, layout, options = {}) {
       addBox('INTERIOR_WAITING_SEAT', furnitureMaterial, item.x, 0.34, item.z, 0.82, 0.62, 0.72);
       addBox('INTERIOR_WAITING_SEAT_BACK', trimMaterial, item.x, 0.78, item.z - 0.28, 0.82, 0.42, 0.14);
     } else if (item.type === 'classroom-board') {
-      addBox('SCHOOL_CLASSROOM_BOARD', darkDetail, item.x, 1.85, item.z, Math.min(3.2, width * 0.58), 1.25, 0.10);
+      addBox('SCHOOL_CLASSROOM_BOARD', furnitureMaterial, item.x, 1.85, item.z, Math.min(3.2, width * 0.58), 1.25, 0.10);
       addBox('SCHOOL_BOARD_TRAY', trimMaterial, item.x, 1.18, item.z - 0.08, Math.min(3.2, width * 0.58), 0.08, 0.18);
     } else if (item.type === 'teacher-desk' || item.type === 'office-desk') {
       addBox(item.type === 'teacher-desk' ? 'SCHOOL_TEACHER_DESK' : 'OFFICE_WORKSTATION_DESK', trimMaterial, item.x, 0.72, item.z, 1.35, 0.12, 0.72);
       addBox('OFFICE_DESK_LEG_A', furnitureMaterial, item.x - 0.56, 0.36, item.z, 0.08, 0.68, 0.62);
       addBox('OFFICE_DESK_LEG_B', furnitureMaterial, item.x + 0.56, 0.36, item.z, 0.08, 0.68, 0.62);
-      addBox('OFFICE_MONITOR', darkDetail, item.x, 1.12, item.z - 0.20, 0.58, 0.42, 0.07);
-      addBox('OFFICE_KEYBOARD', darkDetail, item.x, 0.81, item.z + 0.12, 0.42, 0.035, 0.14);
+      addBox('OFFICE_MONITOR', furnitureMaterial, item.x, 1.12, item.z - 0.20, 0.58, 0.42, 0.07);
+      addBox('OFFICE_KEYBOARD', furnitureMaterial, item.x, 0.81, item.z + 0.12, 0.42, 0.035, 0.14);
     } else if (item.type === 'classroom-desk') {
       addBox('SCHOOL_STUDENT_DESK_TOP', trimMaterial, item.x, 0.72, item.z, 0.92, 0.10, 0.58);
       addBox('SCHOOL_STUDENT_DESK_LEGS', furnitureMaterial, item.x, 0.36, item.z, 0.07, 0.68, 0.48);
-      addBox('SCHOOL_STUDENT_CHAIR', fabricDetail, item.x, 0.42, item.z + 0.52, 0.48, 0.12, 0.46);
+      addBox('SCHOOL_STUDENT_CHAIR', furnitureMaterial, item.x, 0.42, item.z + 0.52, 0.48, 0.12, 0.46);
     } else if (item.type === 'hospital-bed' || item.type === 'hotel-bed') {
       const prefix = item.type === 'hospital-bed' ? 'HOSPITAL' : 'HOTEL';
-      addBox(prefix + '_BED_FRAME', metalDetail, item.x, 0.30, item.z, 1.05, 0.18, 2.05);
-      addBox(prefix + '_BED_MATTRESS', paleDetail, item.x, 0.46, item.z, 0.98, 0.16, 1.92);
-      addBox(prefix + '_BED_PILLOW', paleDetail, item.x, 0.58, item.z - 0.72, 0.72, 0.12, 0.36);
+      addBox(prefix + '_BED_FRAME', trimMaterial, item.x, 0.30, item.z, 1.05, 0.18, 2.05);
+      addBox(prefix + '_BED_MATTRESS', wallMaterial, item.x, 0.46, item.z, 0.98, 0.16, 1.92);
+      addBox(prefix + '_BED_PILLOW', wallMaterial, item.x, 0.58, item.z - 0.72, 0.72, 0.12, 0.36);
       addBox(prefix + '_BED_HEADBOARD', trimMaterial, item.x, 0.78, item.z - 0.98, 1.05, 0.72, 0.10);
     } else if (item.type === 'medical-cart') {
-      addBox('HOSPITAL_MEDICAL_CART_BODY', paleDetail, item.x, 0.55, item.z, 0.78, 0.72, 0.48);
-      addBox('HOSPITAL_MEDICAL_CART_TOP', metalDetail, item.x, 0.94, item.z, 0.84, 0.08, 0.54);
+      addBox('HOSPITAL_MEDICAL_CART_BODY', wallMaterial, item.x, 0.55, item.z, 0.78, 0.72, 0.48);
+      addBox('HOSPITAL_MEDICAL_CART_TOP', trimMaterial, item.x, 0.94, item.z, 0.84, 0.08, 0.54);
     } else if (item.type === 'file-cabinet') {
       addBox('OFFICE_FILE_CABINET', furnitureMaterial, item.x, 1.0, item.z, 0.72, 2.0, 0.62);
       for (let drawer = 0; drawer < 4; drawer++) addBox('OFFICE_FILE_DRAWER_' + drawer, trimMaterial, item.x, 0.28 + drawer * 0.46, item.z - 0.33, 0.64, 0.38, 0.045);
     } else if (item.type === 'industrial-workbench') {
       addBox('INDUSTRIAL_WORKBENCH_TOP', trimMaterial, item.x, 0.92, item.z, 2.2, 0.14, 0.92);
       addBox('INDUSTRIAL_WORKBENCH_BASE', furnitureMaterial, item.x, 0.44, item.z, 1.9, 0.82, 0.72);
-      addBox('INDUSTRIAL_TOOL_CASE', darkDetail, item.x + 0.55, 1.12, item.z, 0.52, 0.24, 0.32);
+      addBox('INDUSTRIAL_TOOL_CASE', furnitureMaterial, item.x + 0.55, 1.12, item.z, 0.52, 0.24, 0.32);
     } else if (item.type === 'storage-rack') {
-      addBox('INDUSTRIAL_STORAGE_RACK_FRAME', metalDetail, item.x, 1.15, item.z, 0.12, 2.3, 2.0);
+      addBox('INDUSTRIAL_STORAGE_RACK_FRAME', trimMaterial, item.x, 1.15, item.z, 0.12, 2.3, 2.0);
       for (let shelf = 0; shelf < 3; shelf++) {
         addBox('INDUSTRIAL_STORAGE_RACK_SHELF_' + shelf, trimMaterial, item.x, 0.45 + shelf * 0.68, item.z, 0.82, 0.08, 1.9);
         addBox('INDUSTRIAL_STORAGE_RACK_CRATE_' + shelf, furnitureMaterial, item.x, 0.68 + shelf * 0.68, item.z - 0.35, 0.56, 0.34, 0.48);
