@@ -117,6 +117,7 @@ export function buildBuildingInteriorLayout(building, options = {}) {
     walls: { height: wallHeight, thickness: wallThickness },
     entrance,
     usage,
+    buildingHeight: Number(building?.height) || wallHeight,
     archetype,
     qualityProfile,
     commercialCategory: shop || amenity || buildingKind || null,
@@ -337,8 +338,8 @@ export function createBuildingInteriorScene(THREE, layout, options = {}) {
 
   // Multi-storey homes receive an interior stair run and landing. Building height
   // is approximate, so the stairs are presented as an accessible architectural feature.
-  const storeyHeight = Number(layout.archetype?.storeys || options.storeys || 1);
-  if (Number.isFinite(storeyHeight) && storeyHeight > 1 || Number(options.buildingHeight) >= 6) {
+  const storeyHeight = Number(options.storeys || layout.buildingHeight / 3 || 1);
+  if ((Number.isFinite(storeyHeight) && storeyHeight > 1) || Number(options.buildingHeight ?? layout.buildingHeight) >= 6) {
     const stairX = minX + Math.min(1.2, width * 0.18);
     const stairZ = maxZ - Math.min(1.2, depth * 0.18);
     for (let step = 0; step < 10; step++) {
