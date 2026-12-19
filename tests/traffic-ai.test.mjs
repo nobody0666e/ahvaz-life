@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { getAhvazTrafficSignalPhase, getAhvazSignalMovementLimit, synchronizeTrafficSignalControllers, getAhvazPedestrianCrossingApproach, getAhvazPedestrianStopLimit, getAhvazPedestrianCrossingId, isAhvazPedestrianCrossingOccupied, shouldAhvazBusWaitAtSignal, getAhvazVehicleFollowingLimit, getAhvazVehicleFollowingSpeed, createAhvazTrafficRandom, getAhvazRouteTurnIntent, getAhvazVehicleLightState, isAhvazVehicleBraking, hasAhvazPlayerCompletedTurn, applyAhvazVehicleLightState, shouldAhvazVehicleRecoverFromStall } from '../src/systems/traffic-ai.js';
+import { getAhvazTrafficSignalPhase, getAhvazSignalMovementLimit, synchronizeTrafficSignalControllers, getAhvazPedestrianCrossingApproach, getAhvazPedestrianStopLimit, getAhvazPedestrianCrossingId, isAhvazPedestrianCrossingOccupied, shouldAhvazBusWaitAtSignal, getAhvazVehicleFollowingLimit, getAhvazVehicleFollowingSpeed, createAhvazTrafficRandom, getAhvazRouteTurnIntent, getAhvazVehicleLightState, isAhvazVehicleBraking, hasAhvazPlayerCompletedTurn, applyAhvazVehicleLightState, shouldAhvazVehicleRecoverFromStall, getAhvazJunctionYieldDirective } from '../src/systems/traffic-ai.js';
 test('mapped signal phases cycle green, amber, then red',()=>{const signal={phaseOffset:0};assert.equal(getAhvazTrafficSignalPhase(signal,0),'green');assert.equal(getAhvazTrafficSignalPhase(signal,15),'amber');assert.equal(getAhvazTrafficSignalPhase(signal,18),'red');assert.equal(getAhvazTrafficSignalPhase(signal,36),'green');});
 test('signal offsets are deterministic and wrap across cycles',()=>{const signal={phaseOffset:7.5};assert.equal(getAhvazTrafficSignalPhase(signal,0),'green');assert.equal(getAhvazTrafficSignalPhase(signal,8),'amber');assert.equal(getAhvazTrafficSignalPhase(signal,11),'red');assert.equal(getAhvazTrafficSignalPhase(signal,28.5),'green');});
 
@@ -161,4 +161,20 @@ test('stalled traffic recovery is suppressed during controls and by cooldown',()
  assert.equal(shouldAhvazVehicleRecoverFromStall(8,2,0),false);
  assert.equal(shouldAhvazVehicleRecoverFromStall(8,0,.4),false);
  assert.equal(shouldAhvazVehicleRecoverFromStall(NaN,0,0),false);
+});
+
+test('unsignalized junction yields to a crossing vehicle approaching from the right',()=>{
+ const position={x:0,z:0},direction={x:0,z:1};
+ const fromRight={x:3,z:2,direction:{x:-1,z:0}};
+ const fromLeft={x:-3,z:2,direction:{x:1,z:0}};
+ assert.equal(getAhvazJunctionYieldDirective(position,direction,[fromRight])?.yield,true);
+ assert.equal(getAhvazJunctionYieldDirective(position,direction,[fromLeft]),null);
+});
+test('junction priority ignores parallel, distant, receding and invalid traffic',()=>{
+ const position={x:0,z:0},direction={x:0,z:1};
+ assert.equal(getAhvazJunctionYieldDirective(position,direction,[{x:2,z:2,direction:{x:0,z:1}}]),null);
+ assert.equal(getAhvazJunctionYieldDirective(position,direction,[{x:3,z:12,direction:{x:-1,z:0}}]),null);
+ assert.equal(getAhvazJunctionYieldDirective(position,direction,[{x:3,z:2,direction:{x:1,z:0}}]),null);
+ assert.equal(getAhvazJunctionYieldDirective(position,direction,[{x:3,z:2,direction:{x:0,z:0}}]),null);
+ assert.equal(getAhvazJunctionYieldDirective({x:NaN,z:0},direction,[]),null);
 });
