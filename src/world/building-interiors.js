@@ -52,11 +52,17 @@ export function buildBuildingInteriorLayout(building, options = {}) {
   const shop = String(tags.shop || '').trim().toLowerCase();
   const amenity = String(tags.amenity || '').trim().toLowerCase();
   const buildingKind = String(tags.building || '').trim().toLowerCase();
+  const officeKind = String(tags.office || '').trim().toLowerCase();
   const commercialKinds = new Set(['commercial', 'retail', 'supermarket']);
-  const usage = shop ? 'shop'
+  const usage = shop ? (shop === 'chemist' ? 'pharmacy' : 'shop')
+    : ['school', 'university', 'college', 'kindergarten'].includes(amenity) || ['school', 'university', 'college'].includes(buildingKind) ? 'school'
+    : ['hospital', 'clinic', 'doctors', 'dentist'].includes(amenity) || ['hospital', 'clinic'].includes(buildingKind) ? 'hospital'
+    : amenity === 'hotel' || buildingKind === 'hotel' || buildingKind === 'guest_house' ? 'hotel'
+    : officeKind || buildingKind === 'office' ? 'office'
+    : ['industrial', 'warehouse', 'factory'].includes(buildingKind) || amenity === 'workshop' ? 'industrial'
     : ['restaurant', 'fast_food'].includes(amenity) ? 'restaurant'
     : amenity === 'cafe' ? 'cafe'
-    : amenity === 'pharmacy' || shop === 'chemist' ? 'pharmacy'
+    : amenity === 'pharmacy' ? 'pharmacy'
     : amenity === 'bank' ? 'bank'
     : commercialKinds.has(buildingKind) ? 'shop'
     : 'residential';
@@ -80,6 +86,34 @@ export function buildBuildingInteriorLayout(building, options = {}) {
         const column = index % 2, row = Math.floor(index / 2);
         furniture.push({ type: 'dining-table', x: centerX + (column ? 1 : -1) * Math.min(2.2, width * 0.22), z: centerZ + (row ? 1 : -1) * Math.min(1.8, depth * 0.2), rotation: 0 });
       }
+    } else if (usage === 'school') {
+      furniture.push({ type: 'classroom-board', x: centerX, z: minZ + 0.9, rotation: 0 });
+      furniture.push({ type: 'teacher-desk', x: centerX, z: minZ + 2.0, rotation: 0 });
+      const columns = Math.max(1, Math.min(3, Math.floor(width / 2.8)));
+      const rows = Math.max(1, Math.min(3, Math.floor(depth / 2.8)));
+      for (let row = 0; row < rows; row++) for (let column = 0; column < columns; column++) {
+        furniture.push({ type: 'classroom-desk', x: centerX + (column - (columns - 1) / 2) * 2.1, z: minZ + 3.5 + row * 1.8, rotation: 0 });
+      }
+    } else if (usage === 'hospital') {
+      furniture.push({ type: 'service-counter', x: centerX, z: minZ + 0.9, rotation: 0 });
+      for (let index = 0; index < Math.max(1, Math.min(3, Math.floor(width / 3.2))); index++) {
+        furniture.push({ type: 'hospital-bed', x: minX + width * (index + 1) / (Math.max(1, Math.min(3, Math.floor(width / 3.2))) + 1), z: centerZ + 0.7, rotation: 0 });
+      }
+      furniture.push({ type: 'medical-cart', x: centerX, z: maxZ - 1.1, rotation: 0 });
+    } else if (usage === 'office') {
+      for (let index = 0; index < Math.max(1, Math.min(4, Math.floor(width / 2.8))); index++) {
+        furniture.push({ type: 'office-desk', x: minX + width * (index + 1) / (Math.max(1, Math.min(4, Math.floor(width / 2.8))) + 1), z: centerZ, rotation: 0 });
+      }
+      furniture.push({ type: 'file-cabinet', x: maxX - 0.8, z: minZ + 1.0, rotation: 0 });
+    } else if (usage === 'hotel') {
+      furniture.push({ type: 'service-counter', x: centerX, z: minZ + 0.9, rotation: 0 });
+      furniture.push({ type: 'lobby-seat', x: centerX - 1.4, z: centerZ + 0.8, rotation: 0 });
+      furniture.push({ type: 'lobby-seat', x: centerX + 1.4, z: centerZ + 0.8, rotation: 0 });
+      furniture.push({ type: 'hotel-bed', x: centerX, z: maxZ - 1.7, rotation: 0 });
+    } else if (usage === 'industrial') {
+      furniture.push({ type: 'industrial-workbench', x: centerX, z: centerZ, rotation: 0 });
+      furniture.push({ type: 'storage-rack', x: minX + 1.0, z: centerZ, rotation: 0 });
+      furniture.push({ type: 'storage-rack', x: maxX - 1.0, z: centerZ, rotation: 0 });
     } else if (usage === 'bank') {
       furniture.push({ type: 'service-counter', x: centerX, z: minZ + depth * 0.22, rotation: 0 });
       furniture.push({ type: 'waiting-seat', x: centerX - Math.min(1.8, width * 0.2), z: centerZ, rotation: 0 });
@@ -216,8 +250,44 @@ export function createBuildingInteriorScene(THREE, layout, options = {}) {
     } else if (item.type === 'dining-table') {
       addBox('INTERIOR_DINING_TABLE', trimMaterial, item.x, 0.72, item.z, 1.15, 0.12, 0.9);
       addBox('INTERIOR_DINING_TABLE_LEG', furnitureMaterial, item.x, 0.36, item.z, 0.12, 0.66, 0.12);
-    } else if (item.type === 'waiting-seat') {
+    } else if (item.type === 'waiting-seat' || item.type === 'lobby-seat') {
       addBox('INTERIOR_WAITING_SEAT', furnitureMaterial, item.x, 0.34, item.z, 0.82, 0.62, 0.72);
+      addBox('INTERIOR_WAITING_SEAT_BACK', trimMaterial, item.x, 0.78, item.z - 0.28, 0.82, 0.42, 0.14);
+    } else if (item.type === 'classroom-board') {
+      addBox('SCHOOL_CLASSROOM_BOARD', darkDetail, item.x, 1.85, item.z, Math.min(3.2, width * 0.58), 1.25, 0.10);
+      addBox('SCHOOL_BOARD_TRAY', trimMaterial, item.x, 1.18, item.z - 0.08, Math.min(3.2, width * 0.58), 0.08, 0.18);
+    } else if (item.type === 'teacher-desk' || item.type === 'office-desk') {
+      addBox(item.type === 'teacher-desk' ? 'SCHOOL_TEACHER_DESK' : 'OFFICE_WORKSTATION_DESK', trimMaterial, item.x, 0.72, item.z, 1.35, 0.12, 0.72);
+      addBox('OFFICE_DESK_LEG_A', furnitureMaterial, item.x - 0.56, 0.36, item.z, 0.08, 0.68, 0.62);
+      addBox('OFFICE_DESK_LEG_B', furnitureMaterial, item.x + 0.56, 0.36, item.z, 0.08, 0.68, 0.62);
+      addBox('OFFICE_MONITOR', darkDetail, item.x, 1.12, item.z - 0.20, 0.58, 0.42, 0.07);
+      addBox('OFFICE_KEYBOARD', darkDetail, item.x, 0.81, item.z + 0.12, 0.42, 0.035, 0.14);
+    } else if (item.type === 'classroom-desk') {
+      addBox('SCHOOL_STUDENT_DESK_TOP', trimMaterial, item.x, 0.72, item.z, 0.92, 0.10, 0.58);
+      addBox('SCHOOL_STUDENT_DESK_LEGS', furnitureMaterial, item.x, 0.36, item.z, 0.07, 0.68, 0.48);
+      addBox('SCHOOL_STUDENT_CHAIR', fabricDetail, item.x, 0.42, item.z + 0.52, 0.48, 0.12, 0.46);
+    } else if (item.type === 'hospital-bed' || item.type === 'hotel-bed') {
+      const prefix = item.type === 'hospital-bed' ? 'HOSPITAL' : 'HOTEL';
+      addBox(prefix + '_BED_FRAME', metalDetail, item.x, 0.30, item.z, 1.05, 0.18, 2.05);
+      addBox(prefix + '_BED_MATTRESS', paleDetail, item.x, 0.46, item.z, 0.98, 0.16, 1.92);
+      addBox(prefix + '_BED_PILLOW', paleDetail, item.x, 0.58, item.z - 0.72, 0.72, 0.12, 0.36);
+      addBox(prefix + '_BED_HEADBOARD', trimMaterial, item.x, 0.78, item.z - 0.98, 1.05, 0.72, 0.10);
+    } else if (item.type === 'medical-cart') {
+      addBox('HOSPITAL_MEDICAL_CART_BODY', paleDetail, item.x, 0.55, item.z, 0.78, 0.72, 0.48);
+      addBox('HOSPITAL_MEDICAL_CART_TOP', metalDetail, item.x, 0.94, item.z, 0.84, 0.08, 0.54);
+    } else if (item.type === 'file-cabinet') {
+      addBox('OFFICE_FILE_CABINET', furnitureMaterial, item.x, 1.0, item.z, 0.72, 2.0, 0.62);
+      for (let drawer = 0; drawer < 4; drawer++) addBox('OFFICE_FILE_DRAWER_' + drawer, trimMaterial, item.x, 0.28 + drawer * 0.46, item.z - 0.33, 0.64, 0.38, 0.045);
+    } else if (item.type === 'industrial-workbench') {
+      addBox('INDUSTRIAL_WORKBENCH_TOP', trimMaterial, item.x, 0.92, item.z, 2.2, 0.14, 0.92);
+      addBox('INDUSTRIAL_WORKBENCH_BASE', furnitureMaterial, item.x, 0.44, item.z, 1.9, 0.82, 0.72);
+      addBox('INDUSTRIAL_TOOL_CASE', darkDetail, item.x + 0.55, 1.12, item.z, 0.52, 0.24, 0.32);
+    } else if (item.type === 'storage-rack') {
+      addBox('INDUSTRIAL_STORAGE_RACK_FRAME', metalDetail, item.x, 1.15, item.z, 0.12, 2.3, 2.0);
+      for (let shelf = 0; shelf < 3; shelf++) {
+        addBox('INDUSTRIAL_STORAGE_RACK_SHELF_' + shelf, trimMaterial, item.x, 0.45 + shelf * 0.68, item.z, 0.82, 0.08, 1.9);
+        addBox('INDUSTRIAL_STORAGE_RACK_CRATE_' + shelf, furnitureMaterial, item.x, 0.68 + shelf * 0.68, item.z - 0.35, 0.56, 0.34, 0.48);
+      }
     }
   }
 
