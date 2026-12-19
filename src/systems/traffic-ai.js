@@ -22,6 +22,19 @@ export function createAhvazTrafficRandom(seed = 1400) {
   };
 }
 
+export function getAhvazRouteSpeedLimit(route, defaultKmh = 40) {
+  const fallback = Number.isFinite(defaultKmh) ? Math.max(3, Math.min(160, defaultKmh)) : 40;
+  let limit = Infinity;
+  for (let index = 1; index < (Array.isArray(route) ? route.length : 0); index++) {
+    const previous = route[index - 1];
+    const currentId = String(route[index]?.id ?? '');
+    const edge = (previous?.edges || []).find(item => String(item?.id ?? '') === currentId);
+    const value = Number(edge?.speedLimitKmh);
+    if (Number.isFinite(value) && value >= 3 && value <= 160) limit = Math.min(limit, value);
+  }
+  return (Number.isFinite(limit) ? limit : fallback) / 3.6;
+}
+
 export function getAhvazRouteTurnIntent(route, minimumAngle = 28) {
   if (!Array.isArray(route) || route.length < 3) return null;
   const threshold = Number.isFinite(minimumAngle)
@@ -260,7 +273,7 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
     vehicle.updateNeighborhood = true;
     vehicle.neighborhoodRadius = 5.2;
     manager.add(vehicle);
-    return { car, vehicle, destination: null, turnIntent: null, stuckSeconds: 0, recoveryCooldown: 0, waitingAtControl: false };
+    return { car, vehicle, destination: null, turnIntent: null, speedLimit: 40 / 3.6, stuckSeconds: 0, recoveryCooldown: 0, waitingAtControl: false };
   });
 
   function plan(agent) {
@@ -282,6 +295,7 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
     separation.weight = 1.1;
     vehicle.steering.add(separation);
     agent.destination = {x:target.x,z:target.z};
+    agent.speedLimit = getAhvazRouteSpeedLimit(route);
     agent.turnIntent = getAhvazRouteTurnIntent(route);
     car.turnSignal = agent.turnIntent?.direction || null;
     car.turnSignalWaypoint = agent.turnIntent?.waypoint || null;
@@ -354,7 +368,7 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
       for(const signal of trafficSignals){const phase=getAhvazTrafficSignalPhase(signal,elapsedSeconds);if(signal.lights)signal.lights.forEach((light,index)=>{light.material.emissiveIntensity=index===(phase==='red'?0:phase==='amber'?1:2)?1.8:.08;});}
       for(let index=0;index<agents.length;index++){
         const vehicle=agents[index].vehicle;if(!vehicle.active)continue;
-        const baseSpeed=3.2+(index%4)*.65;
+        const baseSpeed=Math.min(8.3+(index%4)*1.1,agents[index].speedLimit);
         const velocityLength=Math.hypot(vehicle.velocity.x,vehicle.velocity.z);
         const direction=velocityLength>.08?{x:vehicle.velocity.x/velocityLength,z:vehicle.velocity.z/velocityLength}:{x:vehicle.forward.x,z:vehicle.forward.z};
         let leaderGap=Infinity,leaderSpeed=0;
@@ -447,7 +461,7 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
           car.turnSignal=null;
           car.turnSignalWaypoint=null;
         }
-        const baseSpeed=3.2+(index%4)*.65;
+        const baseSpeed=Math.min(8.3+(index%4)*1.1,agent.speedLimit);
         const braking=vehicle.maxSpeed<baseSpeed*.94 ||
           (vehicle.velocity.length()<.18 && vehicle.maxSpeed<baseSpeed*.99);
         car.lightState=getAhvazVehicleLightState(car.turnSignal,braking,elapsedSeconds,headlightsEnabled);
