@@ -120,3 +120,53 @@ test('multi-storey mapped buildings receive an interior stair run and landing', 
   assert.ok(names.includes('INTERIOR_STAIR_STEP_9'));
   assert.ok(names.includes('INTERIOR_STAIR_LANDING'));
 });
+
+test('schools receive classroom desks, teacher station and a board', () => {
+  const school = { ...footprint, tags: { amenity: 'school', building: 'school' } };
+  const layout = buildBuildingInteriorLayout(school);
+  assert.equal(layout.usage, 'school');
+  assert.ok(layout.furniture.some(item => item.type === 'classroom-desk'));
+  assert.ok(layout.furniture.some(item => item.type === 'teacher-desk'));
+  assert.ok(layout.furniture.some(item => item.type === 'classroom-board'));
+  const scene = createBuildingInteriorScene(fakeThree(), layout);
+  assert.ok(scene.children.some(mesh => mesh.name === 'SCHOOL_CLASSROOM_BOARD'));
+});
+
+test('clinics and hospitals receive patient beds and a medical cart', () => {
+  const clinic = { ...footprint, tags: { amenity: 'clinic', building: 'hospital' } };
+  const layout = buildBuildingInteriorLayout(clinic);
+  assert.equal(layout.usage, 'hospital');
+  assert.ok(layout.furniture.some(item => item.type === 'hospital-bed'));
+  assert.ok(layout.furniture.some(item => item.type === 'medical-cart'));
+  const scene = createBuildingInteriorScene(fakeThree(), layout);
+  assert.ok(scene.children.some(mesh => mesh.name === 'HOSPITAL_BED_MATTRESS'));
+});
+
+test('offices receive workstations, monitors and filing storage', () => {
+  const office = { ...footprint, tags: { office: 'company', building: 'office' } };
+  const layout = buildBuildingInteriorLayout(office);
+  assert.equal(layout.usage, 'office');
+  assert.ok(layout.furniture.some(item => item.type === 'office-desk'));
+  assert.ok(layout.furniture.some(item => item.type === 'file-cabinet'));
+  const scene = createBuildingInteriorScene(fakeThree(), layout);
+  assert.ok(scene.children.some(mesh => mesh.name === 'OFFICE_MONITOR'));
+});
+
+test('hotels receive reception, lobby seating and guest beds', () => {
+  const hotel = { ...footprint, tags: { tourism: 'hotel', building: 'hotel' } };
+  const layout = buildBuildingInteriorLayout(hotel);
+  assert.equal(layout.usage, 'hotel');
+  assert.ok(layout.furniture.some(item => item.type === 'service-counter'));
+  assert.ok(layout.furniture.some(item => item.type === 'lobby-seat'));
+  assert.ok(layout.furniture.some(item => item.type === 'hotel-bed'));
+});
+
+test('industrial buildings receive workbenches and stocked storage racks', () => {
+  const factory = { ...footprint, tags: { building: 'industrial' } };
+  const layout = buildBuildingInteriorLayout(factory);
+  assert.equal(layout.usage, 'industrial');
+  assert.ok(layout.furniture.some(item => item.type === 'industrial-workbench'));
+  assert.ok(layout.furniture.some(item => item.type === 'storage-rack'));
+  const scene = createBuildingInteriorScene(fakeThree(), layout);
+  assert.ok(scene.children.some(mesh => mesh.name === 'INDUSTRIAL_STORAGE_RACK_CRATE_2'));
+});
