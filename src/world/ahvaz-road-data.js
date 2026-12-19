@@ -76,3 +76,23 @@ export function splitRoadSegmentToChunks(a, b, options = {}) {
   }
   return pieces;
 }
+
+
+const DEFAULT_SPEED_LIMITS_KMH = Object.freeze({
+  motorway: 100, motorway_link: 60, trunk: 80, trunk_link: 50,
+  primary: 60, primary_link: 45, secondary: 50, secondary_link: 40,
+  tertiary: 40, tertiary_link: 30, residential: 30, unclassified: 30,
+  living_street: 10, service: 20, track: 20, cycleway: 20,
+  footway: 5, path: 5, pedestrian: 5, steps: 3, road: 30
+});
+
+export function getAhvazRoadSpeedLimitKmh(tags = {}) {
+  const raw = String(tags.maxspeed || tags['maxspeed:forward'] || '').trim().toLowerCase();
+  const numeric = Number.parseFloat(raw.replace(',', '.'));
+  if (Number.isFinite(numeric) && numeric > 0) {
+    const kmh = /mph|mp\/h/.test(raw) ? numeric * 1.609344 : numeric;
+    if (kmh >= 3 && kmh <= 160) return Math.round(kmh * 10) / 10;
+  }
+  const highway = String(tags.highway || 'road').toLowerCase();
+  return DEFAULT_SPEED_LIMITS_KMH[highway] || 30;
+}
