@@ -1447,6 +1447,23 @@ test('defaulted secured loan can be restructured once during grace period with a
   assert.equal(restructureDefaultedBankLoan(restored).ok, false);
 });
 
+
+
+test('secured loan restructuring credit recovery never exceeds the 650 cap', () => {
+  const state = createLifeState({ money: 200000000, cityDay: 1, creditScore: 700 });
+  assert.equal(purchaseProperty(state, 'apartment_golestan').ok, true);
+  const property = state.properties[0];
+  assert.equal(applySecuredBankLoan(state, { kind: 'property', propertyId: property.id }).ok, true);
+  state.cityDay = state.bankLoan.nextDueDay + 67;
+  advanceCityMinutes(state, 1, () => 1);
+  assert.equal(state.bankLoan.status, 'defaulted');
+  const scoreAfterDefault = state.creditScore;
+  const result = restructureDefaultedBankLoan(state);
+  assert.equal(result.ok, true);
+  assert.equal(state.creditScore, Math.min(650, scoreAfterDefault + 10));
+  assert.ok(state.creditScore <= 650);
+});
+
 test('defaulted loan restructuring is unavailable after grace period or without down payment', () => {
   const state = createLifeState({ money: 200000000, cityDay: 1, creditScore: 650 });
   assert.equal(purchaseProperty(state, 'apartment_golestan').ok, true);
