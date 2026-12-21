@@ -227,6 +227,10 @@ function pickDestination(citizen, network, activity) {
   return pool[Math.floor(citizen.rand() * pool.length)];
 }
 
+export function normalizeCitizenDelta(delta) {
+  return Number.isFinite(delta) ? Math.max(0, Math.min(delta, 0.05)) : 0;
+}
+
 export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork = null, savedState = {} } = {}) {
   const YUKA = await loadYuka();
   const manager = new YUKA.EntityManager();
@@ -429,7 +433,8 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     get onboardPassengers() { return agents.filter(agent => agent.onBus).length; },
     update(delta, nextClock) {
       if (nextClock) setClock(nextClock);
-      manager.update(Math.min(delta, 0.05));
+      const safeDelta = normalizeCitizenDelta(delta);
+      manager.update(safeDelta);
       social.update(clock);
       for (const agent of agents) {
         const { citizen, vehicle } = agent;
@@ -463,7 +468,7 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
         if (citizen.velocity.lengthSq() > 0.0064) {
           citizen.p.rotation.y = Math.atan2(citizen.velocity.x, citizen.velocity.z);
         }
-        citizen.locomotion.update(delta, citizen.velocity);
+        citizen.locomotion.update(safeDelta, citizen.velocity);
       }
     }
   };
