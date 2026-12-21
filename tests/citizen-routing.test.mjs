@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findRoadRoute, findPedestrianCrossingRoute, poiMatches } from '../src/systems/citizen-ai.js';
+import { findRoadRoute, findPedestrianCrossingRoute, normalizeCitizenDelta, poiMatches } from '../src/systems/citizen-ai.js';
 import { readFileSync } from 'node:fs';
 
 function node(id, x, z, edges = []) {
@@ -71,4 +71,17 @@ test('repair technician supports dispatch to a mapped building coordinate',()=>{
   assert.ok(source.includes('function dispatchToPosition(citizenId, point, label'));
   assert.ok(source.includes('destination.snapToRoad && route.length'));
   assert.ok(source.includes('dispatchToPosition,'));
+});
+
+test('normalizeCitizenDelta rejects invalid and negative frame times', () => {
+  for (const delta of [NaN, Infinity, -Infinity, -1, -0.01]) {
+    assert.equal(normalizeCitizenDelta(delta), 0);
+  }
+});
+
+test('normalizeCitizenDelta preserves normal frames and caps long frames', () => {
+  assert.equal(normalizeCitizenDelta(0), 0);
+  assert.equal(normalizeCitizenDelta(1 / 60), 1 / 60);
+  assert.equal(normalizeCitizenDelta(0.05), 0.05);
+  assert.equal(normalizeCitizenDelta(0.8), 0.05);
 });
