@@ -189,7 +189,8 @@ export function findPedestrianCrossingRoute(network, fromPoint, toPoint, crossin
 }
 
 export function poiMatches(poi, activity, role) {
-  const tags = poi.tags || {};
+  if (!poi || typeof poi !== 'object' || Array.isArray(poi)) return false;
+  const tags = poi.tags && typeof poi.tags === 'object' && !Array.isArray(poi.tags) ? poi.tags : {};
   const shop = String(tags.shop || '');
   const amenity = String(tags.amenity || '');
   const office = String(tags.office || '');
