@@ -66,6 +66,16 @@ test('building repair technician routes toward maintenance and hardware POIs', (
   assert.equal(poiMatches({ tags: { amenity: 'cafe' } }, 'work', role), false);
 });
 
+test('poiMatches safely ignores malformed POI records and tags', () => {
+  const role = 'فروشنده';
+  assert.equal(poiMatches(null, 'work', role), false);
+  assert.equal(poiMatches(undefined, 'work', role), false);
+  assert.equal(poiMatches('not-a-poi', 'work', role), false);
+  assert.equal(poiMatches({ tags: null }, 'work', role), false);
+  assert.equal(poiMatches({ tags: 'shop=hardware' }, 'work', role), false);
+  assert.equal(poiMatches({ tags: { shop: 'hardware' } }, 'work', role), true);
+});
+
 test('repair technician supports dispatch to a mapped building coordinate',()=>{
   const source=readFileSync(new URL('../src/systems/citizen-ai.js',import.meta.url),'utf8');
   assert.ok(source.includes('function dispatchToPosition(citizenId, point, label'));
