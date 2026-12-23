@@ -109,6 +109,12 @@ test('next-stop ETA counts intermediate dwell and falls back to the destination'
   assert.equal(destination.etaSeconds, 15);
 });
 
+test('road streaming progress counts only visible chunks while retaining hidden cached chunks', () => {
+  const road = readFileSync(new URL('../src/world/ahvaz-road-streaming.js', import.meta.url), 'utf8');
+  assert.ok(road.includes("const visible=[...cache.values()].filter(group=>group.visible)"));
+  assert.ok(road.includes("visibleChunks:visible.length,cachedChunks:cache.size"));
+});
+
 test('road chunk streaming builds instanced mapped bus-stop shelters and refreshes them with live stop data', () => {
   const road = readFileSync(new URL('../src/world/ahvaz-road-streaming.js', import.meta.url), 'utf8');
   const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
