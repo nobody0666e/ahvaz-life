@@ -3,6 +3,10 @@ import { findRoadRoute } from './citizen-ai.js';
 
 const YUKA_URL = 'https://esm.sh/yuka@0.7.8';
 let yukaPromise;
+
+export function normalizeAhvazTrafficDelta(delta) {
+  return Number.isFinite(delta) ? Math.max(0, Math.min(delta, 0.05)) : 0;
+}
 function loadYuka() {
   if (!yukaPromise) yukaPromise = import(YUKA_URL).then(module => {
     for (const name of ['EntityManager','Vehicle','Path','Vector3','FollowPathBehavior','SeparationBehavior']) {
@@ -415,7 +419,7 @@ export async function createTrafficSimulation(cars, roadNetwork, trafficSignals 
       return nearest;
     },
     update(delta) {
-      const step=Math.min(delta,0.05);elapsedSeconds+=step;
+      const step=normalizeAhvazTrafficDelta(delta);elapsedSeconds+=step;
       for(const [id,expiresAt] of pedestrianRequests)if(expiresAt<=elapsedSeconds)pedestrianRequests.delete(id);
       for(const signal of trafficSignals){const phase=getAhvazTrafficSignalPhase(signal,elapsedSeconds);if(signal.lights)signal.lights.forEach((light,index)=>{light.material.emissiveIntensity=index===(phase==='red'?0:phase==='amber'?1:2)?1.8:.08;});}
       const trafficRecords = agents.filter(agent => agent.vehicle.active).map(agent => {
