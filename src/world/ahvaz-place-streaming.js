@@ -10,19 +10,28 @@ export async function createAhvazPlaceStreaming({
   const size=Number(data.chunkSizeMeters)||AHVAZ_PLACE_CONFIG.chunkSizeMeters;
   const allPois=Object.values(data.chunks).flatMap(chunk=>chunk.pois||[]);
   const stats=Object.freeze({...data.stats,worldSizeMeters:Number(data.worldSizeMeters)||AHVAZ_PLACE_CONFIG.worldSizeMeters,chunkSizeMeters:size});
-  let centerKey=null,lastRadius=null,currentPois=[];
+  let centerKey=null,candidateCenterKey=null,candidateReach=null,candidatePois=[],currentPois=[];
   function update(x,z,radius=chunkRadiusMeters) {
     if(!Number.isFinite(x)||!Number.isFinite(z)||!Number.isFinite(radius)||radius<0) return currentPois;
     const cx=Math.floor(x/size),cz=Math.floor(z/size),key=getAhvazPlaceChunkKey(cx,cz);
-    if(key===centerKey&&radius===lastRadius) return currentPois;
-    centerKey=key;lastRadius=radius;
-    const reach=Math.ceil(radius/size)+1,nearby=[];
-    for(let dx=-reach;dx<=reach;dx++) for(let dz=-reach;dz<=reach;dz++){
-      const chunk=data.chunks[getAhvazPlaceChunkKey(cx+dx,cz+dz)];
-      for(const poi of chunk?.pois||[]){
-        const distance=Math.hypot(poi.x-x,poi.z-z);
-        if(distance<=radius) nearby.push({...poi,distance});
+    const reach=Math.ceil(radius/size)+1;
+    centerKey=key;
+    // Reuse the chunk-neighborhood candidates, but recalculate distances from
+    // the current player position so movement inside one chunk cannot return stale POIs.
+    if(key!==candidateCenterKey||reach!==candidateReach) {
+      const nearby=[];
+      for(let dx=-reach;dx<=reach;dx++) for(let dz=-reach;dz<=reach;dz++){
+        const chunk=data.chunks[getAhvazPlaceChunkKey(cx+dx,cz+dz)];
+        for(const poi of chunk?.pois||[]) nearby.push(poi);
       }
+      candidatePois=nearby;
+      candidateCenterKey=key;
+      candidateReach=reach;
+    }
+    const nearby=[];
+    for(const poi of candidatePois){
+      const distance=Math.hypot(poi.x-x,poi.z-z);
+      if(distance<=radius) nearby.push({...poi,distance});
     }
     nearby.sort((a,b)=>a.distance-b.distance);
     currentPois=nearby;
@@ -34,6 +43,6 @@ export async function createAhvazPlaceStreaming({
     stats,allPois,update,
     get pois(){return currentPois;},
     get centerChunk(){return centerKey;},
-    destroy(){centerKey=null;currentPois=[];}
+    destroy(){centerKey=null;candidateCenterKey=null;candidateReach=null;candidatePois=[];currentPois=[];}
   };
 }
