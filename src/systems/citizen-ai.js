@@ -1,3 +1,4 @@
+import { advanceAhvazPassengerMotion } from './bus-passenger-motion.js';
 import { createNpcSocialSimulation, getNpcActivity } from './npc-social.js';
 // Yuka-backed pedestrian AI: OSM-road routing, daily routines and crowd separation.
 // Yuka is MIT licensed. ANIMA remains responsible for humanoid rigs and animation.
@@ -245,7 +246,7 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
     vehicle.steering.add(new YUKA.WanderBehavior(1.2, 4, 2.4));
     vehicle.steering.add(new YUKA.SeparationBehavior());
     manager.add(vehicle);
-    return { citizen, vehicle, slot: -1, destination: null, reached: false, behavior: null };
+    return { citizen, vehicle, slot: -1, destination: null, reached: false, behavior: null, onBus: false, boarding: null, alighting: null, transitBusId: null };
   });
 
   function routeAgent(agent, activity, forcedDestination = null) {
@@ -350,19 +351,29 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
   function boardAtBusStop(stop, { capacity = 8, radius = 18, busId = 'player' } = {}) {
     if (!Number.isFinite(stop?.x) || !Number.isFinite(stop?.z)) return 0;
     const id = String(busId);
-    const available = agents.filter(agent => !agent.onBus)
+    const available = agents.filter(agent => !agent.onBus && !agent.boarding && !agent.alighting)
       .map(agent => ({ agent, distance: Math.hypot(agent.vehicle.position.x - stop.x, agent.vehicle.position.z - stop.z) }))
       .filter(item => item.distance <= Math.max(1, radius))
       .sort((a, b) => a.distance - b.distance);
-    const onboard = agents.filter(agent => agent.onBus && agent.transitBusId === id).length;
+    const onboard = agents.filter(agent => agent.transitBusId === id && (agent.onBus || agent.boarding)).length;
     const seats = Math.max(0, Math.floor(capacity) - onboard);
+    const busPosition = transitBusPositions.get(id) || { x: stop.x, z: stop.z, yaw: 0 };
     const boarded = available.slice(0, seats);
-    for (const { agent } of boarded) {
+    for (let row = 0; row < boarded.length; row++) {
+      const agent = boarded[row].agent;
+      const side = 1.65 + (row % 3) * 0.42;
+      const forward = 1.45 + Math.floor(row / 3) * 0.38;
+      const yaw = Number.isFinite(busPosition.yaw) ? busPosition.yaw : 0;
+      const target = {
+        x: busPosition.x + Math.cos(yaw) * side + Math.sin(yaw) * forward,
+        z: busPosition.z - Math.sin(yaw) * side + Math.cos(yaw) * forward
+      };
       agent.onBus = true;
       agent.transitBusId = id;
+      agent.boarding = { start: { x: agent.vehicle.position.x, z: agent.vehicle.position.z }, end: target, elapsed: 0, duration: 0.85 };
       agent.vehicle.steering.clear();
       agent.vehicle.velocity.set(0, 0, 0);
-      agent.citizen.p.visible = false;
+      agent.citizen.p.visible = true;
     }
     return boarded.length;
   }
@@ -375,7 +386,7 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
   function setTransitBusPosition(position, busId = 'player') {
     const id = String(busId);
     if (position && Number.isFinite(position.x) && Number.isFinite(position.z)) {
-      transitBusPositions.set(id, { x: position.x, z: position.z });
+      transitBusPositions.set(id, { x: position.x, z: position.z, yaw: Number.isFinite(position.yaw) ? position.yaw : 0 });
     } else {
       transitBusPositions.delete(id);
     }
@@ -385,21 +396,27 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
   function disembarkAtBusStop(stop, busId = 'player') {
     if (!Number.isFinite(stop?.x) || !Number.isFinite(stop?.z)) return 0;
     const id = String(busId);
-    const passengers = agents.filter(agent => agent.onBus && agent.transitBusId === id);
+    const passengers = agents.filter(agent => agent.onBus && agent.transitBusId === id && !agent.boarding);
+    const busPosition = transitBusPositions.get(id) || { x: stop.x, z: stop.z, yaw: 0 };
     passengers.forEach((agent, index) => {
       const angle = index * 2.399963229728653;
-      const radius = 2.2 + Math.floor(index / 8) * 1.1;
-      const x = stop.x + Math.cos(angle) * radius, z = stop.z + Math.sin(angle) * radius;
+      const radius = 2.4 + Math.floor(index / 8) * 1.1;
+      const destination = { x: stop.x + Math.cos(angle) * radius, z: stop.z + Math.sin(angle) * radius };
+      const yaw = Number.isFinite(busPosition.yaw) ? busPosition.yaw : 0;
+      const start = {
+        x: busPosition.x + Math.cos(yaw) * 1.55 + Math.sin(yaw) * 1.5,
+        z: busPosition.z - Math.sin(yaw) * 1.55 + Math.cos(yaw) * 1.5
+      };
       agent.onBus = false;
       agent.transitBusId = null;
-      agent.vehicle.position.set(x, 0, z);
+      agent.alighting = { start, end: destination, elapsed: 0, duration: 0.8 };
+      agent.vehicle.position.set(start.x, 0, start.z);
       agent.vehicle.velocity.set(0, 0, 0);
-      agent.citizen.p.position.set(x, 0, z);
+      agent.citizen.p.position.set(start.x, 0, start.z);
       agent.citizen.p.visible = true;
       agent.slot = -1;
     });
-    transitBusPositions.delete(id);
-    if (passengers.length) applySchedule();
+    if (!passengers.length) transitBusPositions.delete(id);
     return passengers.length;
   }
 
@@ -433,6 +450,32 @@ export async function createCitizenAI(citizens, { roamRadius = 30, roadNetwork =
       social.update(clock);
       for (const agent of agents) {
         const { citizen, vehicle } = agent;
+        if (agent.boarding) {
+          const motion = advanceAhvazPassengerMotion(agent.boarding, delta);
+          vehicle.position.set(motion.x, 0, motion.z);
+          vehicle.velocity.set(0, 0, 0);
+          citizen.p.position.set(motion.x, 0, motion.z);
+          citizen.p.visible = !motion.done;
+          if (motion.done) { agent.boarding = null; citizen.p.visible = false; }
+          continue;
+        }
+        if (agent.alighting) {
+          const motion = advanceAhvazPassengerMotion(agent.alighting, delta);
+          vehicle.position.set(motion.x, 0, motion.z);
+          vehicle.velocity.set(0, 0, 0);
+          citizen.p.position.set(motion.x, 0, motion.z);
+          citizen.p.visible = true;
+          if (motion.done) {
+            agent.alighting = null;
+            if (!agents.some(item => item.alighting)) {
+              transitBusPositions.forEach((_, key) => {
+                if (!agents.some(item => item.onBus && item.transitBusId === key)) transitBusPositions.delete(key);
+              });
+            }
+            applySchedule();
+          }
+          continue;
+        }
         if (agent.onBus) {
           const busPosition = transitBusPositions.get(agent.transitBusId);
           if (busPosition) vehicle.position.set(busPosition.x, 0, busPosition.z);
