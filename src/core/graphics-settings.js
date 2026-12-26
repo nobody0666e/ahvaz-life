@@ -9,12 +9,14 @@ export function applyGraphicsPreset({ renderer, sun, scene, preset = 'High', pix
   const profile = GRAPHICS_PROFILES[preset] || GRAPHICS_PROFILES.High;
   const mobile = (globalThis.innerWidth || 1024) < 760;
   const pixelCap = mobile ? Math.min(profile.pixel, preset === 'Ultra' ? 1.2 : 1.05) : profile.pixel;
+  // Large shadow maps are disproportionately expensive on mobile GPUs.
+  const shadowMapSize = mobile ? Math.min(profile.shadowMap, 1024) : profile.shadowMap;
   renderer.setPixelRatio(Math.min(pixelRatio, pixelCap));
   renderer.shadowMap.autoUpdate = true;
   renderer.shadowMap.enabled = profile.shadows;
   if (THREE?.PCFSoftShadowMap) renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   sun.castShadow = profile.shadows;
-  sun.shadow.mapSize.set(profile.shadowMap, profile.shadowMap);
+  sun.shadow.mapSize.set(shadowMapSize, shadowMapSize);
   if (sun.shadow.camera) {
     Object.assign(sun.shadow.camera, { near: 1, far: 360, left: -175, right: 175, top: 175, bottom: -175 });
     sun.shadow.camera.updateProjectionMatrix?.();
