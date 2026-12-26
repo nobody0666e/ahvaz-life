@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+
+test('game saves when the page becomes hidden or is being left', () => {
+  const saveIndex = html.indexOf('function saveGame(){');
+  const lifecycleIndex = html.indexOf('function saveOnLifecycle(){');
+  assert.ok(saveIndex >= 0);
+  assert.ok(lifecycleIndex > saveIndex);
+  assert.ok(html.includes("document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveOnLifecycle();});"));
+  assert.ok(html.includes("addEventListener('pagehide',saveOnLifecycle);"));
+  assert.ok(html.includes('if(now-lastLifecycleSaveAt<1000)return;'));
+});
