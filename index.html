@@ -636,6 +636,10 @@ if(a==='quality'){state.quality=qualityNames[(qualityNames.indexOf(state.quality
 if(a==='fullscreen'){if(!document.fullscreenElement){document.documentElement.requestFullscreen?.().catch(()=>say('مرورگر اجازه تمام‌صفحه نداد.'))}else{document.exitFullscreen?.()}}
 update()}
 function saveGame(){state.lastSimulatedAt=Date.now();if(citizenAI)state.citizenWorld=citizenAI.snapshot();const result=saveSystem.save(state);if(!result.ok)say('ذخیره‌سازی در این مرورگر در دسترس نیست.');return result.ok}
+let lastLifecycleSaveAt=0;
+function saveOnLifecycle(){const now=Date.now();if(now-lastLifecycleSaveAt<1000)return;lastLifecycleSaveAt=now;saveGame();}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveOnLifecycle();});
+addEventListener('pagehide',saveOnLifecycle);
 function syncTools(){const q=$('#qualityLabel');if(q)q.textContent=state.quality;document.querySelectorAll('[data-act="camera"]').forEach(b=>b.textContent='🎥 '+(state.cameraMode==='first'?'اول‌شخص':'سوم‌شخص'))}
 function applyQuality(){if(!window.renderer)return;applyGraphicsPreset({renderer,sun,scene,preset:state.quality});ahvazClimateFogBase={near:scene.fog?.near??75,far:scene.fog?.far??520};updateAhvazClimate();syncTools()}
 document.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('click',()=>action(b.dataset.act)));
