@@ -12,4 +12,5 @@ test('game saves when the page becomes hidden or is being left', () => {
   assert.ok(html.includes("document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveOnLifecycle();});"));
   assert.ok(html.includes("addEventListener('pagehide',saveOnLifecycle);"));
   assert.ok(html.includes('if(now-lastLifecycleSaveAt<1000)return;'));
+  assert.ok(html.includes('if(saveGame())lastLifecycleSaveAt=now;'), 'failed writes must remain eligible for a pagehide retry');
 });
