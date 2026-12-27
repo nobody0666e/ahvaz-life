@@ -637,7 +637,7 @@ if(a==='fullscreen'){if(!document.fullscreenElement){document.documentElement.re
 update()}
 function saveGame(){state.lastSimulatedAt=Date.now();if(citizenAI)state.citizenWorld=citizenAI.snapshot();const result=saveSystem.save(state);if(!result.ok)say('ذخیره‌سازی در این مرورگر در دسترس نیست.');return result.ok}
 let lastLifecycleSaveAt=0;
-function saveOnLifecycle(){const now=Date.now();if(now-lastLifecycleSaveAt<1000)return;lastLifecycleSaveAt=now;saveGame();}
+function saveOnLifecycle(){const now=Date.now();if(now-lastLifecycleSaveAt<1000)return;if(saveGame())lastLifecycleSaveAt=now;}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')saveOnLifecycle();});
 addEventListener('pagehide',saveOnLifecycle);
 function syncTools(){const q=$('#qualityLabel');if(q)q.textContent=state.quality;document.querySelectorAll('[data-act="camera"]').forEach(b=>b.textContent='🎥 '+(state.cameraMode==='first'?'اول‌شخص':'سوم‌شخص'))}
