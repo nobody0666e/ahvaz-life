@@ -13,4 +13,5 @@ test('game saves when the page becomes hidden or is being left', () => {
   assert.ok(html.includes("addEventListener('pagehide',saveOnLifecycle);"));
   assert.ok(html.includes('if(now-lastLifecycleSaveAt<1000)return;'));
   assert.ok(html.includes('if(saveGame())lastLifecycleSaveAt=now;'), 'failed writes must remain eligible for a pagehide retry');
+  assert.ok(html.includes("try{if(saveGame())lastLifecycleSaveAt=now;}catch(error){console.warn('Lifecycle save failed; a later lifecycle event may retry.',error);}"), 'thrown storage errors must not escape the lifecycle handler');
 });
