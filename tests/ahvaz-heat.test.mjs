@@ -25,6 +25,13 @@ test('shade lowers the modelled radiant heat load', () => {
   assert.equal(hot.shadeReliefC, 3.5);
 });
 
+test('shade does not create artificial cooling after sunset', () => {
+  const night = getAhvazHeatState({ hour: 23, dayOfYear: 200 });
+  assert.equal(night.sunExposure, 0);
+  assert.equal(night.shadedFeelsLikeC, night.feelsLikeC);
+  assert.equal(night.shadedFeelsLikeC, night.airTemperatureC);
+});
+
 test('calendar and clock values wrap deterministically', () => {
   const wrapped = getAhvazHeatState({ hour: 25, minute: 90, dayOfYear: 366 });
   const equivalent = getAhvazHeatState({ hour: 2, minute: 30, dayOfYear: 1 });
