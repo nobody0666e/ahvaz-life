@@ -20,8 +20,10 @@ export function getAhvazHeatState({ hour = 12, minute = 0, dayOfYear = 172 } = {
   const sunExposure = clamp(Math.sin(Math.PI * (decimalHour - 6) / 14), 0, 1);
   const radiantLoadC = 4.5 * sunExposure;
   const shadeReliefC = 3.5;
+  const effectiveShadeReliefC = shadeReliefC * sunExposure;
   const feelsLikeC = airTemperatureC + radiantLoadC;
-  const shadedFeelsLikeC = Math.max(airTemperatureC - 1, feelsLikeC - shadeReliefC);
+  // Tree shade only offsets radiant load while sunlight is present.
+  const shadedFeelsLikeC = feelsLikeC - effectiveShadeReliefC;
   const heatLevel = feelsLikeC >= 44 ? 'extreme' :
     feelsLikeC >= 39 ? 'high' :
     feelsLikeC >= 33 ? 'elevated' : 'comfortable';
@@ -41,6 +43,7 @@ export function getAhvazHeatState({ hour = 12, minute = 0, dayOfYear = 172 } = {
     shadedFeelsLikeC: Math.round(shadedFeelsLikeC),
     sunExposure,
     shadeReliefC,
+    effectiveShadeReliefC,
     heatLevel,
     weatherIcon,
     advice
