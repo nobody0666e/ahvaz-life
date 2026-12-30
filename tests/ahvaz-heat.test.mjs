@@ -30,6 +30,16 @@ test('shade does not create artificial cooling after sunset', () => {
   assert.equal(night.sunExposure, 0);
   assert.equal(night.shadedFeelsLikeC, night.feelsLikeC);
   assert.equal(night.shadedFeelsLikeC, night.airTemperatureC);
+  assert.equal(night.effectiveShadeReliefC, 0);
+});
+
+test('effective shade relief scales with sunlight exposure', () => {
+  const dawn = getAhvazHeatState({ hour: 7, dayOfYear: 200 });
+  const afternoon = getAhvazHeatState({ hour: 14, dayOfYear: 200 });
+  assert.ok(dawn.effectiveShadeReliefC > 0);
+  assert.ok(dawn.effectiveShadeReliefC < dawn.shadeReliefC);
+  assert.ok(afternoon.effectiveShadeReliefC > dawn.effectiveShadeReliefC);
+  assert.ok(afternoon.effectiveShadeReliefC <= afternoon.shadeReliefC);
 });
 
 test('calendar and clock values wrap deterministically', () => {
