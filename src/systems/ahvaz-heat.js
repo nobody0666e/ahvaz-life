@@ -3,10 +3,21 @@
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 const TAU = Math.PI * 2;
 
+// Clock values can come from saved or UI state; ignore values that cannot be
+// safely converted instead of letting a hostile coercion throw during a frame.
+const finiteNumberOr = (value, fallback) => {
+  try {
+    const number = Number(value);
+    return Number.isFinite(number) ? number : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
 export function getAhvazHeatState({ hour = 12, minute = 0, dayOfYear = 172 } = {}) {
-  const safeHour = Number.isFinite(Number(hour)) ? Number(hour) : 12;
-  const safeMinute = Number.isFinite(Number(minute)) ? Number(minute) : 0;
-  const safeDay = Number.isFinite(Number(dayOfYear)) ? Number(dayOfYear) : 172;
+  const safeHour = finiteNumberOr(hour, 12);
+  const safeMinute = finiteNumberOr(minute, 0);
+  const safeDay = finiteNumberOr(dayOfYear, 172);
   const localMinutes = ((safeHour * 60 + safeMinute) % 1440 + 1440) % 1440;
   const decimalHour = localMinutes / 60;
   const day = ((Math.floor(safeDay) - 1) % 365 + 365) % 365 + 1;
