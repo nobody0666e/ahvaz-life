@@ -50,3 +50,18 @@ test('player phone weather is driven by the live Ahvaz game clock', () => {
   assert.ok(html.includes("temperature.textContent=heat.airTemperatureC+'°'"));
   assert.ok(html.includes('advice.textContent=heat.advice'));
 });
+
+test('heat model safely falls back when clock values cannot be coerced', () => {
+  const throwingValue = {
+    [Symbol.toPrimitive]() {
+      throw new Error('invalid clock value');
+    }
+  };
+  const fallback = getAhvazHeatState();
+  const invalid = getAhvazHeatState({
+    hour: Symbol('hour'),
+    minute: throwingValue,
+    dayOfYear: Symbol('day')
+  });
+  assert.deepEqual(invalid, fallback);
+});
