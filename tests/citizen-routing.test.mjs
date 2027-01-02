@@ -72,3 +72,21 @@ test('repair technician supports dispatch to a mapped building coordinate',()=>{
   assert.ok(source.includes('destination.snapToRoad && route.length'));
   assert.ok(source.includes('dispatchToPosition,'));
 });
+
+test('findRoadRoute skips malformed edge records without aborting a valid route', () => {
+  const network = { nodes: [
+    node('A', 0, 0, [null, 7, {}, { id: 'B', cost: 5 }]),
+    node('B', 5, 0, [{ id: 'A', cost: 5 }])
+  ] };
+
+  assert.deepEqual(findRoadRoute(network, { x: 0, z: 0 }, { x: 5, z: 0 }).map(point => point.id), ['A', 'B']);
+});
+
+test('findRoadRoute treats a non-array edge collection as having no outgoing edges', () => {
+  const network = { nodes: [
+    { id: 'A', x: 0, z: 0, edges: { id: 'B', cost: 5 } },
+    node('B', 5, 0, [])
+  ] };
+
+  assert.deepEqual(findRoadRoute(network, { x: 0, z: 0 }, { x: 5, z: 0 }), []);
+});
