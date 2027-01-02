@@ -136,7 +136,9 @@ export function findRoadRoute(network, fromPoint, toPoint) {
     if (currentEntry.distance != null && currentEntry.distance > currentDistance) continue;
     if (currentId === String(goal.id)) break;
     const current = index.byId.get(currentId);
-    for (const edge of current?.edges || []) {
+    const edges = Array.isArray(current?.edges) ? current.edges : [];
+    for (const edge of edges) {
+      if (!edge || typeof edge !== 'object' || edge.id == null) continue;
       const next = String(edge.id);
       if (!index.byId.has(next)) continue;
       const cost = Number(edge.cost);
